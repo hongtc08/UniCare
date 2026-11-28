@@ -8,12 +8,19 @@ import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Repository thao tác dữ liệu bảng dass21_results (Kết quả bài đánh giá tâm lý DASS-21 của sinh viên).
  */
 @Repository
 public interface Dass21ResultRepository extends JpaRepository<Dass21Result, Long> {
+
+    @Query("SELECT d FROM Dass21Result d " +
+           "JOIN FETCH d.student s " +
+           "JOIN FETCH s.user u " +
+           "WHERE d.id = :id")
+    Optional<Dass21Result> findByIdWithStudent(@Param("id") Long id);
 
     List<Dass21Result> findByStudentIdOrderByTestDateDesc(Long studentId);
 
