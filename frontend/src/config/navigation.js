@@ -8,7 +8,7 @@ export const navigation = {
     { to: "/lich-hen-cua-toi", label: "Lịch hẹn của tôi", icon: Clock },
     { to: "/lich-su-kham", label: "Lịch sử khám bệnh", icon: ClipboardList },
     { to: "/mental-health", label: "Sức khỏe tinh thần", icon: Activity },
-    { to: "/health-knowledge", label: "Kiến thức sức khỏe", icon: BookOpen },
+    { to: "/health-knowledge", label: "Kiến thức sức khỏe", searchTerms: "bài viết sức khỏe cẩm nang", icon: BookOpen },
   ],
   NHAN_VIEN_Y_TE: [
     { to: "/medical-list", label: "Lịch hôm nay", icon: Clock },

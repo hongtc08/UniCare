@@ -169,6 +169,20 @@ textarea::placeholder {
 .sidebar-footer p {
   margin-top: 5px;
 }
+.sidebar-footer:hover {
+  background: #2c405d;
+}
+.sidebar-footer:focus-visible {
+  outline: 2px solid #86efac;
+  outline-offset: 2px;
+}
+.sidebar-footer .sidebar-emergency-number {
+  display: block;
+  margin-top: 5px;
+  color: #86efac;
+  font-size: 13px;
+  font-weight: 700;
+}
 .app-sidebar.is-collapsed {
   width: 78px;
 }

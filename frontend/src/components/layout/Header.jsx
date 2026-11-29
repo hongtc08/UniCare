@@ -16,7 +16,7 @@ export default function Header({ onOpenSidebar }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRegion = useRef(null);
   const searchInput = useRef(null);
-  const searchResults = (navigation[user?.role] || []).filter((item) => normalizeSearch(item.label).includes(normalizeSearch(query.trim())));
+  const searchResults = (navigation[user?.role] || []).filter((item) => normalizeSearch([item.label, item.searchTerms].filter(Boolean).join(" ")).includes(normalizeSearch(query.trim())));
   const region = useRef(null);
   const trigger = useRef(null);
   const name = user?.fullName || user?.name || user?.username || "Người dùng";
@@ -90,7 +90,7 @@ export default function Header({ onOpenSidebar }) {
               }
             }}>
               <Search size={17} aria-hidden="true" />
-              <input ref={searchInput} aria-label="Tìm kiếm chức năng" placeholder="Tìm sinh viên, hồ sơ, lịch khám..." value={query}
+              <input ref={searchInput} aria-label="Tìm kiếm chức năng" placeholder={isStudent ? "Tìm bài viết sức khỏe, lịch hẹn của tôi..." : "Tìm sinh viên, hồ sơ, lịch khám..."} value={query}
                 onFocus={() => setSearchOpen(true)} onChange={(event) => { setQuery(event.target.value); setSearchOpen(true); }}
                 aria-expanded={searchOpen} aria-controls="header-search-results" />
               <kbd title="Ctrl K hoặc Command K">⌘ K</kbd>

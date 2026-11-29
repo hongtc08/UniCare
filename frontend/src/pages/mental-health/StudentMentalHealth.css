@@ -1,0 +1,145 @@
+.student-mental { --mental-header-offset: 74px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: 100%; min-width: 0; }
+.student-mental h1 { font-size: 26px; font-weight: 650; margin: 0; }
+.student-mental h2 { font-size: 20px; font-weight: 650; margin: 0 0 12px; }
+.mental-nav { display: flex; width: 100%; flex-wrap: wrap; gap: 6px 16px; border-bottom: 1px solid var(--border-light); }
+.mental-nav button { border-bottom: 2px solid transparent; padding: 10px 4px; font-size: 14px; font-weight: 600; color: #475569; }
+.mental-nav button[aria-current] { border-color: var(--primary-blue); color: var(--primary-blue); }
+.mental-panel { min-width: 0; padding: clamp(16px, 3vw, 28px); background: #fff; border: 1px solid var(--border-light); border-radius: 12px; color: var(--text-main); }
+.mental-panel p { margin: 0 0 12px; line-height: 1.55; }
+.mental-panel p:last-child { margin-bottom: 0; }
+.mental-muted { color: #475569; font-size: 14px; }
+.mental-progress { position: sticky; top: var(--mental-header-offset); z-index: 2; display: grid; gap: 6px; margin: 14px 0 8px; padding: 10px 0; border-bottom: 1px solid var(--border-light); color: #1e293b; background: #fff; font-size: 14px; font-weight: 600; }
+.mental-progress progress { width: 100%; height: 8px; accent-color: var(--primary-blue); }
+.mental-question { scroll-margin-top: calc(var(--mental-header-offset) + 65px); min-width: 0; margin: 0; padding: 10px 0 18px; }
+.mental-question legend { width: 100%; padding: 16px 0 0; border-top: 1px solid var(--border-light); font-weight: 600; }
+.mental-question legend span { color: #475569; }
+.mental-question.is-unanswered legend { color: #9f2922; }
+.mental-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 8px; }
+.mental-options label { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid #d8e0ea; border-radius: 7px; font-size: 14px; cursor: pointer; }
+.mental-options label:has(:checked) { border-color: #2563eb; background: #eff6ff; }
+.mental-options input { margin: 0; flex-shrink: 0; accent-color: var(--primary-blue); }
+.mental-warning { color: #9f2922; font-weight: 600; }
+.mental-success { color: #166534; font-weight: 600; }
+.mental-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.mental-actions .button { white-space: normal; text-align: center; }
+
+.mental-heading p { margin: 5px 0 0; color: #475569; font-size: 14px; line-height: 1.55; }
+.mental-scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 20px; }
+.mental-score, .mental-support {
+  --severity-surface: #f8fafc;
+  --severity-border: #e2e8f0;
+  --severity-ink: #334155;
+  --severity-badge: #e2e8f0;
+  --severity-accent: #64748b;
+}
+.mental-score[data-tone="normal"] {
+  --severity-surface: #f0fdf4; --severity-border: #bbf7d0; --severity-ink: #166534;
+  --severity-badge: #dcfce7; --severity-accent: #15803d;
+}
+.mental-score[data-tone="mild"] {
+  --severity-surface: #f0fdfa; --severity-border: #99f6e4; --severity-ink: #115e59;
+  --severity-badge: #ccfbf1; --severity-accent: #0f766e;
+}
+.mental-score[data-tone="moderate"] {
+  --severity-surface: #fffbeb; --severity-border: #fde68a; --severity-ink: #854d0e;
+  --severity-badge: #fef3c7; --severity-accent: #a16207;
+}
+:is(.mental-score, .mental-support)[data-tone="severe"] {
+  --severity-surface: #fff7ed; --severity-border: #fed7aa; --severity-ink: #9a3412;
+  --severity-badge: #ffedd5; --severity-accent: #f97316;
+}
+:is(.mental-score, .mental-support)[data-tone="very-severe"] {
+  --severity-surface: #fef2f2; --severity-border: #fecaca; --severity-ink: #991b1b;
+  --severity-badge: #fee2e2; --severity-accent: #dc2626;
+}
+.mental-score { display: grid; align-content: start; gap: 9px; min-width: 0; padding: 16px; border: 1px solid var(--severity-border); border-radius: 10px; background: var(--severity-surface); }
+.mental-score dt { font-weight: 650; }
+.mental-score dd { margin: 0; }
+.mental-severity { display: inline-block; border-radius: 999px; padding: 3px 9px; color: var(--severity-ink); background: var(--severity-badge); font-size: 13px; font-weight: 650; }
+.mental-score-value { color: var(--severity-ink); font-variant-numeric: tabular-nums; }
+.mental-score-value strong { font-size: 30px; line-height: 1.15; }
+.mental-score-value span { color: #475569; font-size: 13px; }
+.mental-score progress { display: block; width: 100%; height: 7px; overflow: hidden; appearance: none; border: 0; border-radius: 999px; background: var(--severity-border); accent-color: var(--severity-accent); }
+.mental-score progress::-webkit-progress-bar { background: var(--severity-border); }
+.mental-score progress::-webkit-progress-value { background: var(--severity-accent); border-radius: 999px; }
+.mental-score progress::-moz-progress-bar { background: var(--severity-accent); border-radius: 999px; }
+.mental-support { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-left: 4px solid var(--severity-accent); border-radius: 8px; background: var(--severity-surface); }
+.mental-support svg { flex-shrink: 0; color: var(--severity-ink); }
+.mental-support h3 { margin: 0 0 4px; color: var(--severity-ink); font-weight: 650; }
+.mental-support p { color: #4b3540; }
+.mental-actions .mental-counseling-cta { display: inline-flex; gap: 8px; align-items: center; justify-content: center; padding: 12px 24px; box-shadow: 0 3px 8px rgb(37 99 235 / 22%); }
+.mental-counseling-cta svg, .mental-disclaimer svg { flex-shrink: 0; }
+.mental-disclaimer { display: flex; align-items: flex-start; gap: 8px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border-light); color: #64748b; font-size: 13px; }
+.mental-disclaimer svg { margin-top: 2px; }
+
+.mental-recommendation { padding: 12px; background: #f3f6fa; border-radius: 6px; }
+.mental-journal { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.mental-mood-options { min-width: 0; }
+.mental-mood-options legend { margin-bottom: 8px; font-weight: 600; }
+.mental-notes { margin-top: 14px; }
+.mental-notes textarea { resize: vertical; }
+.mental-panel .mental-notes-length { margin-top: 4px; text-align: right; }
+.mental-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.mental-filters input { min-width: 0; }
+.mental-logs { margin: 0; padding: 0; list-style: none; }
+.mental-logs li { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border-light); }
+.mental-logs li div { min-width: 0; }
+.mental-logs time { display: block; color: #475569; font-size: 13px; }
+.mental-logs li p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mental-load-error > p { color: #9f2922; }
+@media (max-width: 900px) { .mental-journal { grid-template-columns: 1fr; } }
+@media (max-width: 500px) {
+  .mental-nav { gap: 0 10px; }
+  .mental-nav button { min-height: 44px; }
+  .mental-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mental-scores { grid-template-columns: 1fr; }
+}
+
+
+
+.mental-option-legend { margin: 14px 0; padding: 12px 14px; background: #f8fafc; border: 1px solid var(--border-light); border-radius: 8px; font-size: 14px; }
+.mental-option-legend summary { width: fit-content; font-weight: 650; cursor: pointer; }
+.mental-option-legend dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px 16px; margin: 10px 0 0; }
+.mental-option-legend dt { font-weight: 650; }
+.mental-option-legend dd { margin: 3px 0 0; color: #475569; }
+.mental-mood-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.mental-mood-picker label { display: grid; justify-items: center; align-content: center; gap: 5px; position: relative; min-width: 0; min-height: 70px; padding: 6px 3px; border: 1px solid #d8e0ea; border-radius: 8px; color: #475569; font-size: clamp(11px, 1.35vw, 13px); line-height: 1.2; text-align: center; cursor: pointer; }
+.mental-mood-picker input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
+.mental-mood-picker label:has(:focus-visible) { outline: 2px solid #2563eb; outline-offset: 2px; }
+.student-mental [data-mood="1"] { --mood-ink: #c24141; --mood-surface: #fef2f2; }
+.student-mental [data-mood="2"] { --mood-ink: #9a3412; --mood-surface: #fff7ed; }
+.student-mental [data-mood="3"] { --mood-ink: #475569; --mood-surface: #f1f5f9; }
+.student-mental [data-mood="4"] { --mood-ink: #1d4ed8; --mood-surface: #eff6ff; }
+.student-mental [data-mood="5"] { --mood-ink: #0f766e; --mood-surface: #f0fdfa; }
+.mental-mood-picker label:has(:checked) { border-color: var(--mood-ink); color: var(--mood-ink); background: var(--mood-surface); font-weight: 650; }
+.mental-mood-picker label:has(:checked) svg { transform: scale(1.1); }
+.mental-mood-picker label svg { transition: transform 160ms ease; }
+.mental-mood-picker label:has(:disabled) { cursor: default; opacity: .65; }
+.mental-tags { margin-top: 14px; font-size: 13px; }
+.mental-tags > span { color: #475569; font-weight: 600; }
+.mental-tags > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mental-tags button { padding: 5px 9px; min-height: 32px; border: 1px solid #d8e0ea; border-radius: 999px; color: #475569; }
+.mental-tags button[aria-pressed="true"] { border-color: #2563eb; color: #1e40af; background: #eff6ff; }
+.mental-tags button:disabled { opacity: .6; }
+.mental-journal-empty { padding: 16px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; }
+.mental-journal-empty > svg { margin-bottom: 8px; color: #64748b; }
+@media (max-width: 767px) {
+  .student-mental { --mental-header-offset: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mental-mood-picker label svg { transition: none; }
+}
+
+
+.mental-date { position: relative; }
+.mental-date input[type="text"] { width: 100%; min-width: 0; padding-right: 38px; }
+.mental-date button { position: absolute; top: 1px; right: 1px; bottom: 1px; display: grid; place-items: center; width: 34px; border-radius: 6px; color: #475569; }
+.mental-date button:hover { background: #f1f5f9; }
+.mental-date > .mental-date-picker { position: absolute; inset: auto 8px 0 auto; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.mental-logs > li { border: 1px solid transparent; border-top-color: var(--border-light); padding-inline: 8px; }
+.mental-logs > li[data-active="true"] { border-color: #bfdbfe; border-radius: 8px; background: #eff6ff; }
+.mental-logs > li[data-active="true"] .button:disabled { color: #1e40af; opacity: 1; }
+.mental-history-mood { display: flex; align-items: center; gap: 6px; }
+.mental-history-mood > svg { flex-shrink: 0; color: var(--mood-ink, #475569); }
+.mental-history-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.mental-history-tags span { padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 12px; overflow-wrap: anywhere; }
