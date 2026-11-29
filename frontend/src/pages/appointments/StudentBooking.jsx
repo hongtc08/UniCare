@@ -17,7 +17,6 @@ export default function StudentBooking() {
   const [month, setMonth] = useState(() => todayInVietnam().slice(0, 7));
   const [service, setService] = useState(SERVICES[0].value);
   const [doctorId, setDoctorId] = useState("");
-  const [facilityId, setFacilityId] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(true);
   const [slotId, setSlotId] = useState(null);
   const [symptoms, setSymptoms] = useState("");
@@ -27,15 +26,14 @@ export default function StudentBooking() {
   const [now, setNow] = useState(() => new Date());
   const title = useRef(null);
   const submitting = useRef(false);
-  const loadShifts = useCallback((signal) => appointmentApi.shifts({ ...monthRange(month), serviceType: service, ...(facilityId ? { facilityId } : {}) }, signal), [month, service, facilityId]);
+  const loadShifts = useCallback((signal) => appointmentApi.shifts({ ...monthRange(month), serviceType: service }, signal), [month, service]);
   const shifts = useAppointmentQuery(loadShifts);
   const appointments = useAppointmentQuery(appointmentApi.mine);
-  const facilities = useAppointmentQuery(appointmentApi.facilities);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
   }, []);
-  const filteredShifts = filterBookingShifts(shifts.data, { facilityId, onlyAvailable }, appointments.data, now);
+  const filteredShifts = filterBookingShifts(shifts.data, { onlyAvailable }, appointments.data, now);
   const dayShifts = filteredShifts.filter((slot) => slot.shiftDate === date);
   const doctors = [...new Map(dayShifts.map((slot) => [String(slot.doctorId), { id: String(slot.doctorId), name: slot.doctorName || "Nhân viên y tế", count: dayShifts.filter((item) => String(item.doctorId) === String(slot.doctorId) && !slotUnavailableReason(item, appointments.data, { now })).length }])).values()];
   const doctorSlots = dayShifts.filter((slot) => String(slot.doctorId) === doctorId).sort((a, b) => a.startTime.localeCompare(b.startTime));
@@ -81,9 +79,7 @@ export default function StudentBooking() {
     {appointments.error && <div role="alert" className="appointment-feedback"><p>{appointments.error}</p><button className="button secondary" onClick={appointments.reload}>Tải lại lịch hẹn</button></div>}
     <div className={`booking-layout${step === 2 ? " is-review" : ""}`}>
       {step < 2 && <DoctorFinder
-        service={service} onServiceChange={changeService} facilityId={facilityId} facilities={facilities.data}
-        onFacilityChange={(value) => { setFacilityId(value); setDoctorId(""); setSlotId(null); setError(""); }}
-        facilitiesLoading={facilities.loading} facilitiesError={facilities.error} onFacilitiesRetry={facilities.reload}
+        service={service} onServiceChange={changeService}
         onlyAvailable={onlyAvailable} onAvailabilityChange={(value) => { setOnlyAvailable(value); setDoctorId(""); setSlotId(null); setError(""); }}
         doctors={doctors} doctorId={doctorId} onDoctorChange={(value) => { setDoctorId(value); setSlotId(null); setError(""); }}
         loading={shifts.loading || appointments.loading} error={Boolean(shifts.error || appointments.error)}

@@ -5,9 +5,6 @@
 .doctor-finder .form-field > span { font-size: 12px; font-weight: 500; }
 .doctor-finder select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #ccd6e7; border-radius: 8px; background: white; color: var(--text-main); font-size: 13px; }
 .doctor-finder select:focus-visible { outline: 2px solid var(--primary-blue); outline-offset: 2px; }
-.facility-list-note { margin-top: -10px; font-size: 12px; line-height: 1.7; color: #596b83; }
-.facility-list-note p { margin: 0; }
-.facility-list-note button { margin-top: 6px; padding: 4px 0; min-height: 32px; background: transparent; border: 0; color: #244fd0; text-decoration: underline; }
 .available-only { display: flex; align-items: center; gap: 8px; min-height: 28px; color: #334b6d; font-size: 12px; cursor: pointer; }
 .available-only input { width: 16px; height: 16px; accent-color: var(--primary-blue); flex-shrink: 0; }
 .doctor-finder-results { border-top: 1px solid var(--border-light); margin-top: 24px; padding-top: 26px; }

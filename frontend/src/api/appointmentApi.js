@@ -20,9 +20,6 @@ function saved(response) {
 }
 
 export const appointmentApi = {
-  async facilities(signal) {
-    return list(await axiosClient.get("/facilities", { signal, timeout: 20000 }));
-  },
   async shifts(params, signal) {
     return list(await axiosClient.get("/shifts", { params, signal, timeout: 20000 })).map(normalizeShift);
   },

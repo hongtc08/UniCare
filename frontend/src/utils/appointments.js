@@ -63,8 +63,8 @@ export function slotUnavailableReason(shift, appointments = [], { excludedAppoin
   return "";
 }
 
-export function filterBookingShifts(shifts, { facilityId = "", onlyAvailable = false } = {}, appointments = [], now = new Date()) {
-  return shifts.filter((slot) => (!facilityId || String(slot.facilityId) === String(facilityId)) && (!onlyAvailable || !slotUnavailableReason(slot, appointments, { now })));
+export function filterBookingShifts(shifts, { onlyAvailable = false } = {}, appointments = [], now = new Date()) {
+  return onlyAvailable ? shifts.filter((slot) => !slotUnavailableReason(slot, appointments, { now })) : shifts;
 }
 
 export function canChangeAppointment(appointment, now = new Date()) {

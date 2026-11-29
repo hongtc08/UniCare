@@ -1,36 +1,30 @@
 import { useState } from "react";
-import { Download, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import EmergencyIntakeModal from "../../components/emergency/EmergencyIntakeModal";
-import { EmergencyStats, EmergencyWorkflow, EmergencyCaseTable } from "../../components/emergency/EmergencyOverview";
 import "./EmergencyIntake.css";
 
 export default function EmergencyIntake() {
   const [open, setOpen] = useState(false);
-  const [cases, setCases] = useState([]);
-
-  function handleCreated(checkup) {
-    setCases((current) => [checkup, ...current.filter((item) => item.id !== checkup.id)]);
-    setOpen(false);
-  }
+  const navigate = useNavigate();
 
   return (
-    <div className="emergency-page">
+    <section className="emergency-page" aria-labelledby="emergency-title">
       <header className="emergency-page-heading">
         <div>
-          <h1>Cấp cứu &amp; chuyển viện</h1>
-          <p>Quản lý tiếp nhận, sơ cứu, chuyển viện bên ngoài và kết thúc ca.</p>
+          <h1 id="emergency-title">Tiếp nhận cấp cứu</h1>
+          <p>Tra cứu sinh viên, xem hồ sơ y tế và mở phiếu khám cấp cứu.</p>
         </div>
-        <div className="emergency-table-actions">
-          <button className="emergency-button" disabled><Download size={17} aria-hidden="true" /> Xuất dữ liệu</button>
-          <button className="emergency-button emergency-button-primary" onClick={() => setOpen(true)}>
-            <Plus size={18} aria-hidden="true" /> Tiếp nhận ca khẩn cấp
-          </button>
-        </div>
+        <button type="button" className="emergency-button emergency-button-primary" onClick={() => setOpen(true)}>
+          <Plus size={18} aria-hidden="true" /> Tiếp nhận ca khẩn cấp
+        </button>
       </header>
-      <EmergencyStats count={cases.length} />
-      <EmergencyWorkflow />
-      <EmergencyCaseTable cases={cases} />
-      {open && <EmergencyIntakeModal onClose={() => setOpen(false)} onCreated={handleCreated} />}
-    </div>
+      {open && (
+        <EmergencyIntakeModal
+          onClose={() => setOpen(false)}
+          onCreated={(checkup) => navigate(`/doctor/checkups/${checkup.id}`)}
+        />
+      )}
+    </section>
   );
 }

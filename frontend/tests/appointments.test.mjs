@@ -46,15 +46,12 @@ test('rescheduling excludes itself but not another overlapping appointment', () 
   assert.equal(slotUnavailableReason(slot, [], { now, excludedShiftId: 20 }), 'Ca hiện tại');
 });
 
-test('finder filters facility and availability without inventing facilities or hiding full slots when unchecked', () => {
-  const open = { ...slot, facilityId: 1 };
-  const full = { ...slot, id: 21, facilityId: 1, status: 'FULL' };
-  const otherFacility = { ...slot, id: 22, facilityId: 2 };
-  const rows = [open, full, otherFacility];
-  assert.deepEqual(filterBookingShifts(rows, { facilityId: '1', onlyAvailable: true }, [], now), [open]);
-  assert.deepEqual(filterBookingShifts(rows, { facilityId: '1' }, [], now), [open, full]);
+test('finder filters unavailable shifts only when requested', () => {
+  const full = { ...slot, id: 21, status: 'FULL' };
+  const rows = [slot, full];
+  assert.deepEqual(filterBookingShifts(rows, { onlyAvailable: true }, [], now), [slot]);
+  assert.deepEqual(filterBookingShifts(rows, {}, [], now), rows);
   assert.deepEqual(filterBookingShifts(rows, { onlyAvailable: true }, [appointment], now), []);
-  assert.deepEqual(filterBookingShifts(rows, { facilityId: '3' }, [], now), []);
 });
 
 test('cancel and reschedule require a reason; terminal and started appointments have no actions', () => {
@@ -113,10 +110,4 @@ test('appointment API matches backend contracts, uses JWT ownership and preserve
   await assert.rejects(api.create(20, 'Đau đầu'), /chưa sẵn sàng/);
   failure = new Error('Network unavailable');
   await assert.rejects(api.reschedule(4, 21, 'Bận học'), failure);
-  failure = undefined;
-  response = { success: true, data: [{ id: 1, name: 'Cơ sở kiểm thử' }] };
-  const facilities = await api.facilities(signal);
-  assert.equal(facilities[0].id, 1);
-  assert.equal(calls.at(-1)[1], '/facilities');
-  assert.equal(calls.at(-1)[2].signal, signal);
 });
