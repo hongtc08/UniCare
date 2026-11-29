@@ -14,7 +14,7 @@ export const navigation = {
     { to: "/medical-list", label: "Lịch hôm nay", icon: Clock },
     { to: "/shifts", label: "Lịch trực ca khám", icon: CalendarRange },
     { to: "/medical-records", label: "Hồ sơ bệnh án", icon: ClipboardList },
-    { to: "/emergency", label: "Tiếp nhận cấp cứu", icon: TriangleAlert },
+    { to: "/emergency", label: "Cấp cứu & Chuyển viện", icon: TriangleAlert },
   ],
   BAN_QUAN_LY: [
     { to: "/dashboard", label: "Bảng điều hành", icon: ChartColumn },

@@ -31,7 +31,7 @@ export function checkupDateKey(record) {
 
 export function checkupType(record) {
   if (record.isPeriodic || record.timelineCategory === "PERIODIC") return "Khám định kỳ";
-  if (record.timelineCategory === "PSYCHOLOGICAL") return "Tư vấn tâm lý";
+  if (record.timelineCategory === "PSYCHOLOGICAL" || record.checkupType === "PSYCHOLOGICAL") return "Tư vấn tâm lý";
   return "Khám đa khoa";
 }
 

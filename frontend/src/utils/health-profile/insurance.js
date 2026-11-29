@@ -30,7 +30,6 @@ export function fromInsuranceResponse(rawData, fallback = {}) {
     id: data?.id ?? fallback?.id ?? null,
     studentId: data?.studentId ?? fallback?.studentId ?? null,
     cardNumber: data?.cardNumber ?? fallback?.cardNumber ?? "",
-    socialInsuranceNumber: data?.socialInsuranceNumber ?? fallback?.socialInsuranceNumber ?? "",
     validFrom: data?.effectiveDate ?? data?.issueDate ?? data?.validFrom ?? fallback?.validFrom ?? "",
     validUntil: data?.expirationDate ?? data?.validUntil ?? fallback?.validUntil ?? "",
     initialProvider: data?.initialHospital ?? data?.registeredHospital ?? data?.initialProvider ?? fallback?.initialProvider ?? "",
