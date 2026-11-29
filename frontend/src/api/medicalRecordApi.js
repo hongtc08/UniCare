@@ -64,8 +64,6 @@ import axiosClient from "./axiosClient.js";
  * @property {string | null} underlyingDiseases
  * @property {CheckupType | null} checkupType
  * @property {boolean | null} isEmergency
- * @property {string | null} emergencyLevel
- * @property {string | null} emergencyType
  * @property {string | null} symptoms
  * @property {string | null} diagnosisNotes
  * @property {string | null} treatmentSuggestions
