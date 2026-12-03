@@ -54,13 +54,10 @@ export default function StudentHealthProfile() {
   // Thông tin cá nhân được tải và lưu qua /health-profile/personal-info.
   const [holderInfo, setHolderInfo] = useState(() => ({
     fullName: baseStudent?.fullName || user?.fullName || user?.username || "",
-    socialInsuranceNumber: "",
     dateOfBirth: baseStudent.dateOfBirth || "",
-    identityNumber: baseStudent.identityNumber || "",
     phone: baseStudent.phone || "",
     gender: baseStudent.gender || "",
     email: baseStudent.email || "",
-    address: baseStudent.address || "",
   }));
   const [holderDraft, setHolderDraft] = useState(holderInfo);
   const [editingHolder, setEditingHolder] = useState(false);
@@ -78,16 +75,13 @@ export default function StudentHealthProfile() {
     ...baseStudent,
     fullName: holderInfo.fullName || baseStudent?.fullName || user?.fullName || user?.username,
     dateOfBirth: holderInfo.dateOfBirth,
-    identityNumber: holderInfo.identityNumber,
     phone: holderInfo.phone,
-    address: holderInfo.address,
   };
   const completion = getHealthProfileCompletion(profile);
   const name = student?.fullName || "Chưa cập nhật";
   const initials = name.split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("");
   const insurance = {
     ...insuranceData,
-    socialInsuranceNumber: insuranceData.socialInsuranceNumber,
     fullName: name,
     phone: student.phone,
     dateOfBirth: student.dateOfBirth,
@@ -223,10 +217,7 @@ export default function StudentHealthProfile() {
 
   function openInsuranceModal() {
     editHolder();
-    setInsuranceDraft({
-      ...insuranceData,
-      socialInsuranceNumber: insuranceData.socialInsuranceNumber,
-    });
+    setInsuranceDraft({ ...insuranceData });
     setInsuranceError("");
     setMessage("");
     setEditingInsurance(true);
@@ -278,7 +269,6 @@ export default function StudentHealthProfile() {
       "",
       "THÔNG TIN BẢO HIỂM Y TẾ",
       `Số thẻ BHYT: ${insurance.cardNumber || "Chưa cập nhật"}`,
-      `Mã BHXH: ${insurance.socialInsuranceNumber || "Chưa cập nhật"}`,
       `Giá trị sử dụng: ${formatInsuranceDate(insurance.validFrom)} - ${formatInsuranceDate(insurance.validUntil)}`,
       `Nơi ĐK KCB ban đầu: ${insurance.initialProvider || "Chưa cập nhật"}`,
       `Nơi cấp, đổi thẻ BHYT: ${insurance.issuedAt || "Chưa cập nhật"}`,
@@ -372,11 +362,10 @@ export default function StudentHealthProfile() {
             {personalInfoError && <p role="alert" className="feedback feedback-error">{personalInfoError}</p>}
               <dl className="health-details-grid">
                 <Detail label="Họ tên">{name}</Detail>
-                <Detail label="Mã BHXH">{insurance?.socialInsuranceNumber}</Detail>
                 <Detail label="Ngày sinh">{student?.dateOfBirth ? formatInsuranceDate(student.dateOfBirth) : null}</Detail>
-                <Detail label="ĐDCN/CCCD/Hộ chiếu">{student?.identityNumber}</Detail>
                 <Detail label="Số điện thoại">{student?.phone}</Detail>
-                <Detail label="Địa chỉ">{student?.address}</Detail>
+                <Detail label="Email">{student?.email}</Detail>
+                <Detail label="Giới tính">{student?.gender}</Detail>
               </dl>
 
             {insuranceLoadError && <p role="alert" className="feedback feedback-error">{insuranceLoadError}</p>}

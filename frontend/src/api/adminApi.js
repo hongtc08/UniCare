@@ -21,12 +21,19 @@ export const adminApi = {
   },
   async save(resource, record) {
     const { id, ...fields } = record;
-    // BE3 accepts only fullName/role on update; status uses its own endpoint.
+    // Status uses its own endpoint.
     const payload = resource === "accounts"
       ? {
           ...(!id ? { username: fields.username.trim() } : {}),
           fullName: fields.fullName.trim(),
           role: fields.role,
+          ...(typeof fields.email === "string" ? { email: fields.email.trim() } : {}),
+          ...(typeof fields.phoneNumber === "string" ? { phoneNumber: fields.phoneNumber.trim() } : {}),
+          ...(fields.role === "SINH_VIEN" && fields.classId ? { classId: Number(fields.classId) } : {}),
+          ...(fields.role === "NHAN_VIEN_Y_TE" ? {
+            ...(fields.title ? { title: fields.title } : {}),
+            ...(fields.specialty ? { specialty: fields.specialty } : {}),
+          } : {}),
         }
       : fields;
     return unwrap(

@@ -23,6 +23,22 @@ import {
   SearchField,
 } from "../../components/admin/AdminUI";
 
+const staffTitles = [
+  { value: "BAC_SI", label: "Bác sĩ" },
+  { value: "CHUYEN_GIA_TAM_LY", label: "Chuyên gia tâm lý" },
+  { value: "DIEU_DUONG", label: "Điều dưỡng" },
+];
+const staffSpecialties = [
+  { value: "DA_KHOA", label: "Đa khoa" },
+  { value: "TAM_LY", label: "Tâm lý" },
+];
+
+function includeExisting(options, value, label = value) {
+  return value && !options.some((option) => String(option.value) === String(value))
+    ? [...options, { value, label }]
+    : options;
+}
+
 export default function Accounts() {
   const { user } = useAuth();
   const { records, loading, error, reload } = useResource("accounts");
@@ -31,6 +47,7 @@ export default function Accounts() {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null);
+  const classes = useResource("classes", Boolean(editing));
   const [action, setAction] = useState(null);
   const [message, setMessage] = useState("");
 
@@ -294,8 +311,8 @@ export default function Accounts() {
       {editing && (
         <RecordForm
           title={editing.id ? "Chỉnh sửa tài khoản" : "Thêm tài khoản"}
-          initialValues={editing}
-          fields={[
+          initialValues={{ ...editing, email: editing.email ?? "", phoneNumber: editing.phoneNumber ?? "" }}
+          fields={(values) => [
             { name: "fullName", label: "Họ và tên", maxLength: 100 },
             {
               name: "username",
@@ -310,9 +327,25 @@ export default function Accounts() {
               options: roleOptions,
               disabled: editing.username?.toLowerCase() === user?.username?.toLowerCase(),
             },
+            { name: "email", label: "Email", type: "email", maxLength: 100, optional: true },
+            { name: "phoneNumber", label: "Số điện thoại", type: "tel", maxLength: 15, optional: true },
+            ...(values.role === "SINH_VIEN" ? [{
+              name: "classId",
+              label: classes.loading ? "Lớp (đang tải…)" : "Lớp",
+              options: includeExisting(classes.records.map(({ id, classCode, className }) => ({
+                value: id, label: [classCode, className].filter(Boolean).join(" · "),
+              })), editing.classId, editing.className || editing.classCode || String(editing.classId)),
+              optional: !editing.classId,
+              disabled: classes.loading || Boolean(classes.error),
+            }] : []),
+            ...(values.role === "NHAN_VIEN_Y_TE" ? [
+              { name: "title", label: "Chức danh", optional: true, options: includeExisting(staffTitles, editing.title) },
+              { name: "specialty", label: "Chuyên môn", optional: true, options: includeExisting(staffSpecialties, editing.specialty) },
+            ] : []),
           ]}
-          note={
-            editing.id
+          note={classes.error
+            ? <>Chưa tải được danh sách lớp. <button type="button" className="button secondary" onClick={classes.reload}>Tải lại danh sách lớp</button></>
+            : editing.id
               ? "Tên đăng nhập không thay đổi. Khóa/mở khóa qua thao tác riêng trong bảng."
               : "Tài khoản mới ở trạng thái hoạt động, mật khẩu mặc định: UniCare@123."
           }

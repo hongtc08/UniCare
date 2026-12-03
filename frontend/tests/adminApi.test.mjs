@@ -35,6 +35,25 @@ test("create and update send only BE3 DTO fields", async () => {
   ]);
 });
 
+test("account changes include contacts and only fields for the selected role", async () => {
+  const { adminApi, calls } = await adapter({ success: true, data: { id: 7 } });
+  const student = {
+    username: "SV001", fullName: "Sinh viên", role: "SINH_VIEN", classId: "17",
+    email: " student@example.test ", phoneNumber: " 0900000000 ", title: "BAC_SI", specialty: "DA_KHOA",
+  };
+  await adminApi.save("accounts", student);
+  await adminApi.save("accounts", { ...student, id: 7, role: "NHAN_VIEN_Y_TE", email: "", phoneNumber: "" });
+  assert.deepEqual(calls, [
+    { method: "post", args: ["/admin/users", {
+      username: "SV001", fullName: "Sinh viên", role: "SINH_VIEN",
+      email: "student@example.test", phoneNumber: "0900000000", classId: 17,
+    }] },
+    { method: "put", args: ["/admin/users/7", {
+      fullName: "Sinh viên", role: "NHAN_VIEN_Y_TE", email: "", phoneNumber: "", title: "BAC_SI", specialty: "DA_KHOA",
+    }] },
+  ]);
+});
+
 test("lock/unlock and reset use separate endpoints; reset preserves message without data", async () => {
   const { adminApi, calls } = await adapter({ success: true, message: "Đã cấp lại mật khẩu" });
   await adminApi.setStatus({ id: 7 }, "LOCKED");

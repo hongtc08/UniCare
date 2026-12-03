@@ -167,6 +167,7 @@ export function RecordForm({
   note,
 }) {
   const [values, setValues] = useState(initialValues);
+  const activeFields = typeof fields === "function" ? fields(values) : fields;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -180,14 +181,14 @@ export function RecordForm({
       ]),
     );
     if (
-      fields.some(
+      activeFields.some(
         (field) => !field.optional && !String(cleaned[field.name] ?? "").trim(),
       )
     ) {
       setError("Vui lòng điền đầy đủ các trường bắt buộc.");
       return;
     }
-    const invalidLength = fields.find((field) => !field.disabled && field.minLength && String(cleaned[field.name] ?? "").length < field.minLength);
+    const invalidLength = activeFields.find((field) => !field.disabled && field.minLength && String(cleaned[field.name] ?? "").length < field.minLength);
     if (invalidLength) {
       setError(`${invalidLength.label} phải có ít nhất ${invalidLength.minLength} ký tự.`);
       return;
@@ -209,7 +210,7 @@ export function RecordForm({
       <form onSubmit={submit} className="record-form">
         {note && <p className="form-note">{note}</p>}
         <Feedback error message={error} />
-        {fields.map((field) => {
+        {activeFields.map((field) => {
           const attributes = {
             name: field.name,
             value: values[field.name] ?? "",
@@ -241,7 +242,7 @@ export function RecordForm({
               ) : field.multiline ? (
                 <textarea {...attributes} rows={3} />
               ) : (
-                <input {...attributes} autoComplete="off" />
+                <input {...attributes} type={field.type} autoComplete="off" />
               )}
             </label>
           );
