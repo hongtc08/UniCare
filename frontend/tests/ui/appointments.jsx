@@ -29,7 +29,8 @@ axiosClient.defaults.adapter = async (config) => {
   if (scenario === "error") throw new Error("Lỗi kết nối trong bộ kiểm thử. Thử lại để kiểm tra trạng thái lỗi.");
   if (scenario === "empty" && config.method === "get") return { data: { success: true, data: [] }, status: 200, statusText: "OK", headers: {}, config };
   let data;
-  if (config.url === "/shifts") data = shifts.filter((shift) => (!config.params.date || shift.shiftDate === config.params.date) && (!config.params.serviceType || shift.serviceType === config.params.serviceType) && (!config.params.fromDate || shift.shiftDate >= config.params.fromDate) && (!config.params.toDate || shift.shiftDate <= config.params.toDate));
+  if (config.url === "/mental-health/dass21/history") data = { scoreTrend: [], latestResult: null };
+  else if (config.url === "/shifts") data = shifts.filter((shift) => (!config.params.date || shift.shiftDate === config.params.date) && (!config.params.serviceType || shift.serviceType === config.params.serviceType) && (!config.params.fromDate || shift.shiftDate >= config.params.fromDate) && (!config.params.toDate || shift.shiftDate <= config.params.toDate));
   else if (config.url === "/appointments/my-appointments") data = appointments;
   else if (config.method === "post" && config.url === "/appointments") {
     const body = JSON.parse(config.data);

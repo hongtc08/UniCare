@@ -135,7 +135,7 @@ export default function Header({ onOpenSidebar }) {
               <h2>Thông báo</h2>
               <Bell size={25} />
               <p>Chưa có thông báo để hiển thị.</p>
-              <small>Thông báo sẽ xuất hiện khi dịch vụ được kết nối.</small>
+              <button type="button" className="button secondary" onClick={() => { setPanel(null); navigate("/notifications"); }}>Xem tất cả thông báo</button>
             </section>
           )}
           {panel === "profile" && (

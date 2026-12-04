@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { canChangeAppointment, filterBookingShifts, monthRange, moveMonth, normalizeShift, normalizeStatus, overlapsAppointment, requiredReason, slotUnavailableReason, todayInVietnam } from '../src/utils/appointments.js';
+import { canChangeAppointment, filterBookingShifts, groupConsultationSlots, monthRange, moveMonth, normalizeShift, normalizeStatus, overlapsAppointment, requiredReason, shouldSuggestDass21, slotUnavailableReason, todayInVietnam } from '../src/utils/appointments.js';
 
 const now = new Date('2030-01-10T00:00:00Z');
 const slot = normalizeShift({ id: 20, doctorId: 7, shiftDate: '2030-01-11', startTime: '09:00:00', endTime: '09:30:00', maxSlots: 10, bookedSlots: 2, status: 'OPEN' });
@@ -110,4 +110,19 @@ test('appointment API matches backend contracts, uses JWT ownership and preserve
   await assert.rejects(api.create(20, 'Đau đầu'), /chưa sẵn sàng/);
   failure = new Error('Network unavailable');
   await assert.rejects(api.reschedule(4, 21, 'Bận học'), failure);
+});
+
+test('consultation dropdown groups and sorts shifts without altering input', () => {
+  const rows = [{ ...slot, id: 31, startTime: '14:00' }, slot, { ...slot, id: 14, startTime: '07:30' }];
+  const groups = groupConsultationSlots(rows);
+  assert.deepEqual(groups.map(({ slots }) => slots.map(({ id }) => id)), [[14, 20], [31]]);
+  assert.deepEqual(rows.map(({ id }) => id), [31, 20, 14]);
+});
+
+test('DASS reminder shows for an empty history or a result older than 14 days', () => {
+  const now = Date.parse('2026-12-04T00:00:00Z');
+  assert.equal(shouldSuggestDass21({ scoreTrend: [] }, now), true);
+  assert.equal(shouldSuggestDass21({ latestResult: { testDate: '2026-11-20T00:00:00Z' } }, now), false);
+  assert.equal(shouldSuggestDass21({ latestResult: { testDate: '2026-11-19T23:59:59Z' } }, now), true);
+  assert.equal(shouldSuggestDass21({ latestResult: { testDate: 'invalid' } }, now), false);
 });

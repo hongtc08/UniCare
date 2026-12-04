@@ -5,7 +5,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import MainLayout from "./components/layout/MainLayout";
 import { ROLE_HOME } from "./config/roles";
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
+import Dashboard, { AdminReportsDashboard } from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import MedicalList from "./pages/MedicalList";
 import Unauthorized from "./pages/Unauthorized";
@@ -16,6 +16,7 @@ import StudentBooking from "./pages/appointments/StudentBooking";
 import MyAppointments from "./pages/appointments/MyAppointments";
 import StudentMedicalHistory from "./pages/medical-history/StudentMedicalHistory";
 import StudentMentalHealthPage from "./pages/mental-health/StudentMentalHealthPage";
+import NotificationsPage from "./pages/notifications/NotificationsPage";
 import HealthKnowledgePage from "./pages/knowledge/HealthKnowledgePage";
 import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
 import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/unauthorized" element={<Unauthorized />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<MainLayout />}>
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/health-knowledge" element={<HealthKnowledgePage />} />
               <Route
@@ -80,7 +82,7 @@ export default function App() {
               <Route
                 element={<ProtectedRoute allowedRoles={["BAN_QUAN_LY"]} />}
               >
-                <Route path="/admin/reports" element={<UpcomingFeature />} />
+                <Route path="/admin/reports" element={<AdminReportsDashboard />} />
                 <Route path="/admin/notifications" element={<UpcomingFeature />} />
                 <Route path="/admin/settings" element={<UpcomingFeature />} />
                 <Route path="/admin/accounts" element={<Accounts />} />
