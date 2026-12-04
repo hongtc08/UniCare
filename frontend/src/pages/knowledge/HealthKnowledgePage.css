@@ -1,22 +1,57 @@
 .handbook-page { display: grid; gap: 16px; min-width: 0; color: #1e293b; }
 .handbook-page h1 { margin: 0 0 5px; font-size: 26px; font-weight: 650; }
-.handbook-page header p, .handbook-meta { margin: 0; color: #475569; font-size: 14px; }
-.handbook-filters, .handbook-list article, .handbook-state { padding: 16px; border: 1px solid var(--border-light); border-radius: 10px; background: white; }
-.handbook-filters form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-.handbook-filters form label { flex: 1 1 220px; max-width: 34rem; }
-.handbook-filters form .button, .handbook-list .button { display: inline-flex; align-items: center; gap: 7px; }
-.handbook-topics { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
-.handbook-topics button { min-height: 40px; padding: 5px 12px; border: 1px solid var(--border-light); border-radius: 999px; font-size: 14px; }
+.handbook-page header p { margin: 0; color: #475569; font-size: 14px; }
+.handbook-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 16px; }
+.handbook-filters form { display: grid; flex: 0 1 340px; gap: 5px; width: 100%; min-width: 0; }
+.handbook-filters form label { color: #475569; font-size: 13px; font-weight: 600; }
+.handbook-search { position: relative; }
+.handbook-search input { width: 100%; min-height: 44px; padding: 9px 44px 9px 39px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+.handbook-search input::-webkit-search-cancel-button { appearance: none; }
+.handbook-search-icon { position: absolute; inset: 13px auto auto 12px; pointer-events: none; color: #64748b; }
+.handbook-clear { position: absolute; inset: 2px 2px 2px auto; width: 40px; display: grid; place-items: center; border-radius: 6px; color: #475569; }
+.handbook-clear:hover { background: #f1f5f9; }
+.handbook-topics { display: flex; flex: 1 1 610px; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 44px; }
+.handbook-topics button { min-height: 40px; padding: 5px 12px; border: 1px solid var(--border-light); border-radius: 999px; background: #fff; font-size: 14px; }
 .handbook-topics button[aria-pressed="true"] { background: #eff6ff; color: #1e40af; border-color: #93c5fd; font-weight: 650; }
-.handbook-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.handbook-list article { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; height: 100%; }
-.handbook-list article h2 { margin: 0; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
-.handbook-list article .button { margin: auto 0 0 auto; }
-.handbook-meta { display: flex; flex-wrap: wrap; gap: 5px 12px; }
-.handbook-meta span { color: #1e40af; font-weight: 600; }
-.handbook-excerpt { margin: 0 0 5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: #475569; overflow-wrap: anywhere; }
-.handbook-state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.handbook-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(255px, 100%), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.handbook-card { position: relative; display: flex; flex-direction: column; height: 100%; padding: 10px; border: 1px solid var(--border-light); border-radius: 12px; background: #fff; transition: transform 160ms ease, box-shadow 160ms ease; }
+.handbook-card:focus-within { outline: 2px solid #2563eb; outline-offset: 2px; }
+@media (hover: hover) {
+  .handbook-card:hover { transform: translateY(-2px); box-shadow: 0 5px 14px rgb(15 23 42 / 9%); }
+  .handbook-card:hover .handbook-open { text-decoration: underline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handbook-card { transition: none; }
+  .handbook-card:hover { transform: none; }
+}
+.handbook-cover, .handbook-topic-badge { --topic-bg: #eff6ff; --topic-ink: #1d4ed8; background: var(--topic-bg); color: var(--topic-ink); }
+[data-topic="STRESS_MANAGEMENT"] { --topic-bg: #fff4e6; --topic-ink: #92400e; }
+[data-topic="RELAXATION"] { --topic-bg: #e9f8f1; --topic-ink: #16634f; }
+[data-topic="SLEEP_HYGIENE"] { --topic-bg: #eaf1ff; --topic-ink: #244fa5; }
+[data-topic="ANXIETY_COPING"] { --topic-bg: #edeff9; --topic-ink: #46497d; }
+[data-topic="EMOTION_BALANCE"] { --topic-bg: #fbeef2; --topic-ink: #9d375a; }
+.handbook-cover { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; max-height: 116px; flex-shrink: 0; isolation: isolate; overflow: hidden; border-radius: 7px; }
+.handbook-cover::before, .handbook-cover::after { position: absolute; border: 1px solid currentColor; border-radius: 50%; opacity: .14; pointer-events: none; content: ""; }
+.handbook-cover::before { width: 146px; height: 146px; inset: -90px auto auto var(--corner-left, -36px); }
+.handbook-cover::after { width: 90px; height: 90px; inset: auto -23px var(--corner-bottom, -52px) auto; border-width: 10px; opacity: .09; }
+.handbook-cover[data-topic="RELAXATION"], .handbook-cover[data-topic="ANXIETY_COPING"] { --corner-left: -57px; --corner-bottom: -35px; }
+.handbook-cover[data-topic="STRESS_MANAGEMENT"] { --corner-left: 12px; --corner-bottom: -62px; }
+.handbook-cover img { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.handbook-card-body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 12px 5px 4px; }
+.handbook-card h2 { margin: 0; min-height: 2.8em; font-size: 17px; line-height: 1.4; font-weight: 650; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.handbook-topic-badge { width: fit-content; max-width: 100%; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; }
+.handbook-card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; width: 100%; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-light); }
+.handbook-meta, .handbook-article-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; color: #475569; font-size: 12px; }
+.handbook-reading-time, .handbook-open { display: inline-flex; align-items: center; gap: 4px; }
+.handbook-open { margin-left: auto; color: #1d4ed8; font-size: 13px; font-weight: 650; }
+.handbook-open::after { position: absolute; inset: 0; content: ""; cursor: pointer; }
+.handbook-open:focus-visible { outline: 0; }
+.handbook-excerpt { margin: 0 0 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: #475569; font-size: 14px; overflow-wrap: anywhere; }
+.handbook-state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px; border: 1px solid var(--border-light); border-radius: 10px; background: #fff; }
 .handbook-state p { margin: 0; }
 .handbook-state .button { margin-left: auto; }
 .app-dialog.handbook-dialog { width: min(740px, calc(100% - 32px)); }
 .handbook-article-body { margin-top: 16px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .handbook-filters form, .handbook-topics { flex-basis: 100%; }
+}
