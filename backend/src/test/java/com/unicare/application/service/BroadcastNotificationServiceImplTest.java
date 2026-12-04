@@ -1,0 +1,234 @@
+package com.unicare.application.service;
+
+import com.unicare.application.dto.request.BroadcastNotificationRequest;
+import com.unicare.application.dto.response.BroadcastNotificationResponse;
+import com.unicare.application.service.impl.BroadcastNotificationServiceImpl;
+import com.unicare.common.exception.BadRequestException;
+import com.unicare.common.exception.ResourceNotFoundException;
+import com.unicare.domain.entity.Faculty;
+import com.unicare.domain.entity.Notification;
+import com.unicare.domain.entity.User;
+import com.unicare.domain.enums.Role;
+import com.unicare.domain.enums.UserStatus;
+import com.unicare.domain.repository.FacultyRepository;
+import com.unicare.domain.repository.NotificationRecipientRepository;
+import com.unicare.domain.repository.NotificationRepository;
+import com.unicare.domain.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BroadcastNotificationServiceImplTest {
+
+    @Mock
+    private NotificationRepository notificationRepository;
+
+    @Mock
+    private NotificationRecipientRepository notificationRecipientRepository;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private FacultyRepository facultyRepository;
+
+    private BroadcastNotificationServiceImpl service;
+
+    private User managerUser;
+    private User student1;
+    private User student2;
+    private Faculty facultyCntt;
+    private Faculty facultyKtmt;
+
+    @BeforeEach
+    void setUp() {
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-06T03:00:00Z"), BroadcastNotificationServiceImpl.VIETNAM_ZONE);
+        service = new BroadcastNotificationServiceImpl(
+                notificationRepository,
+                notificationRecipientRepository,
+                userRepository,
+                facultyRepository,
+                fixedClock
+        );
+
+        managerUser = new User("ctsv01", "pwd", "Phòng CTSV", Role.BAN_QUAN_LY, UserStatus.ACTIVE);
+        managerUser.setId(1L);
+
+        student1 = new User("24520001", "pwd", "Sinh viên A", Role.SINH_VIEN, UserStatus.ACTIVE);
+        student1.setId(10L);
+
+        student2 = new User("24520002", "pwd", "Sinh viên B", Role.SINH_VIEN, UserStatus.ACTIVE);
+        student2.setId(11L);
+
+        facultyCntt = new Faculty(1, "CNTT", "Công nghệ Thông tin");
+        facultyKtmt = new Faculty(3, "KTMT", "Kỹ thuật Máy tính");
+    }
+
+    @Test
+    @DisplayName("Phát thông báo Toàn trường (ALL + SENT) tạo recipient cho toàn bộ SV ACTIVE")
+    @SuppressWarnings("unchecked")
+    void createBroadcast_AllSent_DispatchesToAllActiveStudents() {
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> {
+            Notification n = inv.getArgument(0);
+            n.setId(100L);
+            return n;
+        });
+        when(userRepository.findByRoleAndStatus(Role.SINH_VIEN, UserStatus.ACTIVE))
+                .thenReturn(List.of(student1, student2));
+        when(notificationRecipientRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        BroadcastNotificationRequest request = BroadcastNotificationRequest.builder()
+                .title("Tuần lễ Chăm sóc Sức khỏe Tinh thần")
+                .content("Mời các bạn sinh viên tham gia buổi chia sẻ cùng chuyên gia tâm lý.")
+                .topic("MENTAL_HEALTH")
+                .targetScope("ALL")
+                .status("SENT")
+                .build();
+
+        BroadcastNotificationResponse response = service.createBroadcast(request, "ctsv01");
+
+        assertThat(response.getId()).isEqualTo(100L);
+        assertThat(response.getType()).isEqualTo("BROADCAST");
+        assertThat(response.getTargetScope()).isEqualTo("ALL");
+        assertThat(response.getStatus()).isEqualTo("SENT");
+        assertThat(response.getRecipientCount()).isEqualTo(2L);
+        assertThat(response.getAuthorName()).isEqualTo("Phòng CTSV");
+
+        ArgumentCaptor<List> recipientsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(notificationRecipientRepository).saveAll(recipientsCaptor.capture());
+        assertThat(recipientsCaptor.getValue()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Phát thông báo theo Khoa (FACULTY) lưu scopeValue phân tách dấu phẩy và gửi đúng SV thuộc Khoa")
+    void createBroadcast_FacultyScope_Success() {
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+        when(facultyRepository.findAllById(any())).thenReturn(List.of(facultyCntt, facultyKtmt));
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> {
+            Notification n = inv.getArgument(0);
+            n.setId(101L);
+            return n;
+        });
+        when(userRepository.findStudentsByRoleAndStatusAndFacultyIds(
+                Role.SINH_VIEN, UserStatus.ACTIVE, List.of(1, 3)))
+                .thenReturn(List.of(student1));
+        when(notificationRecipientRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        BroadcastNotificationRequest request = BroadcastNotificationRequest.builder()
+                .title("Thông báo riêng Khoa CNTT & KTMT")
+                .content("Lịch tư vấn tâm lý bổ sung.")
+                .targetScope("FACULTY")
+                .facultyIds(List.of(1, 3, 1))
+                .status("SENT")
+                .build();
+
+        BroadcastNotificationResponse response = service.createBroadcast(request, "ctsv01");
+
+        assertThat(response.getTargetScope()).isEqualTo("FACULTY");
+        assertThat(response.getScopeValue()).isEqualTo("1,3");
+        assertThat(response.getFacultyIds()).containsExactly(1, 3);
+        assertThat(response.getRecipientCount()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Lưu nháp (DRAFT) không gửi recipient và cho phép cập nhật sang SENT; chặn sửa khi đã SENT")
+    void createDraft_AndUpdateToSent_AndBlockEditingSent() {
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+
+        Notification draftEntity = Notification.builder()
+                .id(200L)
+                .type("BROADCAST")
+                .title("Nháp cũ")
+                .content("Nội dung nháp")
+                .targetScope("ALL")
+                .status("DRAFT")
+                .author(managerUser)
+                .build();
+
+        when(notificationRepository.save(any(Notification.class))).thenReturn(draftEntity);
+        BroadcastNotificationRequest draftReq = BroadcastNotificationRequest.builder()
+                .title("Nháp cũ")
+                .content("Nội dung nháp")
+                .targetScope("ALL")
+                .status("DRAFT")
+                .build();
+
+        BroadcastNotificationResponse draftRes = service.createBroadcast(draftReq, "ctsv01");
+        assertThat(draftRes.getStatus()).isEqualTo("DRAFT");
+        assertThat(draftRes.getRecipientCount()).isZero();
+        verify(notificationRecipientRepository, never()).saveAll(anyList());
+
+        when(notificationRepository.findByIdWithAuthor(200L)).thenReturn(Optional.of(draftEntity));
+        when(userRepository.findByRoleAndStatus(Role.SINH_VIEN, UserStatus.ACTIVE))
+                .thenReturn(List.of(student1));
+        when(notificationRecipientRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        BroadcastNotificationRequest publishReq = BroadcastNotificationRequest.builder()
+                .title("Bản chính thức")
+                .content("Nội dung chính thức")
+                .targetScope("ALL")
+                .status("SENT")
+                .build();
+
+        BroadcastNotificationResponse published = service.updateBroadcast(200L, publishReq, "ctsv01");
+        assertThat(published.getStatus()).isEqualTo("SENT");
+        assertThat(published.getRecipientCount()).isEqualTo(1L);
+
+        // Chặn sửa khi đã SENT
+        assertThatThrownBy(() -> service.updateBroadcast(200L, publishReq, "ctsv01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("SENT");
+    }
+
+    @Test
+    @DisplayName("Chặn scope COURSE/CLASS cũ, FACULTY rỗng, khoa không tồn tại và chặn non-BAN_QUAN_LY")
+    void validationAndAuthorizationChecks() {
+        when(userRepository.findByUsername("sv01")).thenReturn(Optional.of(student1));
+        assertThatThrownBy(() -> service.getAllBroadcasts("sv01"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+
+        BroadcastNotificationRequest courseReq = BroadcastNotificationRequest.builder()
+                .title("Test").content("Test").targetScope("COURSE").build();
+        assertThatThrownBy(() -> service.createBroadcast(courseReq, "ctsv01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("ALL hoặc FACULTY");
+
+        BroadcastNotificationRequest classReq = BroadcastNotificationRequest.builder()
+                .title("Test").content("Test").targetScope("CLASS").build();
+        assertThatThrownBy(() -> service.createBroadcast(classReq, "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+
+        BroadcastNotificationRequest emptyFacultyReq = BroadcastNotificationRequest.builder()
+                .title("Test").content("Test").targetScope("FACULTY").facultyIds(List.of()).build();
+        assertThatThrownBy(() -> service.createBroadcast(emptyFacultyReq, "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+
+        when(facultyRepository.findAllById(any())).thenReturn(List.of());
+        BroadcastNotificationRequest missingFacultyReq = BroadcastNotificationRequest.builder()
+                .title("Test").content("Test").targetScope("FACULTY").facultyIds(List.of(99)).build();
+        assertThatThrownBy(() -> service.createBroadcast(missingFacultyReq, "ctsv01"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+}

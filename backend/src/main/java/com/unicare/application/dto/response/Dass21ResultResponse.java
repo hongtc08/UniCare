@@ -48,6 +48,7 @@ public class Dass21ResultResponse {
     private String recommendedActionPath;
     private String recommendedServiceType;
     private String disclaimer;
+    private Dass21AiAnalysisResponse aiAnalysis;
 
     public Dass21ResultResponse() {
     }
@@ -94,6 +95,7 @@ public class Dass21ResultResponse {
         response.setRecommendedActionPath(overallSeverity.getActionPath());
         response.setRecommendedServiceType(overallSeverity.getRecommendedServiceType());
         response.setDisclaimer(DISCLAIMER_TEXT);
+        response.setAiAnalysis(Dass21AiAnalysisResponse.fromEntity(entity.getAiAnalysis()));
 
         Student student = entity.getStudent();
         if (student != null) {
@@ -378,5 +380,13 @@ public class Dass21ResultResponse {
 
     public void setDisclaimer(String disclaimer) {
         this.disclaimer = disclaimer;
+    }
+
+    public Dass21AiAnalysisResponse getAiAnalysis() {
+        return aiAnalysis;
+    }
+
+    public void setAiAnalysis(Dass21AiAnalysisResponse aiAnalysis) {
+        this.aiAnalysis = aiAnalysis;
     }
 }

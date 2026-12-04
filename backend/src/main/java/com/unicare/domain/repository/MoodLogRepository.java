@@ -54,4 +54,6 @@ public interface MoodLogRepository extends JpaRepository<MoodLog, Long> {
             OffsetDateTime endTime,
             Long id
     );
+
+    List<MoodLog> findTop7ByStudentIdOrderByLogTimeDesc(Long studentId);
 }

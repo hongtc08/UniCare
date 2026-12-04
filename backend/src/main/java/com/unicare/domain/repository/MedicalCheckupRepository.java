@@ -21,8 +21,6 @@ public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, 
            "LEFT JOIN FETCH st.user tu " +
            "LEFT JOIN FETCH mc.appointment a " +
            "LEFT JOIN FETCH a.shift sh " +
-           "LEFT JOIN FETCH mc.diseaseGroup dg " +
-           "LEFT JOIN FETCH mc.prescribedMedicines pm " +
            "LEFT JOIN FETCH mc.transferRecord tr " +
            "WHERE mc.id = :id")
     Optional<MedicalCheckup> findByIdWithDetails(@Param("id") Long id);
@@ -42,13 +40,10 @@ public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, 
            "LEFT JOIN FETCH st.user tu " +
            "LEFT JOIN FETCH mc.appointment a " +
            "LEFT JOIN FETCH a.shift sh " +
-           "LEFT JOIN FETCH mc.diseaseGroup dg " +
-           "LEFT JOIN FETCH mc.prescribedMedicines pm " +
            "LEFT JOIN FETCH mc.transferRecord tr " +
            "WHERE mc.appointment.id = :appointmentId")
     Optional<MedicalCheckup> findByAppointmentIdWithDetails(@Param("appointmentId") Long appointmentId);
 
-    // Dùng LEFT JOIN FETCH để lấy đủ cả ca cấp cứu/định kỳ không có appointment và tránh N+1 query
     @Query("SELECT DISTINCT mc FROM MedicalCheckup mc " +
            "LEFT JOIN FETCH mc.student s " +
            "LEFT JOIN FETCH s.user su " +
@@ -58,8 +53,6 @@ public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, 
            "LEFT JOIN FETCH st.user tu " +
            "LEFT JOIN FETCH mc.appointment a " +
            "LEFT JOIN FETCH a.shift sh " +
-           "LEFT JOIN FETCH mc.diseaseGroup dg " +
-           "LEFT JOIN FETCH mc.prescribedMedicines pm " +
            "LEFT JOIN FETCH mc.transferRecord tr " +
            "WHERE mc.student.id = :studentId " +
            "AND UPPER(mc.status) = 'COMPLETED' " +
@@ -73,22 +66,8 @@ public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, 
     @Query("SELECT mc FROM MedicalCheckup mc " +
            "LEFT JOIN FETCH mc.staff st " +
            "LEFT JOIN FETCH st.user tu " +
-           "LEFT JOIN FETCH mc.diseaseGroup dg " +
            "LEFT JOIN FETCH mc.appointment a " +
            "WHERE mc.student.id = :studentId " +
            "ORDER BY mc.createdAt DESC")
     List<MedicalCheckup> findByStudentIdWithDetailsOrderByCreatedAtDesc(@Param("studentId") Long studentId);
-
-    @Query("SELECT DISTINCT mc FROM MedicalCheckup mc " +
-           "LEFT JOIN FETCH mc.student s " +
-           "LEFT JOIN FETCH s.user su " +
-           "LEFT JOIN FETCH s.academicClass ac " +
-           "LEFT JOIN FETCH ac.faculty f " +
-           "LEFT JOIN FETCH mc.staff st " +
-           "LEFT JOIN FETCH st.user tu " +
-           "LEFT JOIN FETCH mc.diseaseGroup dg " +
-           "LEFT JOIN FETCH mc.transferRecord tr " +
-           "WHERE mc.isEmergency = true " +
-           "ORDER BY mc.createdAt DESC, mc.id DESC")
-    List<MedicalCheckup> findEmergencyCasesWithDetails();
 }

@@ -1,7 +1,6 @@
 package com.unicare.presentation.controller;
 
 import com.unicare.application.dto.response.MedicalCheckupDetailResponse;
-import com.unicare.application.dto.response.PrescribedMedicineResponse;
 import com.unicare.application.dto.response.TransferRecordResponse;
 import com.unicare.application.service.MedicalCheckupService;
 import com.unicare.domain.enums.ServiceType;
@@ -57,64 +56,55 @@ class StudentMedicalHistoryControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/student/medical-history - Trả về dòng thời gian đầy đủ phiếu khám, đơn thuốc và chuyển viện (200 OK)")
+    @DisplayName("GET /api/student/medical-history - Trả về dòng thời gian đầy đủ phiếu tư vấn tâm lý và đề xuất khám chuyên sâu (200 OK)")
     void getMyMedicalHistory_Success() throws Exception {
-        MedicalCheckupDetailResponse emergencyWithTransfer = MedicalCheckupDetailResponse.builder()
+        MedicalCheckupDetailResponse consultWithTransfer = MedicalCheckupDetailResponse.builder()
                 .id(2L)
                 .checkupCode("PK2611040002")
-                .checkupType("GENERAL")
-                .timelineCategory("GENERAL")
-                .isPeriodic(false)
-                .isEmergency(true)
-                .symptoms("Ngất xỉu khi vận động")
-                .diagnosisNotes("Cơn tăng huyết áp kịch phát")
+                .checkupType("PSYCHOLOGICAL")
+                .timelineCategory("PSYCHOLOGICAL")
+                .appointmentId(3L)
+                .appointmentCode("LH2611040003")
+                .symptoms("Mất ngủ kéo dài, hoảng loạn")
+                .diagnosisNotes("Có dấu hiệu rối loạn lo âu nặng")
+                .treatmentSuggestions("Đề xuất gặp bác sĩ chuyên khoa tâm thần")
                 .status("COMPLETED")
                 .completedAt(OffsetDateTime.now())
-                .doctorName("Bác sĩ A")
-                .prescribedMedicines(Collections.emptyList())
+                .doctorName("Chuyên gia tâm lý A")
                 .transferRecord(TransferRecordResponse.builder()
                         .id(1L)
                         .recordCode("CV2611040001")
                         .checkupId(2L)
-                        .targetHospital("Bệnh viện Đa khoa Khu vực Thủ Đức")
+                        .targetHospital("Bệnh viện Tâm thần TP.HCM")
                         .reasonCategory("CAP_CUU_NANG")
-                        .transferReason("Cần theo dõi tim mạch chuyên sâu")
-                        .currentCondition("Đã tỉnh")
-                        .firstAidNotes("Thở oxy")
+                        .transferReason("Cần đánh giá chuyên sâu")
+                        .currentCondition("Lo âu mức nặng")
+                        .firstAidNotes("Hướng dẫn thở 4-7-8")
                         .build())
                 .build();
 
-        MedicalCheckupDetailResponse generalWithPrescription = MedicalCheckupDetailResponse.builder()
+        MedicalCheckupDetailResponse regularConsult = MedicalCheckupDetailResponse.builder()
                 .id(1L)
                 .checkupCode("PK2611040001")
-                .checkupType("GENERAL")
-                .timelineCategory("GENERAL")
-                .isPeriodic(false)
-                .isEmergency(false)
+                .checkupType("PSYCHOLOGICAL")
+                .timelineCategory("PSYCHOLOGICAL")
                 .appointmentId(2L)
                 .appointmentCode("LH2611040002")
                 .shiftDate(LocalDate.of(2026, 11, 4))
                 .startTime(LocalTime.of(8, 0))
-                .endTime(LocalTime.of(10, 0))
-                .room("Phòng 101")
-                .shiftType(ServiceType.KHAM_DA_KHOA)
-                .symptoms("Ho khan, sốt nhẹ")
-                .diagnosisNotes("Cảm cúm thông thường")
+                .endTime(LocalTime.of(8, 30))
+                .room("Phòng Tư vấn 101")
+                .shiftType(ServiceType.TU_VAN_TAM_LY)
+                .symptoms("Áp lực thi cử")
+                .diagnosisNotes("Căng thẳng học đường mức nhẹ")
+                .treatmentSuggestions("Sắp xếp lại thời gian biểu, thư giãn")
                 .status("COMPLETED")
                 .completedAt(OffsetDateTime.now().minusDays(2))
-                .doctorName("Bác sĩ A")
-                .prescribedMedicines(List.of(
-                        PrescribedMedicineResponse.builder()
-                                .id(10L)
-                                .medicineName("Paracetamol 500mg")
-                                .quantity(10)
-                                .dosageInstruction("Uống 1 viên khi sốt")
-                                .build()
-                ))
+                .doctorName("Chuyên gia tâm lý A")
                 .build();
 
         when(medicalCheckupService.getStudentMedicalHistory(eq("24521234"), isNull()))
-                .thenReturn(List.of(emergencyWithTransfer, generalWithPrescription));
+                .thenReturn(List.of(consultWithTransfer, regularConsult));
 
         mockMvc.perform(get("/api/student/medical-history")
                         .principal(studentPrincipal))
@@ -124,14 +114,13 @@ class StudentMedicalHistoryControllerTest {
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].checkupCode").value("PK2611040002"))
                 .andExpect(jsonPath("$.data[0].transferRecord.recordCode").value("CV2611040001"))
-                .andExpect(jsonPath("$.data[0].transferRecord.targetHospital").value("Bệnh viện Đa khoa Khu vực Thủ Đức"))
+                .andExpect(jsonPath("$.data[0].transferRecord.targetHospital").value("Bệnh viện Tâm thần TP.HCM"))
                 .andExpect(jsonPath("$.data[1].checkupCode").value("PK2611040001"))
-                .andExpect(jsonPath("$.data[1].prescribedMedicines[0].medicineName").value("Paracetamol 500mg"))
                 .andExpect(jsonPath("$.data[1].transferRecord").doesNotExist());
     }
 
     @Test
-    @DisplayName("GET /api/student/medical-history - Sinh viên chưa có lịch sử khám trả về mảng rỗng (200 OK)")
+    @DisplayName("GET /api/student/medical-history - Sinh viên chưa có lịch sử tư vấn trả về mảng rỗng (200 OK)")
     void getMyMedicalHistory_Empty() throws Exception {
         when(medicalCheckupService.getStudentMedicalHistory(eq("24521234"), isNull()))
                 .thenReturn(Collections.emptyList());
@@ -147,7 +136,7 @@ class StudentMedicalHistoryControllerTest {
     @DisplayName("GET /api/student/medical-history - Chặn IDOR khi cố tình truyền studentId khác hoặc parameter pollution (403 Forbidden)")
     void getMyMedicalHistory_Forbidden_WhenAccessingOtherStudent() throws Exception {
         when(medicalCheckupService.getStudentMedicalHistory(eq("24521234"), eq(99L)))
-                .thenThrow(new AccessDeniedException("Sinh viên tuyệt đối không được phép xem lịch sử khám của sinh viên khác"));
+                .thenThrow(new AccessDeniedException("Sinh viên tuyệt đối không được phép xem lịch sử tư vấn của sinh viên khác"));
 
         mockMvc.perform(get("/api/student/medical-history")
                         .param("studentId", "99")
@@ -155,7 +144,6 @@ class StudentMedicalHistoryControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
 
-        // Kiểm tra chặn xung đột giữa studentId và student_id ngay tại Controller
         mockMvc.perform(get("/api/student/medical-history")
                         .param("studentId", "2")
                         .param("student_id", "99")

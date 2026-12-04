@@ -15,7 +15,6 @@ import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.AcademicClass;
 import com.unicare.domain.entity.Appointment;
-import com.unicare.domain.entity.DiseaseGroup;
 import com.unicare.domain.entity.Faculty;
 import com.unicare.domain.entity.HealthInsurance;
 import com.unicare.domain.entity.HealthRecord;
@@ -539,10 +538,9 @@ class HealthProfileServiceImplTest {
                 .id(3L)
                 .user(doctorUser)
                 .staffCode("BS001")
-                .title("BAC_SI")
-                .specialty("DA_KHOA")
+                .title("CHUYEN_GIA_TAM_LY")
+                .specialty("TAM_LY")
                 .build();
-        DiseaseGroup dg = new DiseaseGroup(5, "NHOM_HO_HAP", "Bệnh đường hô hấp");
         Appointment appt = Appointment.builder().id(100L).appointmentCode("LH2611120001").build();
 
         MedicalCheckup checkup = MedicalCheckup.builder()
@@ -551,13 +549,10 @@ class HealthProfileServiceImplTest {
                 .student(studentEntity)
                 .staff(staff)
                 .appointment(appt)
-                .checkupType("KHAM_DA_KHOA")
-                .isEmergency(false)
-                .periodicResult("LOAI_1")
-                .symptoms("Ho, đau họng")
-                .diagnosisNotes("Viêm họng cấp")
-                .treatmentSuggestions("Uống nhiều nước ấm, nghỉ ngơi")
-                .diseaseGroup(dg)
+                .checkupType("PSYCHOLOGICAL")
+                .symptoms("Lo âu, khó ngủ")
+                .diagnosisNotes("Căng thẳng học tập mức nhẹ")
+                .treatmentSuggestions("Thực hành thư giãn, hít thở sâu")
                 .status("COMPLETED")
                 .createdAt(OffsetDateTime.now().minusDays(2))
                 .completedAt(OffsetDateTime.now().minusDays(2))
@@ -585,19 +580,16 @@ class HealthProfileServiceImplTest {
         MedicalCheckupSummaryResponse summary = overview.getPreviousCheckups().get(0);
         assertThat(summary.getId()).isEqualTo(50L);
         assertThat(summary.getCheckupCode()).isEqualTo("PK2611120001");
-        assertThat(summary.getCheckupType()).isEqualTo("KHAM_DA_KHOA");
-        assertThat(summary.getIsEmergency()).isFalse();
-        assertThat(summary.getPeriodicResult()).isEqualTo("LOAI_1");
-        assertThat(summary.getSymptoms()).isEqualTo("Ho, đau họng");
-        assertThat(summary.getDiagnosisNotes()).isEqualTo("Viêm họng cấp");
-        assertThat(summary.getTreatmentSuggestions()).isEqualTo("Uống nhiều nước ấm, nghỉ ngơi");
-        assertThat(summary.getDiseaseGroupId()).isEqualTo(5);
-        assertThat(summary.getDiseaseGroupName()).isEqualTo("Bệnh đường hô hấp");
+        assertThat(summary.getCheckupType()).isEqualTo("PSYCHOLOGICAL");
+        assertThat(summary.getTimelineCategory()).isEqualTo("PSYCHOLOGICAL");
+        assertThat(summary.getSymptoms()).isEqualTo("Lo âu, khó ngủ");
+        assertThat(summary.getDiagnosisNotes()).isEqualTo("Căng thẳng học tập mức nhẹ");
+        assertThat(summary.getTreatmentSuggestions()).isEqualTo("Thực hành thư giãn, hít thở sâu");
         assertThat(summary.getStaffId()).isEqualTo(3L);
         assertThat(summary.getStaffCode()).isEqualTo("BS001");
         assertThat(summary.getDoctorName()).isEqualTo("Bác Sĩ A");
-        assertThat(summary.getDoctorTitle()).isEqualTo("BAC_SI");
-        assertThat(summary.getDoctorSpecialty()).isEqualTo("DA_KHOA");
+        assertThat(summary.getDoctorTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
+        assertThat(summary.getDoctorSpecialty()).isEqualTo("TAM_LY");
         assertThat(summary.getAppointmentId()).isEqualTo(100L);
         assertThat(summary.getAppointmentCode()).isEqualTo("LH2611120001");
         assertThat(summary.getStatus()).isEqualTo("COMPLETED");
@@ -691,7 +683,6 @@ class HealthProfileServiceImplTest {
         MedicalCheckupSummaryResponse summaryWithStaffNoUser = MedicalCheckupSummaryResponse.fromEntity(minimalCheckup);
         assertThat(summaryWithStaffNoUser.getStaffId()).isEqualTo(9L);
         assertThat(summaryWithStaffNoUser.getDoctorName()).isNull();
-        assertThat(summaryWithStaffNoUser.getDiseaseGroupId()).isNull();
         assertThat(summaryWithStaffNoUser.getAppointmentId()).isNull();
 
         MedicalCheckup checkupNoStaff = MedicalCheckup.builder().id(52L).build();
