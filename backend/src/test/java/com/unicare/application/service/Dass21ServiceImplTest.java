@@ -528,5 +528,35 @@ class Dass21ServiceImplTest {
         when(dass21ResultRepository.findByIdWithStudent(200L)).thenReturn(Optional.of(otherResult));
         assertThatThrownBy(() -> aiEnabledService.reanalyzeResult(200L, "24520579"))
                 .isInstanceOf(AccessDeniedException.class);
+
+        // Kiểm tra reanalyzeResult với ID null / không tồn tại
+        assertThatThrownBy(() -> aiEnabledService.reanalyzeResult(null, "24520579"))
+                .isInstanceOf(BadRequestException.class);
+        when(dass21ResultRepository.findByIdWithStudent(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> aiEnabledService.reanalyzeResult(999L, "24520579"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // Kiểm tra lỗi trong AiAnalysisService không làm fail submitAssessment
+        when(mockAiService.analyzeAndSave(101L)).thenThrow(new RuntimeException("AI temp down"));
+        Dass21ResultResponse safeSubmit = aiEnabledService.submitAssessment(
+                SubmitDass21Request.builder().answers(buildAnswers(3, 2, 4)).build(), "24520579");
+        assertThat(safeSubmit).isNotNull();
+        assertThat(safeSubmit.getId()).isEqualTo(101L);
+
+        // Kiểm tra 5-arg @Autowired constructor với PlatformTransactionManager
+        org.springframework.transaction.PlatformTransactionManager txManager =
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        lenient().when(txManager.getTransaction(any()))
+                .thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
+        Dass21ServiceImpl txDassService = new Dass21ServiceImpl(
+                dass21ResultRepository, studentRepository, userRepository, mockAiService, txManager);
+        org.mockito.Mockito.doReturn(aiDto).when(mockAiService).analyzeAndSave(101L);
+
+        Dass21ResultResponse txSubmit = txDassService.submitAssessment(
+                SubmitDass21Request.builder().answers(buildAnswers(3, 2, 4)).build(), "24520579");
+        assertThat(txSubmit.getAiAnalysis()).isNotNull();
+
+        Dass21ResultResponse txReanalyze = txDassService.reanalyzeResult(101L, "24520579");
+        assertThat(txReanalyze.getAiAnalysis()).isNotNull();
     }
 }

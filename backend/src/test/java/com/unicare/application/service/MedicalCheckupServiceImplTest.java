@@ -441,4 +441,283 @@ class MedicalCheckupServiceImplTest {
         assertThatThrownBy(() -> medicalCheckupService.getCheckupDetail(999L, "cg001"))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    @DisplayName("Kiểm tra constructors, auth, resolveMedicalStaff và các nhánh biên createCheckup")
+    void createCheckup_ConstructorsAuthAndAllEdgeBranches() {
+        MedicalCheckupServiceImpl twoArgSvc = new MedicalCheckupServiceImpl(medicalCheckupRepository, userRepository);
+        MedicalCheckupServiceImpl fourArgSvc = new MedicalCheckupServiceImpl(
+                medicalCheckupRepository, userRepository, appointmentRepository, medicalStaffRepository);
+        assertThat(fourArgSvc).isNotNull();
+
+        // request == null
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(null, "cg001"))
+                .isInstanceOf(BadRequestException.class);
+
+        // null / blank / unknown username
+        CreateMedicalCheckupRequest baseReq = CreateMedicalCheckupRequest.builder().appointmentId(100L).build();
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(baseReq, null))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(baseReq, "   "))
+                .isInstanceOf(AccessDeniedException.class);
+        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(baseReq, "ghost"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // role != NHAN_VIEN_Y_TE (ADMIN & SINH_VIEN)
+        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(baseReq, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
+        when(userRepository.findByUsername("sv001")).thenReturn(Optional.of(studentUser));
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(baseReq, "sv001"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        // resolveMedicalStaff fallback qua medicalStaffRepository & null repo
+        User staffWithoutLink = User.builder()
+                .id(30L).username("cg030").fullName("Chuyên gia mới")
+                .role(Role.NHAN_VIEN_Y_TE).status(UserStatus.ACTIVE).build();
+        when(userRepository.findByUsername("cg030")).thenReturn(Optional.of(staffWithoutLink));
+        assertThatThrownBy(() -> twoArgSvc.createCheckup(baseReq, "cg030"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        when(medicalStaffRepository.findById(30L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(baseReq, "cg030"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        MedicalStaff repoStaff = MedicalStaff.builder().id(30L).user(staffWithoutLink).staffCode("NV030").build();
+        when(medicalStaffRepository.findById(30L)).thenReturn(Optional.of(repoStaff));
+        when(appointmentRepository.findByIdWithDetails(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(999L).build(), "cg030"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // shift == null & shift.staff == null
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+        Appointment noShiftAppt = Appointment.builder().id(101L).student(student).status("CONFIRMED").build();
+        when(appointmentRepository.findByIdWithDetails(101L)).thenReturn(Optional.of(noShiftAppt));
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(101L).build(), "cg001"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        Appointment noStaffAppt = Appointment.builder()
+                .id(102L).student(student).shift(Shift.builder().id(1L).staff(null).build()).status("CONFIRMED").build();
+        when(appointmentRepository.findByIdWithDetails(102L)).thenReturn(Optional.of(noStaffAppt));
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(102L).build(), "cg001"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        // appointment.student == null
+        Appointment noStudentAppt = Appointment.builder()
+                .id(103L).student(null).shift(psychologicalShift).status("CONFIRMED").build();
+        when(appointmentRepository.findByIdWithDetails(103L)).thenReturn(Optional.of(noStudentAppt));
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(103L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(103L).build(), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+
+        // studentId mismatch & studentCode mismatch
+        when(appointmentRepository.findByIdWithDetails(100L)).thenReturn(Optional.of(confirmedAppointment));
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(100L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(100L).studentId(999L).build(), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(100L).studentId(10L).studentCode("WRONG").build(), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+
+        // Invalid status & valid aliases + checkupCode collision fallback
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder()
+                        .appointmentId(100L).studentId(10L).studentCode("24521234")
+                        .checkupType("TU_VAN_TAM_LY").status("INVALID_STATUS").build(), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+
+        confirmedAppointment.setReasonSymptoms("   ");
+        when(medicalCheckupRepository.existsByCheckupCode(anyString())).thenReturn(true);
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> {
+            MedicalCheckup mc = inv.getArgument(0);
+            mc.setId(88L);
+            return mc;
+        });
+
+        MedicalCheckupDetailResponse createdImmediate = medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder()
+                        .appointmentId(100L)
+                        .checkupType("TAM_LY")
+                        .symptoms("Mất ngủ kéo dài")
+                        .diagnosisNotes("Lo âu mức vừa")
+                        .treatmentSuggestions("Tập hít thở sâu")
+                        .status("DA_HOAN_TAT")
+                        .build(),
+                "cg001"
+        );
+        assertThat(createdImmediate.getStatus()).isEqualTo("COMPLETED");
+        assertThat(createdImmediate.getCheckupCode()).startsWith("PK");
+    }
+
+    @Test
+    @DisplayName("updateCheckup & completeCheckup: kiểm tra lưu nháp, complete trực tiếp, thiếu từng field và sai chuyên gia")
+    void updateAndCompleteCheckup_AllValidationAndRoleBranches() {
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+        when(userRepository.findByUsername("cg002")).thenReturn(Optional.of(otherCounselorUser));
+
+        assertThatThrownBy(() -> medicalCheckupService.updateCheckup(1L, null, "cg001"))
+                .isInstanceOf(BadRequestException.class);
+
+        when(medicalCheckupRepository.findByIdWithDetails(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> medicalCheckupService.updateCheckup(999L, new UpdateMedicalCheckupRequest(), "cg001"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // staff == null & wrong staff
+        MedicalCheckup noStaffCheckup = MedicalCheckup.builder().id(5L).staff(null).status("DRAFT").build();
+        when(medicalCheckupRepository.findByIdWithDetails(5L)).thenReturn(Optional.of(noStaffCheckup));
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(5L, "cg001"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        when(medicalCheckupRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(draftCheckup));
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "cg002"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        // updateCheckup DRAFT with NHAP alias
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> inv.getArgument(0));
+        UpdateMedicalCheckupRequest draftReq = UpdateMedicalCheckupRequest.builder()
+                .checkupType("PSYCHOLOGICAL")
+                .symptoms("   ")
+                .diagnosisNotes("Nháp")
+                .treatmentSuggestions("Nháp")
+                .status("NHAP")
+                .build();
+        MedicalCheckupDetailResponse stillDraft = medicalCheckupService.updateCheckup(1L, draftReq, "cg001");
+        assertThat(stillDraft.getStatus()).isEqualTo("DRAFT");
+
+        // Missing symptoms on completeCheckup
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("symptoms");
+
+        // Missing diagnosisNotes on completeCheckup
+        draftCheckup.setSymptoms("Có biểu hiện lo âu");
+        draftCheckup.setDiagnosisNotes("   ");
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("diagnosisNotes");
+
+        // completeCheckup happy path with appointment == null
+        draftCheckup.setDiagnosisNotes("Tóm tắt tư vấn");
+        draftCheckup.setTreatmentSuggestions("Đề xuất thư giãn");
+        draftCheckup.setAppointment(null);
+        MedicalCheckupDetailResponse done = medicalCheckupService.completeCheckup(1L, "cg001");
+        assertThat(done.getStatus()).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @DisplayName("Kiểm tra getCheckupByAppointment, getStudentMedicalHistory, createTransferRecord và getTransferReferralPaper edge cases")
+    void queryAndTransfer_AllEdgeBranches() {
+        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+        when(userRepository.findByUsername("sv001")).thenReturn(Optional.of(studentUser));
+        when(userRepository.findByUsername("sv002")).thenReturn(Optional.of(otherStudentUser));
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+
+        // getCheckupByAppointment: admin 403, not found 404, wrong student 403, counselor 200
+        assertThatThrownBy(() -> medicalCheckupService.getCheckupByAppointment(100L, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> medicalCheckupService.getCheckupByAppointment(999L, "cg001"))
+                .isInstanceOf(ResourceNotFoundException.class);
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(100L)).thenReturn(Optional.of(completedCheckup));
+        assertThatThrownBy(() -> medicalCheckupService.getCheckupByAppointment(100L, "sv002"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(medicalCheckupService.getCheckupByAppointment(100L, "cg001").getId()).isEqualTo(2L);
+
+        // getStudentMedicalHistory: non-student 403, null list, sorting completedAt == null
+        assertThatThrownBy(() -> medicalCheckupService.getStudentMedicalHistory("cg001", null))
+                .isInstanceOf(AccessDeniedException.class);
+        when(medicalCheckupRepository.findCompletedTimelineByStudentIdWithDetails(10L)).thenReturn(null);
+        assertThat(medicalCheckupService.getStudentMedicalHistory("sv001", null)).isEmpty();
+
+        MedicalCheckup completedNoCompletedAt = MedicalCheckup.builder()
+                .id(3L).checkupCode("PK003").student(student).staff(counselorStaff)
+                .status("COMPLETED").createdAt(OffsetDateTime.now().minusDays(3)).completedAt(null).build();
+        when(medicalCheckupRepository.findCompletedTimelineByStudentIdWithDetails(10L))
+                .thenReturn(List.of(completedNoCompletedAt, completedCheckup));
+        assertThat(medicalCheckupService.getStudentMedicalHistory("sv001", 10L)).hasSize(2);
+
+        // createTransferRecord validation errors
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(1L, null, "cg001"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
+                1L, new CreateTransferRecordRequest("   ", "QUA_TAI", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
+                1L, new CreateTransferRecordRequest("A".repeat(151), "QUA_TAI", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
+                1L, new CreateTransferRecordRequest("BV", "   ", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
+                1L, new CreateTransferRecordRequest("BV", "BAD_CAT", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
+                1L, new CreateTransferRecordRequest("BV", "OVERLOAD", "   ", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
+                1L, new CreateTransferRecordRequest("BV", "THIEU_THIET_BI", "Lý do", "   ", "Hỗ trợ", null, null), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
+                1L, new CreateTransferRecordRequest("BV", "LACK_OF_EQUIPMENT", "Lý do", "Tình trạng", "   ", null, null), "cg001"))
+                .isInstanceOf(BadRequestException.class);
+
+        // Duplicate transfer & auto-fill blank checkup fields + code collision fallback
+        when(medicalCheckupRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(draftCheckup));
+        when(transferRecordRepository.existsByMedicalCheckupId(1L)).thenReturn(true);
+        CreateTransferRecordRequest validTr = new CreateTransferRecordRequest(
+                "BV Tâm thần TW", "SEVERE_EMERGENCY", "Lý do", "Tình trạng", "Hỗ trợ", "Ghi chú", OffsetDateTime.now());
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(1L, validTr, "cg001"))
+                .isInstanceOf(DuplicateResourceException.class);
+
+        MedicalCheckup blankDraft = MedicalCheckup.builder()
+                .id(7L).checkupCode("PK007").student(student).staff(counselorStaff)
+                .appointment(null).checkupType("PSYCHOLOGICAL").status("DRAFT")
+                .symptoms("  ").diagnosisNotes(null).treatmentSuggestions("").build();
+        when(medicalCheckupRepository.findByIdWithDetails(7L)).thenReturn(Optional.of(blankDraft));
+        when(transferRecordRepository.existsByMedicalCheckupId(7L)).thenReturn(false);
+        when(transferRecordRepository.existsByRecordCode(anyString())).thenReturn(true);
+        when(transferRecordRepository.save(any(TransferRecord.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        MedicalCheckupDetailResponse trSaved = medicalCheckupService.createTransferRecord(7L, validTr, "cg001");
+        assertThat(trSaved.getSymptoms()).isEqualTo("Tình trạng");
+        assertThat(trSaved.getDiagnosisNotes()).isEqualTo("Lý do");
+        assertThat(trSaved.getTreatmentSuggestions()).isEqualTo("Hỗ trợ");
+
+        // getTransferReferralPaper: admin 403, other student 403, missing transfer 404, fallback repo + HealthInsurance
+        assertThatThrownBy(() -> medicalCheckupService.getTransferReferralPaper(7L, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
+        when(medicalCheckupRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(completedCheckup));
+        assertThatThrownBy(() -> medicalCheckupService.getTransferReferralPaper(2L, "sv002"))
+                .isInstanceOf(AccessDeniedException.class);
+        when(transferRecordRepository.findByMedicalCheckupId(2L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> medicalCheckupService.getTransferReferralPaper(2L, "sv001"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        TransferRecord repoTr = TransferRecord.builder()
+                .id(90L).recordCode("CV090").medicalCheckup(completedCheckup)
+                .targetHospital("BV Tâm thần").reasonCategory("QUA_TAI")
+                .transferReason("Cần đánh giá").currentCondition("Lo âu").firstAidNotes("Thở 4-7-8")
+                .transferredAt(OffsetDateTime.now()).build();
+        when(transferRecordRepository.findByMedicalCheckupId(2L)).thenReturn(Optional.of(repoTr));
+        HealthInsurance hi = HealthInsurance.builder()
+                .id(1L).cardNumber("SV1234567890").student(student)
+                .effectiveDate(LocalDate.now().minusMonths(1))
+                .expirationDate(LocalDate.now().plusMonths(11))
+                .initialHospital("BV Thủ Đức").build();
+        when(healthRecordRepository.findByStudentId(10L)).thenReturn(Optional.empty());
+        when(healthInsuranceRepository.findByStudentIdWithDetails(10L)).thenReturn(Optional.of(hi));
+
+        TransferReferralPrintResponse svPaper = medicalCheckupService.getTransferReferralPaper(2L, "sv001");
+        assertThat(svPaper.getInsuranceCardNumber()).isEqualTo("SV1234567890");
+        assertThat(svPaper.getRecordCode()).isEqualTo("CV090");
+    }
 }

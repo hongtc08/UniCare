@@ -25,6 +25,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -262,5 +263,138 @@ class BroadcastNotificationServiceImplTest {
 
         verify(notificationRecipientRepository, times(1)).countRecipientsByNotificationIds(List.of(1L, 2L));
         verify(notificationRecipientRepository, never()).countByNotificationId(anyLong());
+    }
+
+    @Test
+    @DisplayName("Kiểm tra constructor 4 tham số, getBroadcastById, getAllBroadcasts edge cases và dispatchIfSent edge cases")
+    void constructorsGetByIdAndEdgeCases() {
+        BroadcastNotificationServiceImpl defaultClockSvc = new BroadcastNotificationServiceImpl(
+                notificationRepository, notificationRecipientRepository, userRepository, facultyRepository);
+        BroadcastNotificationServiceImpl nullClockSvc = new BroadcastNotificationServiceImpl(
+                notificationRepository, notificationRecipientRepository, userRepository, facultyRepository, null);
+        assertThat(defaultClockSvc).isNotNull();
+
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+
+        // getAllBroadcasts: null list & empty list & all-DRAFT & null count rows
+        when(notificationRepository.findBroadcastNotificationsOrderByCreatedAtDesc()).thenReturn(null);
+        assertThat(nullClockSvc.getAllBroadcasts("ctsv01")).isEmpty();
+
+        when(notificationRepository.findBroadcastNotificationsOrderByCreatedAtDesc()).thenReturn(List.of());
+        assertThat(nullClockSvc.getAllBroadcasts("ctsv01")).isEmpty();
+
+        Notification sentNoRows = Notification.builder()
+                .id(11L).type("BROADCAST").title("T").content("C")
+                .targetScope("ALL").status("SENT").author(managerUser).build();
+        Notification draftNoId = Notification.builder()
+                .id(null).type("BROADCAST").title("D").content("C")
+                .targetScope("ALL").status("DRAFT").author(managerUser).build();
+        when(notificationRepository.findBroadcastNotificationsOrderByCreatedAtDesc())
+                .thenReturn(List.of(sentNoRows, draftNoId));
+        when(notificationRecipientRepository.countRecipientsByNotificationIds(List.of(11L)))
+                .thenReturn(null);
+        List<BroadcastNotificationResponse> resList = nullClockSvc.getAllBroadcasts("ctsv01");
+        assertThat(resList).hasSize(2);
+        assertThat(resList.get(0).getRecipientCount()).isZero();
+
+        // getBroadcastById: SENT, DRAFT, 404, non-broadcast scope
+        when(notificationRepository.findByIdWithAuthor(11L)).thenReturn(Optional.of(sentNoRows));
+        when(notificationRecipientRepository.countByNotificationId(11L)).thenReturn(7L);
+        assertThat(nullClockSvc.getBroadcastById(11L, "ctsv01").getRecipientCount()).isEqualTo(7L);
+
+        Notification draftEntity = Notification.builder()
+                .id(12L).type("BROADCAST").title("D").content("C")
+                .targetScope("ALL").status("DRAFT").author(null).build();
+        when(notificationRepository.findByIdWithAuthor(12L)).thenReturn(Optional.of(draftEntity));
+        assertThat(nullClockSvc.getBroadcastById(12L, "ctsv01").getRecipientCount()).isZero();
+
+        when(notificationRepository.findByIdWithAuthor(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> nullClockSvc.getBroadcastById(999L, "ctsv01"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        Notification personalNotif = Notification.builder()
+                .id(13L).type("PERSONAL").title("P").content("C").targetScope("PERSONAL").status("SENT").build();
+        when(notificationRepository.findByIdWithAuthor(13L)).thenReturn(Optional.of(personalNotif));
+        assertThatThrownBy(() -> nullClockSvc.getBroadcastById(13L, "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+
+        // updateBroadcast: 404, existing.author == null -> set author, DRAFT -> DRAFT (no dispatch)
+        BroadcastNotificationRequest updateDraftReq = BroadcastNotificationRequest.builder()
+                .title("Sửa nháp").content("Nội dung").topic("   ").targetScope("ALL").status("DRAFT").build();
+        when(notificationRepository.findByIdWithAuthor(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> nullClockSvc.updateBroadcast(999L, updateDraftReq, "ctsv01"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        when(notificationRepository.findByIdWithAuthor(12L)).thenReturn(Optional.of(draftEntity));
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> inv.getArgument(0));
+        BroadcastNotificationResponse updatedDraft = nullClockSvc.updateBroadcast(12L, updateDraftReq, "ctsv01");
+        assertThat(updatedDraft.getAuthorName()).isEqualTo("Phòng CTSV");
+        assertThat(updatedDraft.getTopic()).isNull();
+
+        // dispatchIfSent: targetUsers == null, empty, duplicate + null userId, default status == SENT when null
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> {
+            Notification n = inv.getArgument(0);
+            n.setId(50L);
+            return n;
+        });
+        BroadcastNotificationRequest defaultStatusReq = BroadcastNotificationRequest.builder()
+                .title("Tiêu đề").content("Nội dung").targetScope("ALL").status(null).build();
+
+        when(userRepository.findByRoleAndStatus(Role.SINH_VIEN, UserStatus.ACTIVE)).thenReturn(null);
+        assertThat(nullClockSvc.createBroadcast(defaultStatusReq, "ctsv01").getRecipientCount()).isZero();
+
+        User noIdUser = new User("noid", "p", "No ID", Role.SINH_VIEN, UserStatus.ACTIVE);
+        when(userRepository.findByRoleAndStatus(Role.SINH_VIEN, UserStatus.ACTIVE))
+                .thenReturn(Arrays.asList(null, noIdUser, student1, student1));
+        when(notificationRecipientRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(nullClockSvc.createBroadcast(defaultStatusReq, "ctsv01").getRecipientCount()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Validate toàn bộ biên lỗi đầu vào và phân quyền trong BroadcastNotificationServiceImpl")
+    void fullValidationAndAuthEdgeBranches() {
+        assertThatThrownBy(() -> service.getAllBroadcasts(null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.getAllBroadcasts("   ")).isInstanceOf(AccessDeniedException.class);
+
+        when(userRepository.findByUsername("unknown")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.getAllBroadcasts("unknown")).isInstanceOf(ResourceNotFoundException.class);
+
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+
+        assertThatThrownBy(() -> service.createBroadcast(null, "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("   ").content("ND").targetScope("ALL").build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("A".repeat(201)).content("ND").targetScope("ALL").build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("   ").targetScope("ALL").build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("ND").topic("T".repeat(51)).targetScope("ALL").build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("   ").build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(null).build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(Arrays.asList(1, null)).build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(List.of(0)).build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+
+        when(facultyRepository.findAllById(any())).thenReturn(null);
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(List.of(1)).build(), "ctsv01"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        assertThatThrownBy(() -> service.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("ALL").status("PUBLISHED").build(), "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
     }
 }

@@ -137,5 +137,32 @@ class JwtAuthenticationFilterTest {
         filter.doFilter(invalidReq, response, filterChain);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verifyNoInteractions(userDetailsService);
+
+        MockHttpServletRequest nonBearerReq = new MockHttpServletRequest();
+        nonBearerReq.addHeader("Authorization", "Basic dXNlcjpwYXNz");
+        filter.doFilter(nonBearerReq, response, filterChain);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verifyNoInteractions(userDetailsService);
+    }
+
+    @Test
+    @DisplayName("Lỗi trong quá trình tải UserDetails tự xóa SecurityContext và vẫn cho FilterChain đi tiếp")
+    void doFilterInternal_ExceptionDuringAuth_ClearsContextAndContinues() throws ServletException, IOException {
+        SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        "stale-user", null, Collections.emptyList()));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer boom-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtTokenProvider.validateToken("boom-token")).thenReturn(true);
+        when(jwtTokenProvider.getUsernameFromToken("boom-token")).thenReturn("24520579");
+        when(userDetailsService.loadUserByUsername("24520579")).thenThrow(new RuntimeException("DB unavailable"));
+
+        filter.doFilter(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(filterChain).doFilter(request, response);
     }
 }
