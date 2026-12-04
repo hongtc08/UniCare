@@ -15,7 +15,8 @@ import ShiftManagement from "./pages/ShiftManagement";
 import StudentBooking from "./pages/appointments/StudentBooking";
 import MyAppointments from "./pages/appointments/MyAppointments";
 import StudentMedicalHistory from "./pages/medical-history/StudentMedicalHistory";
-import EmergencyIntake from "./pages/emergency/EmergencyIntake";
+import StudentMentalHealthPage from "./pages/mental-health/StudentMentalHealthPage";
+import HealthKnowledgePage from "./pages/knowledge/HealthKnowledgePage";
 import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
 import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
 
@@ -43,6 +44,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<MainLayout />}>
               <Route path="/profile" element={<Profile />} />
+              <Route path="/health-knowledge" element={<HealthKnowledgePage />} />
               <Route
                 element={
                   <ProtectedRoute allowedRoles={["SINH_VIEN", "BAN_QUAN_LY"]} />
@@ -58,7 +60,6 @@ export default function App() {
                 <Route path="/doctor/checkups/new" element={<GeneralExaminationPage />} />
                 <Route path="/doctor/checkups/:id" element={<GeneralExaminationPage />} />
                 <Route path="/medical-records" element={<DoctorMedicalRecordsPage />} />
-                <Route path="/emergency" element={<EmergencyIntake />} />
               </Route>
               {/* Phân hệ Quản lý Lịch trực & Mở ca khám: Chỉ dành cho Bác sĩ/Nhân viên y tế và Quản lý */}
               <Route
@@ -74,8 +75,7 @@ export default function App() {
                 <Route path="/lich-kham" element={<StudentBooking />} />
                 <Route path="/lich-hen-cua-toi" element={<MyAppointments />} />
                 <Route path="/lich-su-kham" element={<StudentMedicalHistory />} />
-                <Route path="/mental-health" element={<UpcomingFeature />} />
-                <Route path="/health-knowledge" element={<UpcomingFeature />} />
+                <Route path="/mental-health" element={<StudentMentalHealthPage />} />
               </Route>
               <Route
                 element={<ProtectedRoute allowedRoles={["BAN_QUAN_LY"]} />}

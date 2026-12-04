@@ -1,0 +1,22 @@
+.handbook-page { display: grid; gap: 16px; min-width: 0; color: #1e293b; }
+.handbook-page h1 { margin: 0 0 5px; font-size: 26px; font-weight: 650; }
+.handbook-page header p, .handbook-meta { margin: 0; color: #475569; font-size: 14px; }
+.handbook-filters, .handbook-list article, .handbook-state { padding: 16px; border: 1px solid var(--border-light); border-radius: 10px; background: white; }
+.handbook-filters form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.handbook-filters form label { flex: 1 1 220px; max-width: 34rem; }
+.handbook-filters form .button, .handbook-list .button { display: inline-flex; align-items: center; gap: 7px; }
+.handbook-topics { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.handbook-topics button { min-height: 40px; padding: 5px 12px; border: 1px solid var(--border-light); border-radius: 999px; font-size: 14px; }
+.handbook-topics button[aria-pressed="true"] { background: #eff6ff; color: #1e40af; border-color: #93c5fd; font-weight: 650; }
+.handbook-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.handbook-list article { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; height: 100%; }
+.handbook-list article h2 { margin: 0; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
+.handbook-list article .button { margin: auto 0 0 auto; }
+.handbook-meta { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.handbook-meta span { color: #1e40af; font-weight: 600; }
+.handbook-excerpt { margin: 0 0 5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: #475569; overflow-wrap: anywhere; }
+.handbook-state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.handbook-state p { margin: 0; }
+.handbook-state .button { margin-left: auto; }
+.app-dialog.handbook-dialog { width: min(740px, calc(100% - 32px)); }
+.handbook-article-body { margin-top: 16px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
