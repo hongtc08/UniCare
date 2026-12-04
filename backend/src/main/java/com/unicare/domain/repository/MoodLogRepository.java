@@ -56,4 +56,6 @@ public interface MoodLogRepository extends JpaRepository<MoodLog, Long> {
     );
 
     List<MoodLog> findTop7ByStudentIdOrderByLogTimeDesc(Long studentId);
+
+    List<MoodLog> findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(Long studentId, OffsetDateTime maxLogTime);
 }

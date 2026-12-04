@@ -35,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -62,7 +63,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     private static final int MAX_NOTE_LENGTH = 120;
     private static final String DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
     private static final String GEMINI_URL_TEMPLATE =
-            "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s";
+            "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
 
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
@@ -187,6 +188,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
                         "Không tìm thấy kết quả DASS-21 với mã ID: " + dass21ResultId));
 
         Long studentId = current.getStudent() != null ? current.getStudent().getId() : null;
+        OffsetDateTime currentTestDate = current.getTestDate();
 
         List<TestSnapshot> previousTests = new ArrayList<>();
         List<MoodSnapshot> recentMoods = new ArrayList<>();
@@ -195,7 +197,10 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             List<Dass21Result> history = dass21ResultRepository.findByStudentIdOrderByTestDateDesc(studentId);
             if (history != null) {
                 for (Dass21Result item : history) {
-                    if (item.getId() != null && item.getId().equals(dass21ResultId)) {
+                    if (Objects.equals(item.getId(), dass21ResultId)) {
+                        continue;
+                    }
+                    if (isAfterCurrentAssessment(item, currentTestDate, dass21ResultId)) {
                         continue;
                     }
                     previousTests.add(TestSnapshot.from(item));
@@ -206,9 +211,15 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             }
 
             if (moodLogRepository != null) {
-                List<MoodLog> moodLogs = moodLogRepository.findTop7ByStudentIdOrderByLogTimeDesc(studentId);
+                List<MoodLog> moodLogs = currentTestDate != null
+                        ? moodLogRepository.findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(studentId, currentTestDate)
+                        : moodLogRepository.findTop7ByStudentIdOrderByLogTimeDesc(studentId);
                 if (moodLogs != null) {
                     for (MoodLog moodLog : moodLogs) {
+                        if (currentTestDate != null && moodLog.getLogTime() != null
+                                && moodLog.getLogTime().isAfter(currentTestDate)) {
+                            continue;
+                        }
                         recentMoods.add(MoodSnapshot.from(moodLog));
                         if (recentMoods.size() >= MAX_MOOD_LOGS) {
                             break;
@@ -219,6 +230,19 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         }
 
         return new AnonymizedContext(TestSnapshot.from(current), previousTests, recentMoods);
+    }
+
+    private boolean isAfterCurrentAssessment(Dass21Result candidate, OffsetDateTime currentTestDate, Long currentId) {
+        if (currentTestDate == null || candidate.getTestDate() == null) {
+            return false;
+        }
+        if (candidate.getTestDate().isAfter(currentTestDate)) {
+            return true;
+        }
+        return candidate.getTestDate().isEqual(currentTestDate)
+                && currentId != null
+                && candidate.getId() != null
+                && candidate.getId() > currentId;
     }
 
     private AnalysisPayload callLlmOrFallback(AnonymizedContext context) {
@@ -240,17 +264,24 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
                 Thread.currentThread().interrupt();
             }
             log.warn("Gọi LLM phân tích DASS-21 #{} thất bại ({}), chuyển sang Fallback.",
-                    context.current().resultId(), ex.getMessage());
+                    context.current().resultId(), redactSecret(ex.getMessage()));
         }
 
         return buildFallbackPayload(context);
+    }
+
+    private String redactSecret(String message) {
+        if (message == null || apiKey.isBlank()) {
+            return message;
+        }
+        return message.replace(apiKey, "[REDACTED]");
     }
 
     private String invokeLlmEndpoint(String prompt) throws Exception {
         boolean isOpenAiStyle = !apiUrl.isBlank()
                 && !apiUrl.contains("generativelanguage.googleapis.com");
 
-        String endpoint = resolveEndpointUrl(isOpenAiStyle);
+        String endpoint = resolveEndpointUrl();
         String requestBody = isOpenAiStyle
                 ? buildOpenAiRequestBody(prompt)
                 : buildGeminiRequestBody(prompt);
@@ -262,6 +293,8 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
 
         if (isOpenAiStyle) {
             reqBuilder.header("Authorization", "Bearer " + apiKey);
+        } else {
+            reqBuilder.header("x-goog-api-key", apiKey);
         }
 
         HttpResponse<String> response = httpClient.send(
@@ -276,15 +309,11 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         return extractAssistantText(response.body(), isOpenAiStyle);
     }
 
-    private String resolveEndpointUrl(boolean isOpenAiStyle) {
+    private String resolveEndpointUrl() {
         if (!apiUrl.isBlank()) {
-            if (!isOpenAiStyle && apiUrl.contains("generativelanguage.googleapis.com") && !apiUrl.contains("key=")) {
-                String sep = apiUrl.contains("?") ? "&" : "?";
-                return apiUrl + sep + "key=" + apiKey;
-            }
             return apiUrl;
         }
-        return String.format(GEMINI_URL_TEMPLATE, model, apiKey);
+        return String.format(GEMINI_URL_TEMPLATE, model);
     }
 
     private String buildGeminiRequestBody(String prompt) {

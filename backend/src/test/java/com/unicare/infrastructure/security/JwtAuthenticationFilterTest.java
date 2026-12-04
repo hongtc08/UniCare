@@ -73,8 +73,12 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    @DisplayName("Tài khoản bị LOCKED dùng JWT cũ không được nạp Authentication vào SecurityContextHolder")
+    @DisplayName("Tài khoản bị LOCKED dùng JWT cũ không được nạp Authentication và xóa sạch SecurityContext cũ")
     void doFilterInternal_LockedUser_DoesNotSetAuthentication() throws ServletException, IOException {
+        SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        "stale-user", null, Collections.emptyList()));
+
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer locked-token");
         MockHttpServletResponse response = new MockHttpServletResponse();

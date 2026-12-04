@@ -32,7 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -230,5 +232,35 @@ class BroadcastNotificationServiceImplTest {
                 .title("Test").content("Test").targetScope("FACULTY").facultyIds(List.of(99)).build();
         assertThatThrownBy(() -> service.createBroadcast(missingFacultyReq, "ctsv01"))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("getAllBroadcasts gộp đếm recipientCount bằng 1 query GROUP BY, tránh N+1 query")
+    void getAllBroadcasts_UsesBatchGroupByQueryWithoutNPlusOne() {
+        Notification sent1 = Notification.builder()
+                .id(1L).type("BROADCAST").title("TB 1").content("ND 1")
+                .targetScope("ALL").status("SENT").author(managerUser).build();
+        Notification sent2 = Notification.builder()
+                .id(2L).type("BROADCAST").title("TB 2").content("ND 2")
+                .targetScope("FACULTY").scopeValue("1,3").status("SENT").author(managerUser).build();
+        Notification draft3 = Notification.builder()
+                .id(3L).type("BROADCAST").title("Nháp 3").content("ND 3")
+                .targetScope("ALL").status("DRAFT").author(managerUser).build();
+
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+        when(notificationRepository.findBroadcastNotificationsOrderByCreatedAtDesc())
+                .thenReturn(List.of(sent1, sent2, draft3));
+        when(notificationRecipientRepository.countRecipientsByNotificationIds(List.of(1L, 2L)))
+                .thenReturn(List.of(new Object[]{1L, 120L}, new Object[]{2L, 45L}));
+
+        List<BroadcastNotificationResponse> items = service.getAllBroadcasts("ctsv01");
+
+        assertThat(items).hasSize(3);
+        assertThat(items.get(0).getRecipientCount()).isEqualTo(120L);
+        assertThat(items.get(1).getRecipientCount()).isEqualTo(45L);
+        assertThat(items.get(2).getRecipientCount()).isZero();
+
+        verify(notificationRecipientRepository, times(1)).countRecipientsByNotificationIds(List.of(1L, 2L));
+        verify(notificationRecipientRepository, never()).countByNotificationId(anyLong());
     }
 }

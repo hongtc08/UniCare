@@ -37,6 +37,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -133,7 +134,8 @@ class AiAnalysisServiceImplTest {
 
         when(dass21ResultRepository.findById(10L)).thenReturn(Optional.of(severeResult));
         when(dass21ResultRepository.findByStudentIdOrderByTestDateDesc(2L)).thenReturn(List.of(severeResult, previousResult));
-        when(moodLogRepository.findTop7ByStudentIdOrderByLogTimeDesc(2L)).thenReturn(List.of(moodWithPii));
+        when(moodLogRepository.findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(
+                eq(2L), eq(severeResult.getTestDate()))).thenReturn(List.of(moodWithPii));
         when(dass21AiAnalysisRepository.findByDass21ResultId(10L)).thenReturn(Optional.empty());
         when(dass21AiAnalysisRepository.save(any(Dass21AiAnalysis.class))).thenAnswer(inv -> {
             Dass21AiAnalysis entity = inv.getArgument(0);
@@ -173,16 +175,97 @@ class AiAnalysisServiceImplTest {
         assertThat(result.getDisclaimer()).contains("sàng lọc");
         assertThat(result.getAnalyzedAt()).isEqualTo(OffsetDateTime.now(fixedClock));
 
-        // Kiểm tra payload gửi ra ngoài qua HttpClient không chứa bất kỳ PII nào
+        // Kiểm tra payload gửi ra ngoài qua HttpClient không chứa bất kỳ PII nào và API key nằm ở header (không lộ trên URL)
         ArgumentCaptor<HttpRequest> reqCaptor = ArgumentCaptor.forClass(HttpRequest.class);
         verify(mockHttpClient).send(reqCaptor.capture(), any());
         HttpRequest sentRequest = reqCaptor.getValue();
+        assertThat(sentRequest.uri().toString()).doesNotContain("test-secret-api-key");
+        assertThat(sentRequest.uri().toString()).doesNotContain("key=");
+        assertThat(sentRequest.headers().firstValue("x-goog-api-key")).contains("test-secret-api-key");
         String bodyContent = readBody(sentRequest);
         assertThat(bodyContent).doesNotContain("Tăng Chấn Hồng");
         assertThat(bodyContent).doesNotContain("24520579");
         assertThat(bodyContent).doesNotContain("0909888777");
         assertThat(bodyContent).doesNotContain("@gm.uit.edu.vn");
         assertThat(bodyContent).contains("22");
+    }
+
+    @Test
+    @DisplayName("Reanalyze bài DASS-21 cũ không được đưa các bài test hoặc nhật ký tâm trạng ở tương lai vào prompt")
+    @SuppressWarnings("unchecked")
+    void analyzeAndSave_ReanalyzeOlderResult_ExcludesFutureTestsAndMoods() throws Exception {
+        AiAnalysisServiceImpl service = new AiAnalysisServiceImpl(
+                dass21ResultRepository,
+                dass21AiAnalysisRepository,
+                moodLogRepository,
+                null,
+                mockHttpClient,
+                JsonMapper.builder().build(),
+                fixedClock,
+                "test-secret-api-key",
+                "gemini-2.5-flash",
+                ""
+        );
+
+        Dass21Result futureResult = Dass21Result.builder()
+                .id(15L)
+                .student(studentWithPii)
+                .testDate(OffsetDateTime.of(2026, 12, 20, 10, 0, 0, 0, VN_OFFSET))
+                .depressionScore(38)
+                .anxietyScore(32)
+                .stressScore(36)
+                .depressionLevel("Rất nặng")
+                .anxietyLevel("Rất nặng")
+                .stressLevel("Rất nặng")
+                .build();
+
+        MoodLog futureMood = MoodLog.builder()
+                .id(99L)
+                .student(studentWithPii)
+                .moodLevel(1)
+                .notes("FUTURE_MOOD_SHOULD_NOT_APPEAR")
+                .logTime(OffsetDateTime.of(2026, 12, 20, 9, 0, 0, 0, VN_OFFSET))
+                .build();
+
+        when(dass21ResultRepository.findById(9L)).thenReturn(Optional.of(previousResult));
+        when(dass21ResultRepository.findByStudentIdOrderByTestDateDesc(2L))
+                .thenReturn(List.of(futureResult, severeResult, previousResult));
+        when(moodLogRepository.findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(
+                eq(2L), eq(previousResult.getTestDate())))
+                .thenReturn(List.of(futureMood));
+        when(dass21AiAnalysisRepository.findByDass21ResultId(9L)).thenReturn(Optional.empty());
+        when(dass21AiAnalysisRepository.save(any(Dass21AiAnalysis.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        String geminiJson = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "{\\"overview\\":\\"Ổn định\\",\\"emotionalTrend\\":\\"Lần đầu\\",\\"selfCareAdvice\\":\\"Nghỉ ngơi\\",\\"recommendationLevel\\":\\"RECOMMENDED\\"}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+        HttpResponse<String> mockResponse = mock(HttpResponse.class);
+        when(mockResponse.statusCode()).thenReturn(200);
+        when(mockResponse.body()).thenReturn(geminiJson);
+        when(mockHttpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+                .thenReturn(mockResponse);
+
+        service.analyzeAndSave(9L);
+
+        ArgumentCaptor<HttpRequest> reqCaptor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(mockHttpClient).send(reqCaptor.capture(), any());
+        String sentBody = readBody(reqCaptor.getValue());
+        assertThat(sentBody).doesNotContain("20/12/2026");
+        assertThat(sentBody).doesNotContain("06/12/2026");
+        assertThat(sentBody).doesNotContain("FUTURE_MOOD_SHOULD_NOT_APPEAR");
+        assertThat(sentBody).contains("Chưa có lần test nào trước đó");
     }
 
     @Test
@@ -210,7 +293,8 @@ class AiAnalysisServiceImplTest {
         // 1. Nặng -> URGENT
         when(dass21ResultRepository.findById(10L)).thenReturn(Optional.of(severeResult));
         when(dass21ResultRepository.findByStudentIdOrderByTestDateDesc(2L)).thenReturn(List.of(severeResult));
-        when(moodLogRepository.findTop7ByStudentIdOrderByLogTimeDesc(2L)).thenReturn(List.of());
+        when(moodLogRepository.findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(
+                eq(2L), any(OffsetDateTime.class))).thenReturn(List.of());
         when(dass21AiAnalysisRepository.findByDass21ResultId(10L)).thenReturn(Optional.empty());
 
         Dass21AiAnalysisResponse urgentRes = service.analyzeAndSave(10L);
@@ -287,7 +371,8 @@ class AiAnalysisServiceImplTest {
 
         when(dass21ResultRepository.findById(10L)).thenReturn(Optional.of(severeResult));
         when(dass21ResultRepository.findByStudentIdOrderByTestDateDesc(2L)).thenReturn(List.of(severeResult));
-        when(moodLogRepository.findTop7ByStudentIdOrderByLogTimeDesc(2L)).thenReturn(List.of());
+        when(moodLogRepository.findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(
+                eq(2L), eq(severeResult.getTestDate()))).thenReturn(List.of());
         when(dass21AiAnalysisRepository.findByDass21ResultId(10L)).thenReturn(Optional.of(existingFallback));
         when(dass21AiAnalysisRepository.save(any(Dass21AiAnalysis.class))).thenAnswer(inv -> inv.getArgument(0));
 

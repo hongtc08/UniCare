@@ -90,10 +90,28 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
         if (list == null || list.isEmpty()) {
             return List.of();
         }
+
+        List<Long> sentIds = list.stream()
+                .filter(n -> n.getId() != null && STATUS_SENT.equalsIgnoreCase(n.getStatus()))
+                .map(Notification::getId)
+                .toList();
+
+        Map<Long, Long> recipientCountMap = new LinkedHashMap<>();
+        if (!sentIds.isEmpty()) {
+            List<Object[]> rows = notificationRecipientRepository.countRecipientsByNotificationIds(sentIds);
+            if (rows != null) {
+                for (Object[] row : rows) {
+                    if (row != null && row.length >= 2 && row[0] instanceof Number idNum && row[1] instanceof Number cntNum) {
+                        recipientCountMap.put(idNum.longValue(), cntNum.longValue());
+                    }
+                }
+            }
+        }
+
         return list.stream()
                 .map(n -> {
-                    long count = STATUS_SENT.equalsIgnoreCase(n.getStatus())
-                            ? notificationRecipientRepository.countByNotificationId(n.getId())
+                    long count = (n.getId() != null && STATUS_SENT.equalsIgnoreCase(n.getStatus()))
+                            ? recipientCountMap.getOrDefault(n.getId(), 0L)
                             : 0L;
                     return BroadcastNotificationResponse.fromEntity(n, count);
                 })
