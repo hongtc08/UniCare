@@ -269,7 +269,7 @@ export default function DoctorRescheduleModal({ isOpen, appointment, onClose, on
                   slots={shifts}
                   value={selectedShiftId}
                   onChange={(slot) => {
-                    setSelectedShiftId(slot.id);
+                    setSelectedShiftId(slot?.id ?? "");
                     if (error) setError("");
                   }}
                   excludedAppointmentId={appointment.id}

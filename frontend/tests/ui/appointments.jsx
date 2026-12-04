@@ -18,18 +18,19 @@ const user = { username: "QA_STUDENT", fullName: "Sinh viên kiểm thử", role
 localStorage.setItem("user", JSON.stringify(user));
 localStorage.setItem("token", `test.${btoa(JSON.stringify({ sub: user.username, role: user.role, userId: user.userId, exp: Math.floor(Date.now() / 1000) + 86400 }))}.test`);
 const shifts = [
-  { id: 11, doctorId: 81, doctorName: "BS. Nguyễn Minh Anh", shiftDate: date, startTime: "09:00:00", endTime: "09:30:00", room: "Phòng khám 101", serviceType: "KHAM_DA_KHOA", maxSlots: 10, bookedSlots: 4, status: "OPEN" },
-  { id: 12, doctorId: 81, doctorName: "BS. Nguyễn Minh Anh", shiftDate: date, startTime: "09:30:00", endTime: "10:00:00", room: "Phòng khám 101", serviceType: "KHAM_DA_KHOA", maxSlots: 10, bookedSlots: 10, status: "FULL" },
-  { id: 13, doctorId: 81, doctorName: "BS. Nguyễn Minh Anh", shiftDate: date, startTime: "10:30:00", endTime: "11:00:00", room: "Phòng khám 101", serviceType: "KHAM_DA_KHOA", maxSlots: 10, bookedSlots: 1, status: "OPEN" },
-  { id: 14, doctorId: 82, doctorName: "BS. Trần Quốc Huy", shiftDate: date, startTime: "14:00:00", endTime: "14:30:00", room: "Phòng khám 102", serviceType: "KHAM_DA_KHOA", maxSlots: 8, bookedSlots: 2, status: "OPEN" },
+  { id: 11, doctorId: 81, doctorName: "Nguyễn Minh Anh", shiftDate: date, startTime: "09:00:00", endTime: "09:30:00", room: "Phòng khám 101", serviceType: "TU_VAN_TAM_LY", maxSlots: 10, bookedSlots: 4, status: "OPEN" },
+  { id: 12, doctorId: 81, doctorName: "Nguyễn Minh Anh", shiftDate: date, startTime: "09:30:00", endTime: "10:00:00", room: "Phòng khám 101", serviceType: "TU_VAN_TAM_LY", maxSlots: 10, bookedSlots: 10, status: "FULL" },
+  { id: 13, doctorId: 81, doctorName: "Nguyễn Minh Anh", shiftDate: date, startTime: "10:30:00", endTime: "11:00:00", room: "Phòng khám 101", serviceType: "TU_VAN_TAM_LY", maxSlots: 10, bookedSlots: 1, status: "OPEN" },
+  { id: 14, doctorId: 82, doctorName: "Trần Quốc Huy", shiftDate: date, startTime: "14:00:00", endTime: "14:30:00", room: "Phòng khám 102", serviceType: "TU_VAN_TAM_LY", maxSlots: 8, bookedSlots: 2, status: "OPEN" },
 ];
-let appointments = [{ id: 1, appointmentCode: "QA-LH-001", shiftId: 14, shiftDate: date, startTime: "14:00:00", endTime: "14:30:00", doctorName: "BS. Trần Quốc Huy", shiftType: "KHAM_DA_KHOA", room: "Phòng khám 102", status: "CONFIRMED", reasonSymptoms: "Dữ liệu kiểm thử giao diện" }];
+let appointments = [{ id: 1, appointmentCode: "QA-LH-001", shiftId: 14, shiftDate: date, startTime: "14:00:00", endTime: "14:30:00", doctorName: "Trần Quốc Huy", shiftType: "TU_VAN_TAM_LY", room: "Phòng khám 102", status: "CONFIRMED", reasonSymptoms: "Dữ liệu kiểm thử giao diện" }];
 axiosClient.defaults.adapter = async (config) => {
   await new Promise((resolve) => setTimeout(resolve, 150));
   if (scenario === "error") throw new Error("Lỗi kết nối trong bộ kiểm thử. Thử lại để kiểm tra trạng thái lỗi.");
   if (scenario === "empty" && config.method === "get") return { data: { success: true, data: [] }, status: 200, statusText: "OK", headers: {}, config };
   let data;
-  if (config.url === "/shifts") data = shifts.filter((shift) => (!config.params.date || shift.shiftDate === config.params.date) && (!config.params.serviceType || shift.serviceType === config.params.serviceType) && (!config.params.fromDate || shift.shiftDate >= config.params.fromDate) && (!config.params.toDate || shift.shiftDate <= config.params.toDate));
+  if (config.url === "/mental-health/dass21/history") data = { scoreTrend: [], latestResult: null };
+  else if (config.url === "/shifts") data = shifts.filter((shift) => (!config.params.date || shift.shiftDate === config.params.date) && (!config.params.serviceType || shift.serviceType === config.params.serviceType) && (!config.params.fromDate || shift.shiftDate >= config.params.fromDate) && (!config.params.toDate || shift.shiftDate <= config.params.toDate));
   else if (config.url === "/appointments/my-appointments") data = appointments;
   else if (config.method === "post" && config.url === "/appointments") {
     const body = JSON.parse(config.data);
