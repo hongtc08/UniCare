@@ -25,7 +25,7 @@ export default function BookingCalendar({ month, onMonthChange, value, onChange,
         const available = reasons.some((reason) => !reason);
         const conflict = !available && reasons.includes("Trùng lịch");
         const state = available ? "available" : conflict ? "conflict" : "full";
-        return <button type="button" key={date} className={`calendar-day${date === value ? " is-selected" : ""}${index % 7 > 4 ? " is-weekend" : ""}`} disabled={disabled || date < today} aria-pressed={date === value} aria-current={date === today ? "date" : undefined} aria-label={`${formatDay(date, { weekday: "long" })}${dayShifts.length ? `, ${available ? "còn chỗ" : conflict ? "trùng lịch" : "đã kín hoặc đóng ca"}` : ", chưa có ca khám"}`} onClick={() => onChange(date)}>
+        return <button type="button" key={date} className={`calendar-day${date === value ? " is-selected" : ""}${index % 7 > 4 ? " is-weekend" : ""}`} disabled={disabled || date < today} aria-pressed={date === value} aria-current={date === today ? "date" : undefined} aria-label={`${formatDay(date, { weekday: "long" })}${dayShifts.length ? `, ${available ? "còn chỗ" : conflict ? "trùng lịch" : "đã kín hoặc đóng ca"}` : ", chưa có ca tư vấn"}`} onClick={() => onChange(date)}>
           <span>{Number(date.slice(-2))}</span>{dayShifts.length > 0 && <span className={`calendar-dot is-${state}`} aria-hidden="true" />}
         </button>;
       })}

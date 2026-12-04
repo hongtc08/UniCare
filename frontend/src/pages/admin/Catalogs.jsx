@@ -4,7 +4,6 @@ import { NavLink, Navigate, useParams } from "react-router-dom";
 import {
   Building2,
   GraduationCap,
-  HeartPulse,
   Pencil,
 
   Plus,
@@ -26,7 +25,6 @@ import {
 const catalogIcons = {
   faculties: Building2,
   classes: GraduationCap,
-  "disease-groups": HeartPulse,
 
 };
 

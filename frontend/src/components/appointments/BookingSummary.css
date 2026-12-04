@@ -9,7 +9,6 @@
 .summary-doctor-placeholder { margin: 0 0 20px; font-size: 13px; line-height: 1.7; color: #596e8d; }
 .booking-summary .form-field { gap: 8px; }
 .booking-summary .form-field > span { font-size: 12px; font-weight: 500; }
-.summary-service select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #ccd6e7; border-radius: 8px; background: white; font-size: 13px; color: var(--text-main); }
 .summary-slots { margin-top: 20px; }
 .summary-slots-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; color: #334b6d; }
 .summary-slots-heading strong { font-size: 12px; font-weight: 600; color: #297345; }
