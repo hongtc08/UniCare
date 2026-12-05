@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.OffsetDateTime;
 
 /**
- * Thông tin hồ sơ chuyển viện gắn với phiếu khám bệnh.
+ * Thông tin phiếu đề xuất khám chuyên sâu gắn với phiếu tư vấn tâm lý.
  */
 @Getter
 @Setter
@@ -19,11 +19,8 @@ public class TransferRecordResponse {
     private String recordCode;
     private Long checkupId;
     private String targetHospital;
-    private String reasonCategory;
     private String transferReason;
     private String currentCondition;
-    private String firstAidNotes;
-    private String refusalNotes;
     private OffsetDateTime transferredAt;
 
     public static TransferRecordResponse fromEntity(TransferRecord entity) {
@@ -35,11 +32,8 @@ public class TransferRecordResponse {
                 .recordCode(entity.getRecordCode())
                 .checkupId(entity.getMedicalCheckup() != null ? entity.getMedicalCheckup().getId() : null)
                 .targetHospital(entity.getTargetHospital())
-                .reasonCategory(entity.getReasonCategory())
                 .transferReason(entity.getTransferReason())
                 .currentCondition(entity.getCurrentCondition())
-                .firstAidNotes(entity.getFirstAidNotes())
-                .refusalNotes(entity.getRefusalNotes())
                 .transferredAt(entity.getTransferredAt())
                 .build();
     }

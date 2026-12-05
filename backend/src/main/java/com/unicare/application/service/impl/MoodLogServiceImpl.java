@@ -5,7 +5,6 @@ import com.unicare.application.dto.response.MoodLogHistoryResponse;
 import com.unicare.application.dto.response.MoodLogResponse;
 import com.unicare.application.service.MoodLogService;
 import com.unicare.common.exception.BadRequestException;
-import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.MoodLog;
 import com.unicare.domain.entity.Student;
@@ -78,14 +77,6 @@ public class MoodLogServiceImpl implements MoodLogService {
         User currentUser = resolveCurrentStudentUser(currentUsername);
 
         OffsetDateTime effectiveLogTime = resolveEffectiveLogTime(request.getLogTime(), OffsetDateTime.now(clock));
-        LocalDate targetDate = effectiveLogTime.atZoneSameInstant(VIETNAM_ZONE).toLocalDate();
-        DayRange dayRange = dayRangeOf(targetDate);
-
-        if (moodLogRepository.existsByStudentIdAndLogTimeGreaterThanEqualAndLogTimeLessThan(
-                currentUser.getId(), dayRange.start(), dayRange.end())) {
-            throw new DuplicateResourceException(
-                    "Bạn đã ghi nhật ký tâm trạng trong ngày " + targetDate + ". Vui lòng cập nhật bản ghi hiện có.");
-        }
 
         Student student = resolveOrCreateStudent(currentUser);
 
@@ -116,15 +107,6 @@ public class MoodLogServiceImpl implements MoodLogService {
 
         if (request.getLogTime() != null) {
             OffsetDateTime effectiveLogTime = resolveEffectiveLogTime(request.getLogTime(), OffsetDateTime.now(clock));
-            LocalDate targetDate = effectiveLogTime.atZoneSameInstant(VIETNAM_ZONE).toLocalDate();
-            DayRange dayRange = dayRangeOf(targetDate);
-
-            if (moodLogRepository.existsByStudentIdAndLogTimeGreaterThanEqualAndLogTimeLessThanAndIdNot(
-                    currentUser.getId(), dayRange.start(), dayRange.end(), id)) {
-                throw new DuplicateResourceException(
-                        "Bạn đã có nhật ký tâm trạng khác trong ngày " + targetDate
-                                + ". Vui lòng chọn ngày khác hoặc cập nhật trực tiếp bản ghi đó.");
-            }
             moodLog.setLogTime(effectiveLogTime);
         }
 

@@ -410,11 +410,8 @@ class MedicalCheckupServiceImplTest {
 
         CreateTransferRecordRequest trReq = new CreateTransferRecordRequest(
                 "Bệnh viện Tâm thần TP.HCM",
-                "CAP_CUU_NANG",
                 "Cần đánh giá chuyên sâu rối loạn lo âu",
                 "Lo âu mức nặng kéo dài",
-                "Hướng dẫn thở 4-7-8",
-                null,
                 null
         );
 
@@ -648,32 +645,23 @@ class MedicalCheckupServiceImplTest {
         assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(1L, null, "cg001"))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
-                1L, new CreateTransferRecordRequest("   ", "QUA_TAI", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                1L, new CreateTransferRecordRequest("   ", "Lý do", "Tình trạng", null), "cg001"))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
-                1L, new CreateTransferRecordRequest("A".repeat(151), "QUA_TAI", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                1L, new CreateTransferRecordRequest("A".repeat(151), "Lý do", "Tình trạng", null), "cg001"))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
-                1L, new CreateTransferRecordRequest("BV", "   ", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
+                1L, new CreateTransferRecordRequest("BV", "   ", "Tình trạng", null), "cg001"))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
-                1L, new CreateTransferRecordRequest("BV", "BAD_CAT", "Lý do", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
-                .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
-                1L, new CreateTransferRecordRequest("BV", "OVERLOAD", "   ", "Tình trạng", "Hỗ trợ", null, null), "cg001"))
-                .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
-                1L, new CreateTransferRecordRequest("BV", "THIEU_THIET_BI", "Lý do", "   ", "Hỗ trợ", null, null), "cg001"))
-                .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(
-                1L, new CreateTransferRecordRequest("BV", "LACK_OF_EQUIPMENT", "Lý do", "Tình trạng", "   ", null, null), "cg001"))
+                1L, new CreateTransferRecordRequest("BV", "Lý do", "   ", null), "cg001"))
                 .isInstanceOf(BadRequestException.class);
 
         // Duplicate transfer & auto-fill blank checkup fields + code collision fallback
         when(medicalCheckupRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(draftCheckup));
         when(transferRecordRepository.existsByMedicalCheckupId(1L)).thenReturn(true);
         CreateTransferRecordRequest validTr = new CreateTransferRecordRequest(
-                "BV Tâm thần TW", "SEVERE_EMERGENCY", "Lý do", "Tình trạng", "Hỗ trợ", "Ghi chú", OffsetDateTime.now());
+                "BV Tâm thần TW", "Lý do", "Tình trạng", OffsetDateTime.now());
         assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(1L, validTr, "cg001"))
                 .isInstanceOf(DuplicateResourceException.class);
 
@@ -690,7 +678,6 @@ class MedicalCheckupServiceImplTest {
         MedicalCheckupDetailResponse trSaved = medicalCheckupService.createTransferRecord(7L, validTr, "cg001");
         assertThat(trSaved.getSymptoms()).isEqualTo("Tình trạng");
         assertThat(trSaved.getDiagnosisNotes()).isEqualTo("Lý do");
-        assertThat(trSaved.getTreatmentSuggestions()).isEqualTo("Hỗ trợ");
 
         // getTransferReferralPaper: admin 403, other student 403, missing transfer 404, fallback repo + HealthInsurance
         assertThatThrownBy(() -> medicalCheckupService.getTransferReferralPaper(7L, "admin"))
@@ -704,8 +691,8 @@ class MedicalCheckupServiceImplTest {
 
         TransferRecord repoTr = TransferRecord.builder()
                 .id(90L).recordCode("CV090").medicalCheckup(completedCheckup)
-                .targetHospital("BV Tâm thần").reasonCategory("QUA_TAI")
-                .transferReason("Cần đánh giá").currentCondition("Lo âu").firstAidNotes("Thở 4-7-8")
+                .targetHospital("BV Tâm thần")
+                .transferReason("Cần đánh giá").currentCondition("Lo âu")
                 .transferredAt(OffsetDateTime.now()).build();
         when(transferRecordRepository.findByMedicalCheckupId(2L)).thenReturn(Optional.of(repoTr));
         HealthInsurance hi = HealthInsurance.builder()
