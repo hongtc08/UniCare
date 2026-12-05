@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useCallback, useState, useMemo } from "react";
 import { Brain, AlertTriangle, RefreshCw, TrendingUp } from "lucide-react";
 
 const SCALES = [
@@ -9,8 +9,6 @@ const SCALES = [
     label: "Trầm cảm",
     color: "#7c3aed",
     dotClass: "bg-violet-600",
-    borderClass: "border-violet-200/80 bg-violet-50/40",
-    textClass: "text-violet-700",
   },
   {
     key: "anxiety",
@@ -18,9 +16,8 @@ const SCALES = [
     levelField: "anxietyLevel",
     label: "Lo âu",
     color: "#2563eb",
+    dash: "7 5",
     dotClass: "bg-blue-600",
-    borderClass: "border-blue-200/80 bg-blue-50/40",
-    textClass: "text-blue-700",
   },
   {
     key: "stress",
@@ -28,9 +25,8 @@ const SCALES = [
     levelField: "stressLevel",
     label: "Căng thẳng",
     color: "#ea580c",
+    dash: "2 10",
     dotClass: "bg-orange-600",
-    borderClass: "border-orange-200/80 bg-orange-50/40",
-    textClass: "text-orange-700",
   },
 ];
 
@@ -104,16 +100,16 @@ function formatFullDateTime(dateValue) {
 
 // Kích thước tọa độ cố định trong SVG viewBox
 const SVG_W = 560;
-const SVG_H = 220;
+const SVG_H = 294;
 const PAD = { top: 18, right: 20, bottom: 32, left: 36 };
-const PLOT_W = SVG_W - PAD.left - PAD.right;
 const PLOT_H = SVG_H - PAD.top - PAD.bottom;
 const Y_MAX = 42;
 const Y_TICKS = [0, 10, 20, 30, 42];
 
-function xForIndex(index, total) {
-  if (total <= 1) return PAD.left + PLOT_W / 2;
-  return PAD.left + (index / (total - 1)) * PLOT_W;
+function xForIndex(index, total, width) {
+  const plotWidth = width - PAD.left - PAD.right;
+  if (total <= 1) return PAD.left + plotWidth / 2;
+  return PAD.left + (index / (total - 1)) * plotWidth;
 }
 
 function yForScore(score) {
@@ -132,6 +128,15 @@ export default function DassHistoryChart({
   onRetry,
 }) {
   const [selectedIndex, setSelectedIndex] = useState(null);
+  const [plotWidth, setPlotWidth] = useState(SVG_W);
+  const observePlot = useCallback((svg) => {
+    if (!svg) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setPlotWidth(entry.contentRect.width);
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
 
   const points = useMemo(() => {
     if (!Array.isArray(scoreTrend) || scoreTrend.length === 0) return [];
@@ -203,14 +208,14 @@ export default function DassHistoryChart({
             <AlertTriangle className="w-6 h-6 mx-auto text-rose-500" />
             <p className="text-xs font-semibold text-rose-700">{error}</p>
             {onRetry && (
-              <button
+              <div className="flex justify-end"><button
                 type="button"
                 onClick={onRetry}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Thử lại</span>
-              </button>
+              </button></div>
             )}
           </div>
         ) : points.length === 0 ? (
@@ -234,10 +239,11 @@ export default function DassHistoryChart({
                   return (
                     <div
                       key={scale.key}
-                      className={`p-2.5 rounded-lg border ${scale.borderClass} space-y-1`}
+                      className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1"
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className={`text-[11px] font-semibold ${scale.textClass}`}>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
+                          <span aria-hidden="true" className={`w-2 h-2 shrink-0 rounded-full ${scale.dotClass}`} />
                           {scale.label}
                         </span>
                         <span className="text-sm font-bold text-slate-900">{score}</span>
@@ -256,9 +262,11 @@ export default function DassHistoryChart({
             {/* BIỂU ĐỒ ĐƯỜNG SVG */}
             <div className="rounded-lg border border-slate-100 bg-slate-50/40 p-2">
               <svg
-                viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-                className="w-full h-auto overflow-visible select-none"
-                role="img"
+                ref={observePlot}
+                viewBox={`0 0 ${plotWidth} ${SVG_H}`}
+                height={SVG_H}
+                className="block w-full overflow-visible select-none"
+                role="group"
                 aria-label="Biểu đồ diễn biến điểm DASS-21 theo thời gian"
               >
                 {/* Lưới ngang & Nhãn trục Y */}
@@ -269,7 +277,7 @@ export default function DassHistoryChart({
                       <line
                         x1={PAD.left}
                         y1={y}
-                        x2={SVG_W - PAD.right}
+                        x2={plotWidth - PAD.right}
                         y2={y}
                         stroke={tick === 0 ? "#cbd5e1" : "#e2e8f0"}
                         strokeDasharray={tick === 0 ? undefined : "3 3"}
@@ -290,9 +298,9 @@ export default function DassHistoryChart({
                 {/* Đường gióng dọc tại điểm đang chọn */}
                 {effectiveIndex >= 0 && (
                   <line
-                    x1={xForIndex(effectiveIndex, points.length)}
+                    x1={xForIndex(effectiveIndex, points.length, plotWidth)}
                     y1={PAD.top}
-                    x2={xForIndex(effectiveIndex, points.length)}
+                    x2={xForIndex(effectiveIndex, points.length, plotWidth)}
                     y2={PAD.top + PLOT_H}
                     stroke="#94a3b8"
                     strokeDasharray="3 3"
@@ -306,7 +314,7 @@ export default function DassHistoryChart({
                     const polyPoints = points
                       .map(
                         (pt, idx) =>
-                          `${xForIndex(idx, points.length)},${yForScore(
+                          `${xForIndex(idx, points.length, plotWidth)},${yForScore(
                             pt[scale.scoreField]
                           )}`
                       )
@@ -316,7 +324,8 @@ export default function DassHistoryChart({
                         key={scale.key}
                         fill="none"
                         stroke={scale.color}
-                        strokeWidth="2.2"
+                        strokeWidth="2.4"
+                        strokeDasharray={scale.dash}
                         strokeLinejoin="round"
                         strokeLinecap="round"
                         points={polyPoints}
@@ -326,7 +335,7 @@ export default function DassHistoryChart({
 
                 {/* Các điểm dữ liệu & Vùng tương tác hover/click theo cột ngày */}
                 {points.map((pt, idx) => {
-                  const cx = xForIndex(idx, points.length);
+                  const cx = xForIndex(idx, points.length, plotWidth);
                   const isActive = idx === effectiveIndex;
                   const showLabel =
                     points.length <= 7 ||
@@ -339,8 +348,19 @@ export default function DassHistoryChart({
                     <g
                       key={pt.id ?? `${pt.testDate}-${idx}`}
                       className="cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isActive}
+                      aria-label={`${formatShortDate(pt.testDate)}. ${SCALES.map((scale) => `${scale.label}: ${pt[scale.scoreField] ?? "—"}`).join(", ")}`}
+                      onFocus={() => setSelectedIndex(idx)}
                       onMouseEnter={() => setSelectedIndex(idx)}
                       onClick={() => setSelectedIndex(idx)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelectedIndex(idx);
+                        }
+                      }}
                     >
                       {/* Vùng bấm/hover rộng để dễ chọn điểm */}
                       <rect

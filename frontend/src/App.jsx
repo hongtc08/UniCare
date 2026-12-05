@@ -14,6 +14,7 @@ import Catalogs from "./pages/admin/Catalogs";
 import ShiftManagement from "./pages/ShiftManagement";
 import StudentBooking from "./pages/appointments/StudentBooking";
 import MyAppointments from "./pages/appointments/MyAppointments";
+import StudentMentalHealth from "./pages/mental-health/StudentMentalHealth";
 import StudentMedicalHistory from "./pages/medical-history/StudentMedicalHistory";
 import EmergencyIntake from "./pages/emergency/EmergencyIntake";
 import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
@@ -74,7 +75,7 @@ export default function App() {
                 <Route path="/lich-kham" element={<StudentBooking />} />
                 <Route path="/lich-hen-cua-toi" element={<MyAppointments />} />
                 <Route path="/lich-su-kham" element={<StudentMedicalHistory />} />
-                <Route path="/mental-health" element={<UpcomingFeature />} />
+                <Route path="/mental-health" element={<StudentMentalHealth />} />
                 <Route path="/health-knowledge" element={<UpcomingFeature />} />
               </Route>
               <Route

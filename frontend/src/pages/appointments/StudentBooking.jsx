@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, CalendarDays, Check, CheckCircle2, ShieldCheck } from "lucide-react";
 import { appointmentApi } from "../../api/appointmentApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
@@ -15,7 +15,8 @@ export default function StudentBooking() {
   const [step, setStep] = useState(0);
   const [date, setDate] = useState(todayInVietnam);
   const [month, setMonth] = useState(() => todayInVietnam().slice(0, 7));
-  const [service, setService] = useState(SERVICES[0].value);
+  const [query] = useSearchParams();
+  const [service, setService] = useState(() => SERVICES.find(({ value }) => value === query.get("service"))?.value ?? SERVICES[0].value);
   const [doctorId, setDoctorId] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(true);
   const [slotId, setSlotId] = useState(null);
