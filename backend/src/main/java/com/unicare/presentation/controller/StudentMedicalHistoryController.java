@@ -15,7 +15,7 @@ import java.security.Principal;
 import java.util.List;
 
 /**
- * REST Controller cung cấp API xem dòng thời gian lịch sử khám bệnh, đơn thuốc & chuyển viện phía Sinh viên (/api/student).
+ * REST Controller cung cấp API xem dòng thời gian lịch sử tư vấn tâm lý & đề xuất khám chuyên sâu phía Sinh viên (/api/student).
  */
 @RestController
 @RequestMapping("/api/student")
@@ -29,7 +29,7 @@ public class StudentMedicalHistoryController {
     }
 
     /**
-     * Lấy dòng thời gian (Timeline) toàn bộ lịch sử Khám đa khoa, Tư vấn tâm lý, Khám định kỳ
+     * Lấy dòng thời gian (Timeline) toàn bộ lịch sử Tư vấn tâm lý
      * đã hoàn tất của chính Sinh viên đang đăng nhập.
      * GET /api/student/medical-history
      */
@@ -39,13 +39,13 @@ public class StudentMedicalHistoryController {
             @RequestParam(name = "student_id", required = false) Long studentIdSnake,
             Principal principal) {
         if (studentId != null && studentIdSnake != null && !studentId.equals(studentIdSnake)) {
-            throw new AccessDeniedException("Sinh viên tuyệt đối không được phép xem lịch sử khám của sinh viên khác");
+            throw new AccessDeniedException("Sinh viên tuyệt đối không được phép xem lịch sử tư vấn tâm lý của sinh viên khác");
         }
         Long requestedStudentId = studentId != null ? studentId : studentIdSnake;
         String currentUsername = principal != null ? principal.getName() : null;
 
         List<MedicalCheckupDetailResponse> timeline =
                 medicalCheckupService.getStudentMedicalHistory(currentUsername, requestedStudentId);
-        return ResponseEntity.ok(ApiResponse.success("Lấy lịch sử khám bệnh thành công", timeline));
+        return ResponseEntity.ok(ApiResponse.success("Lấy lịch sử tư vấn tâm lý thành công", timeline));
     }
 }

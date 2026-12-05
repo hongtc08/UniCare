@@ -26,12 +26,8 @@ public class TransferReferralPrintResponse {
     private Long checkupId;
     private String checkupCode;
     private String targetHospital;
-    private String reasonCategory;
-    private String reasonCategoryLabel;
     private String transferReason;
     private String currentCondition;
-    private String firstAidNotes;
-    private String refusalNotes;
     private OffsetDateTime transferredAt;
     private boolean readOnly = true;
 
@@ -97,12 +93,8 @@ public class TransferReferralPrintResponse {
         res.setCheckupId(checkup.getId());
         res.setCheckupCode(checkup.getCheckupCode());
         res.setTargetHospital(transfer.getTargetHospital());
-        res.setReasonCategory(transfer.getReasonCategory());
-        res.setReasonCategoryLabel(resolveReasonCategoryLabel(transfer.getReasonCategory()));
         res.setTransferReason(transfer.getTransferReason());
         res.setCurrentCondition(transfer.getCurrentCondition());
-        res.setFirstAidNotes(transfer.getFirstAidNotes());
-        res.setRefusalNotes(transfer.getRefusalNotes());
         res.setTransferredAt(transfer.getTransferredAt());
         res.setReadOnly(true);
 
@@ -169,18 +161,6 @@ public class TransferReferralPrintResponse {
         return res;
     }
 
-    public static String resolveReasonCategoryLabel(String category) {
-        if (category == null) {
-            return null;
-        }
-        return switch (category.toUpperCase()) {
-            case "QUA_TAI" -> "Quá tải";
-            case "THIEU_THIET_BI" -> "Thiếu thiết bị / thuốc chuyên khoa";
-            case "CAP_CUU_NANG" -> "Cấp cứu nặng vượt khả năng chuyên môn";
-            default -> category;
-        };
-    }
-
     public String getReferringUnitName() {
         return referringUnitName;
     }
@@ -229,22 +209,6 @@ public class TransferReferralPrintResponse {
         this.targetHospital = targetHospital;
     }
 
-    public String getReasonCategory() {
-        return reasonCategory;
-    }
-
-    public void setReasonCategory(String reasonCategory) {
-        this.reasonCategory = reasonCategory;
-    }
-
-    public String getReasonCategoryLabel() {
-        return reasonCategoryLabel;
-    }
-
-    public void setReasonCategoryLabel(String reasonCategoryLabel) {
-        this.reasonCategoryLabel = reasonCategoryLabel;
-    }
-
     public String getTransferReason() {
         return transferReason;
     }
@@ -259,22 +223,6 @@ public class TransferReferralPrintResponse {
 
     public void setCurrentCondition(String currentCondition) {
         this.currentCondition = currentCondition;
-    }
-
-    public String getFirstAidNotes() {
-        return firstAidNotes;
-    }
-
-    public void setFirstAidNotes(String firstAidNotes) {
-        this.firstAidNotes = firstAidNotes;
-    }
-
-    public String getRefusalNotes() {
-        return refusalNotes;
-    }
-
-    public void setRefusalNotes(String refusalNotes) {
-        this.refusalNotes = refusalNotes;
     }
 
     public OffsetDateTime getTransferredAt() {

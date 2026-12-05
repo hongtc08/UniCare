@@ -328,10 +328,8 @@ class MedicalCheckupControllerTest {
                 .recordCode("CV2611180001")
                 .checkupId(1L)
                 .targetHospital("Bệnh viện Tâm thần TP.HCM")
-                .reasonCategory("CAP_CUU_NANG")
                 .transferReason("Cần đánh giá chuyên khoa tâm thần")
                 .currentCondition("Lo âu mức nặng kéo dài")
-                .firstAidNotes("Hướng dẫn thở 4-7-8")
                 .build();
         sampleDetailResponse.setStatus("COMPLETED");
         sampleDetailResponse.setTransferRecord(trRes);
@@ -341,11 +339,8 @@ class MedicalCheckupControllerTest {
 
         CreateTransferRecordRequest request = new CreateTransferRecordRequest(
                 "Bệnh viện Tâm thần TP.HCM",
-                "CAP_CUU_NANG",
                 "Cần đánh giá chuyên khoa tâm thần",
                 "Lo âu mức nặng kéo dài",
-                "Hướng dẫn thở 4-7-8",
-                null,
                 null
         );
 

@@ -76,10 +76,8 @@ class StudentMedicalHistoryControllerTest {
                         .recordCode("CV2611040001")
                         .checkupId(2L)
                         .targetHospital("Bệnh viện Tâm thần TP.HCM")
-                        .reasonCategory("CAP_CUU_NANG")
                         .transferReason("Cần đánh giá chuyên sâu")
                         .currentCondition("Lo âu mức nặng")
-                        .firstAidNotes("Hướng dẫn thở 4-7-8")
                         .build())
                 .build();
 
@@ -110,7 +108,7 @@ class StudentMedicalHistoryControllerTest {
                         .principal(studentPrincipal))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.message").value("Lấy lịch sử khám bệnh thành công"))
+                .andExpect(jsonPath("$.message").value("Lấy lịch sử tư vấn tâm lý thành công"))
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].checkupCode").value("PK2611040002"))
                 .andExpect(jsonPath("$.data[0].transferRecord.recordCode").value("CV2611040001"))

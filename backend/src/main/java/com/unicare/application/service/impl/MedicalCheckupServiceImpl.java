@@ -50,10 +50,6 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     public static final String APPOINTMENT_STATUS_COMPLETED = "COMPLETED";
     public static final String CHECKUP_TYPE_PSYCHOLOGICAL = "PSYCHOLOGICAL";
 
-    public static final String REASON_QUA_TAI = "QUA_TAI";
-    public static final String REASON_THIEU_THIET_BI = "THIEU_THIET_BI";
-    public static final String REASON_CAP_CUU_NANG = "CAP_CUU_NANG";
-
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter CODE_DATE_FORMAT = DateTimeFormatter.ofPattern("yyMMdd");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -340,8 +336,6 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
             throw new BadRequestException("Tên cơ sở / bệnh viện chuyên khoa không được vượt quá 150 ký tự");
         }
 
-        String normalizedCategory = normalizeTransferReasonCategory(request.getReasonCategory());
-
         String cleanTransferReason = trimToNull(request.getTransferReason());
         if (cleanTransferReason == null) {
             throw new BadRequestException("Lý do đề xuất khám chuyên sâu không được để trống");
@@ -352,12 +346,6 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
             throw new BadRequestException("Tình trạng tâm lý hiện tại của sinh viên không được để trống");
         }
 
-        String cleanFirstAid = trimToNull(request.getFirstAidNotes());
-        if (cleanFirstAid == null) {
-            throw new BadRequestException("Hướng dẫn hỗ trợ ban đầu không được để trống");
-        }
-
-        String cleanRefusal = trimToNull(request.getRefusalNotes());
         OffsetDateTime transferredAt = request.getTransferredAt() != null
                 ? request.getTransferredAt()
                 : OffsetDateTime.now(VIETNAM_ZONE);
@@ -385,19 +373,13 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         if (checkup.getDiagnosisNotes() == null || checkup.getDiagnosisNotes().isBlank()) {
             checkup.setDiagnosisNotes(cleanTransferReason);
         }
-        if (checkup.getTreatmentSuggestions() == null || checkup.getTreatmentSuggestions().isBlank()) {
-            checkup.setTreatmentSuggestions(cleanFirstAid);
-        }
 
         TransferRecord transferRecord = TransferRecord.builder()
                 .recordCode(generateUniqueTransferRecordCode())
                 .medicalCheckup(checkup)
                 .targetHospital(cleanHospital)
-                .reasonCategory(normalizedCategory)
                 .transferReason(cleanTransferReason)
                 .currentCondition(cleanCondition)
-                .firstAidNotes(cleanFirstAid)
-                .refusalNotes(cleanRefusal)
                 .transferredAt(transferredAt)
                 .build();
 
@@ -568,25 +550,6 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         }
         long fallback = System.currentTimeMillis() % 10000L;
         return String.format("CV%s%04d", datePart, fallback);
-    }
-
-    private String normalizeTransferReasonCategory(String rawCategory) {
-        if (rawCategory == null || rawCategory.isBlank()) {
-            throw new BadRequestException("Phân loại lý do đề xuất không được để trống");
-        }
-        String upper = rawCategory.trim().toUpperCase(Locale.ROOT);
-        if (REASON_QUA_TAI.equals(upper) || "OVERLOAD".equals(upper)) {
-            return REASON_QUA_TAI;
-        }
-        if (REASON_THIEU_THIET_BI.equals(upper) || "LACK_OF_EQUIPMENT".equals(upper)) {
-            return REASON_THIEU_THIET_BI;
-        }
-        if (REASON_CAP_CUU_NANG.equals(upper) || "SEVERE_EMERGENCY".equals(upper)) {
-            return REASON_CAP_CUU_NANG;
-        }
-        throw new BadRequestException(
-                "Phân loại lý do đề xuất không hợp lệ: " + rawCategory
-                        + ". Chỉ chấp nhận QUA_TAI, THIEU_THIET_BI hoặc CAP_CUU_NANG");
     }
 
     private String trimToNull(String value) {
