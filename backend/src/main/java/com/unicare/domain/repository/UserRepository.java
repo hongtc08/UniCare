@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +24,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
+    List<User> findByRoleAndStatus(Role role, UserStatus status);
+
+    @Query("SELECT DISTINCT u FROM User u " +
+           "JOIN u.student s " +
+           "JOIN s.academicClass ac " +
+           "JOIN ac.faculty f " +
+           "WHERE u.role = :role " +
+           "AND u.status = :status " +
+           "AND f.id IN :facultyIds")
+    List<User> findStudentsByRoleAndStatusAndFacultyIds(@Param("role") Role role,
+                                                        @Param("status") UserStatus status,
+                                                        @Param("facultyIds") Collection<Integer> facultyIds);
 
     @Query("SELECT u FROM User u " +
        "LEFT JOIN FETCH u.student s " +

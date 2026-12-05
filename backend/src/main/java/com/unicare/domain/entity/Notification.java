@@ -37,7 +37,7 @@ public class Notification {
     @Builder.Default
     private String targetScope = "ALL";
 
-    @Column(name = "scope_value", length = 50)
+    @Column(name = "scope_value", columnDefinition = "TEXT")
     private String scopeValue;
 
     @Column(name = "status", nullable = false, length = 20)
