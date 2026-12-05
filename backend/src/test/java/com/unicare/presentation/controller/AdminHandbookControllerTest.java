@@ -74,6 +74,12 @@ class AdminHandbookControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].status").value("HIDDEN"));
+
+        when(handbookService.getHandbookByIdForAdmin(1L)).thenReturn(item);
+        mockMvc.perform(get("/api/admin/handbooks/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(1));
     }
 
     @Test
@@ -143,6 +149,17 @@ class AdminHandbookControllerTest {
                         .content(objectMapper.writeValueAsString(Map.of("status", "HIDDEN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("HIDDEN"));
+
+        HandbookResponse published = HandbookResponse.builder()
+                .id(5L)
+                .status("PUBLISHED")
+                .build();
+        when(handbookService.updateHandbookStatus(5L, "PUBLISHED")).thenReturn(published);
+
+        mockMvc.perform(patch("/api/admin/handbooks/5/status")
+                        .param("status", "PUBLISHED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
 
         mockMvc.perform(delete("/api/admin/handbooks/5"))
                 .andExpect(status().isOk())

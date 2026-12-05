@@ -69,6 +69,29 @@ class HandbookControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/handbooks/{id} - Xem chi tiết cẩm nang thành công (200 OK)")
+    void getPublishedHandbookById_Success() throws Exception {
+        HandbookResponse item = HandbookResponse.builder()
+                .id(1L)
+                .title("Thư giãn cơ bắp")
+                .content("Nội dung bài viết")
+                .topic("RELAXATION")
+                .status("PUBLISHED")
+                .publishedAt(OffsetDateTime.now())
+                .publisherId(1L)
+                .publisherName("Phòng CTSV")
+                .build();
+
+        when(handbookService.getPublishedHandbookById(1L)).thenReturn(item);
+
+        mockMvc.perform(get("/api/handbooks/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.title").value("Thư giãn cơ bắp"));
+    }
+
+    @Test
     @DisplayName("GET /api/handbooks/{id} - Trả về 404 nếu không tìm thấy hoặc bài đang ẩn")
     void getPublishedHandbookById_NotFound() throws Exception {
         when(handbookService.getPublishedHandbookById(99L))
