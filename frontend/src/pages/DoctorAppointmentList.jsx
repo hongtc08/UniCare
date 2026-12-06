@@ -35,7 +35,7 @@ import { useAuth } from "../hooks/useAuth";
 export default function DoctorAppointmentList() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const doctorDisplayName = user?.fullName || "Bác Sĩ";
+  const doctorDisplayName = user?.fullName || "Chuyên gia tâm lý";
 
   // Bộ lọc
   const [filterDate, setFilterDate] = useState(() => todayInVietnam());
@@ -132,7 +132,7 @@ export default function DoctorAppointmentList() {
           setError(
             cause?.response?.data?.message ||
               cause?.message ||
-              "Không thể tải danh sách lịch khám. Vui lòng kiểm tra kết nối mạng."
+              "Không thể tải danh sách lịch tư vấn. Vui lòng kiểm tra kết nối mạng."
           );
         }
       })
@@ -351,10 +351,10 @@ export default function DoctorAppointmentList() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Lịch làm việc hôm nay
+            Lịch tư vấn hôm nay
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            {formatDay(filterDate)} · Trạm Y tế Trường Đại học UniCare
+            {formatDay(filterDate)} · Phòng Tư vấn Tâm lý Học đường UniCare
           </p>
         </div>
 
@@ -386,7 +386,7 @@ export default function DoctorAppointmentList() {
             </p>
             <p className="text-xl font-bold text-slate-800">{counts.total}</p>
             <p className="text-[11px] text-slate-500">
-              {counts.confirmed} đã xác nhận · {counts.completed} đã khám
+              {counts.confirmed} đã xác nhận · {counts.completed} đã tư vấn
             </p>
           </div>
         </div>
@@ -401,7 +401,7 @@ export default function DoctorAppointmentList() {
               Đã xác nhận (CONFIRMED)
             </p>
             <p className="text-xl font-bold text-blue-600">{counts.confirmed}</p>
-            <p className="text-[11px] text-slate-500">Chờ tiếp nhận & khám bệnh</p>
+            <p className="text-[11px] text-slate-500">Chờ tiếp nhận & tư vấn</p>
           </div>
         </div>
 
@@ -415,7 +415,7 @@ export default function DoctorAppointmentList() {
               Đã hoàn thành (COMPLETED)
             </p>
             <p className="text-xl font-bold text-emerald-600">{counts.completed}</p>
-            <p className="text-[11px] text-slate-500">Đã hoàn tất ca khám</p>
+            <p className="text-[11px] text-slate-500">Đã hoàn tất buổi tư vấn</p>
           </div>
         </div>
 
@@ -476,18 +476,18 @@ export default function DoctorAppointmentList() {
                 value={filterDate}
                 onChange={(e) => setFilterDate(e.target.value)}
                 className="pl-8 pr-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium"
-                aria-label="Chọn ngày lọc lịch khám"
+                aria-label="Chọn ngày lọc lịch tư vấn"
               />
             </div>
           </div>
 
           {/* Cụm Bộ lọc Phải */}
           <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-0">
-            {/* Pill Bác sĩ */}
+            {/* Pill Chuyên gia tâm lý */}
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium shrink-0">
               <UserCheck className="w-3.5 h-3.5 text-blue-600" />
               <span>
-                BS: <strong>{doctorDisplayName}</strong>
+                Chuyên gia: <strong>{doctorDisplayName}</strong>
               </span>
             </div>
 
@@ -500,7 +500,6 @@ export default function DoctorAppointmentList() {
                 className="w-full pl-8 pr-7 py-1.5 text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer font-medium"
               >
                 <option value="ALL">Tất cả Dịch vụ</option>
-                <option value="KHAM_DA_KHOA">Khám đa khoa</option>
                 <option value="TU_VAN_TAM_LY">Tư vấn tâm lý</option>
               </select>
             </div>
@@ -568,21 +567,21 @@ export default function DoctorAppointmentList() {
 
           <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <CheckCircle2 className="w-3.5 h-3.5 text-blue-500" />
-            <span>Đã kết nối API hệ thống ({appointments.length} ca khám)</span>
+            <span>Đã kết nối API hệ thống ({appointments.length} lịch tư vấn)</span>
           </div>
         </div>
       </div>
 
       {/* 4. GIAO DIỆN 2 CỘT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* CỘT TRÁI (5 Cột trên Desktop): Danh sách ca khám */}
+        {/* CỘT TRÁI (5 Cột trên Desktop): Danh sách lịch tư vấn */}
         <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
           {/* Header cột trái */}
           <div className="px-4 py-3 border-b border-slate-200/80 flex items-center justify-between bg-slate-50/50">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-800">Danh sách lịch khám</h2>
+              <h2 className="text-sm font-bold text-slate-800">Danh sách lịch tư vấn</h2>
               <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
-                {appointments.length} bệnh nhân
+                {appointments.length} sinh viên
               </span>
             </div>
             <span className="text-xs text-slate-500 font-medium">{formatDay(filterDate)}</span>
@@ -622,7 +621,7 @@ export default function DoctorAppointmentList() {
             ) : appointments.length === 0 ? (
               <div className="p-10 text-center text-slate-400 space-y-2">
                 <Stethoscope className="w-8 h-8 mx-auto text-slate-300" />
-                <p className="text-sm font-semibold text-slate-700">Không có lịch khám nào</p>
+                <p className="text-sm font-semibold text-slate-700">Không có lịch tư vấn nào</p>
                 <p className="text-xs text-slate-400">
                   Không tìm thấy lịch hẹn phù hợp điều kiện lọc cho ngày này.
                 </p>
@@ -725,9 +724,9 @@ export default function DoctorAppointmentList() {
           {!selectedAppointment ? (
             <div className="p-16 text-center text-slate-400 space-y-3">
               <User className="w-12 h-12 mx-auto text-slate-300 stroke-1" />
-              <h3 className="text-base font-semibold text-slate-700">Chưa chọn ca khám</h3>
+              <h3 className="text-base font-semibold text-slate-700">Chưa chọn lịch tư vấn</h3>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                Nhấp vào bất kỳ ca khám nào trong danh sách bên trái để xem đầy đủ hồ sơ sức khỏe và thông tin chi tiết.
+                Nhấp vào bất kỳ lịch hẹn nào trong danh sách bên trái để xem hồ sơ và thông tin chi tiết.
               </p>
             </div>
           ) : (
@@ -919,11 +918,11 @@ export default function DoctorAppointmentList() {
                   )}
                 </div>
 
-                {/* KHỐI CHI TIẾT LỊCH KHÁM HÔM NAY */}
+                {/* KHỐI CHI TIẾT LỊCH TƯ VẤN HÔM NAY */}
                 <div className="space-y-2.5 pt-3.5 border-t border-slate-100">
                   <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-blue-600" />
-                    Lịch khám hôm nay
+                    Lịch tư vấn hôm nay
                   </h4>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
@@ -954,7 +953,7 @@ export default function DoctorAppointmentList() {
                       </span>
                     </div>
                     <div className="p-2.5 bg-slate-50 rounded-lg">
-                      <span className="text-slate-400 block text-[11px] mb-0.5">Loại hình khám</span>
+                      <span className="text-slate-400 block text-[11px] mb-0.5">Hình thức</span>
                       <span className="font-semibold text-slate-800">
                         {serviceLabel(
                           selectedAppointment.shiftType || selectedAppointment.shift_type
@@ -962,28 +961,28 @@ export default function DoctorAppointmentList() {
                       </span>
                     </div>
                     <div className="p-2.5 bg-slate-50 rounded-lg">
-                      <span className="text-slate-400 block text-[11px] mb-0.5">Phòng khám</span>
+                      <span className="text-slate-400 block text-[11px] mb-0.5">Phòng tư vấn</span>
                       <span className="font-semibold text-slate-800 truncate block">
-                        {selectedAppointment.room || "P.101 - Phòng y tế"}
+                        {selectedAppointment.room || "P.102 - Phòng tư vấn tâm lý"}
                       </span>
                     </div>
                   </div>
 
-                  {/* Triệu chứng ban đầu */}
+                  {/* Vấn đề tâm lý / Lý do đặt hẹn */}
                   <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/80 text-xs space-y-1">
                     <span className="text-slate-500 font-semibold block text-[11px]">
-                      Triệu chứng ban đầu (Sinh viên mô tả khi đặt lịch):
+                      Vấn đề tâm lý / Lý do đặt hẹn (Sinh viên chia sẻ khi đặt lịch):
                     </span>
                     <p className="text-slate-700 leading-relaxed italic">
                       &ldquo;
                       {selectedAppointment.reasonSymptoms ||
                         selectedAppointment.reason_symptoms ||
-                        "Sinh viên không ghi chú thêm triệu chứng ban đầu."}
+                        "Sinh viên không ghi chú thêm thông tin ban đầu."}
                       &rdquo;
                     </p>
                   </div>
 
-                  {/* Khối cảnh báo nếu ca khám bị CANCELED */}
+                  {/* Khối cảnh báo nếu lịch hẹn bị CANCELED */}
                   {selectedAppointment.status === "CANCELED" && (
                     <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs space-y-1 text-rose-900">
                       <div className="flex items-center gap-1.5 font-bold">
@@ -991,7 +990,7 @@ export default function DoctorAppointmentList() {
                         <span>
                           Thông tin hủy lịch (Hủy bởi:{" "}
                           <span className="uppercase text-rose-700 underline">
-                            {selectedAppointment.canceledBy || selectedAppointment.canceled_by || "Bác sĩ"}
+                            {selectedAppointment.canceledBy || selectedAppointment.canceled_by || "Chuyên gia tâm lý"}
                           </span>
                           )
                         </span>
@@ -1012,7 +1011,7 @@ export default function DoctorAppointmentList() {
                 {selectedAppointment.status === "CONFIRMED" ? (
                   <>
                     <span className="text-xs text-slate-500 hidden sm:inline">
-                      Ca khám đang sẵn sàng tiếp nhận sinh viên.
+                      Lịch tư vấn đã sẵn sàng tiếp nhận sinh viên.
                     </span>
                     <div className="flex items-center gap-2 ml-auto">
                       {/* Nút Hủy hẹn */}
@@ -1033,14 +1032,14 @@ export default function DoctorAppointmentList() {
                         Dời lịch
                       </button>
 
-                      {/* Nút Bắt đầu khám */}
+                      {/* Nút Bắt đầu tư vấn */}
                       <button
                         type="button"
                         onClick={handleStartExamination}
                         className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors shadow-xs"
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        <span>Bắt đầu khám</span>
+                        <span>Bắt đầu tư vấn</span>
                       </button>
                     </div>
                   </>
@@ -1048,7 +1047,7 @@ export default function DoctorAppointmentList() {
                   <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <span className="flex items-center gap-1.5">
                       <Info className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      Ca khám này đã hoàn tất khám bệnh và lưu hồ sơ y tế.
+                      Buổi tư vấn này đã hoàn tất và lưu phiếu tư vấn tâm lý.
                     </span>
                     <div className="flex items-center gap-2 ml-auto">
                       <button
@@ -1071,7 +1070,7 @@ export default function DoctorAppointmentList() {
                         className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors shadow-xs"
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        <span>Xem phiếu khám</span>
+                        <span>Xem phiếu tư vấn</span>
                       </button>
                     </div>
                   </div>
@@ -1080,7 +1079,7 @@ export default function DoctorAppointmentList() {
                     <span className="flex items-center gap-1.5">
                       <Info className="w-3.5 h-3.5 text-slate-400" />
                       {selectedAppointment.status === "CANCELED"
-                        ? "Lịch hẹn này đã bị hủy. Không thể thực hiện các thao tác khám."
+                        ? "Lịch hẹn này đã bị hủy. Không thể thực hiện tư vấn."
                         : "Sinh viên đã được ghi nhận vắng mặt (NO_SHOW)."}
                     </span>
                     <div className="flex items-center gap-2">
@@ -1104,7 +1103,7 @@ export default function DoctorAppointmentList() {
                         className="px-3.5 py-1.5 text-xs font-medium text-slate-400 bg-slate-200 rounded-lg cursor-not-allowed flex items-center gap-1"
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        Bắt đầu khám
+                        Bắt đầu tư vấn
                       </button>
                     </div>
                   </div>

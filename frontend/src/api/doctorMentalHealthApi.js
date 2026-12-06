@@ -25,13 +25,26 @@ function buildQueryParams({ period, fromDate, toDate } = {}) {
 }
 
 /**
- * Service API tra cứu lịch sử DASS-21 và Nhật ký tâm trạng của Sinh viên dành cho Bác sĩ / Chuyên gia tâm lý (BE3 - SP6-03).
+ * Service API tra cứu sinh viên, lịch sử DASS-21 và Nhật ký tâm trạng dành cho Chuyên gia tâm lý / Phòng CTSV.
  * Endpoints:
- * 1. GET /api/doctor/students/{studentId}/mental-health-history
- * 2. GET /api/doctor/students/{studentId}/dass21-history
- * 3. GET /api/doctor/students/{studentId}/mood-logs
+ * 1. GET /api/doctor/students/search
+ * 2. GET /api/doctor/students/{studentId}/mental-health-history
+ * 3. GET /api/doctor/students/{studentId}/dass21-history
+ * 4. GET /api/doctor/students/{studentId}/mood-logs
  */
 export const doctorMentalHealthApi = {
+  /**
+   * Tra cứu nhanh danh sách Sinh viên phục vụ xem hồ sơ tư vấn
+   * GET /api/doctor/students/search?keyword=...
+   * @param {string} [keyword]
+   */
+  async searchStudents(keyword = "") {
+    const response = await axiosClient.get("/doctor/students/search", {
+      params: { keyword: keyword.trim() || undefined },
+    });
+    const result = unwrap(response);
+    return Array.isArray(result) ? result : [];
+  },
   /**
    * Lấy tổng hợp lịch sử kết quả DASS-21 (chuỗi điểm + danh sách) và nhật ký tâm trạng của sinh viên.
    * GET /api/doctor/students/{studentId}/mental-health-history

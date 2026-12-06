@@ -1,7 +1,7 @@
 export const ROLE_LABELS = {
   SINH_VIEN: "Sinh viên",
-  NHAN_VIEN_Y_TE: "Nhân viên y tế",
-  BAN_QUAN_LY: "Quản lý",
+  NHAN_VIEN_Y_TE: "Chuyên gia tâm lý",
+  BAN_QUAN_LY: "Phòng CTSV / Ban quản lý",
 };
 
 export const ROLE_HOME = {

@@ -13,8 +13,7 @@ import {
 import { medicalRecordApi } from "../../api/medicalRecordApi";
 
 /**
- * Component hiển thị Hồ sơ Y tế Tổng hợp của Sinh viên cho Bác sĩ (FE2 / BE3).
- * Đóng vai trò wrapper độc lập, sẵn sàng tích hợp hoặc thay thế bởi PatientOverviewPanel từ FE1.
+ * Component hiển thị Hồ sơ Tổng hợp tham chiếu của Sinh viên cho Chuyên gia tâm lý (FE2 / BE3).
  *
  * @param {Object} props
  * @param {number|string} [props.studentId]
@@ -156,7 +155,7 @@ export default function PatientOverviewWrapper({
         </div>
       ) : (
         <>
-          {/* 2. CẢNH BÁO DỊ ỨNG & BỆNH NỀN (QUAN TRỌNG NHẤT CHO BÁC SĨ) */}
+          {/* 2. CẢNH BÁO DỊ ỨNG & BỆNH NỀN THAM CHIẾU */}
           <div className="p-4 space-y-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
               <AlertTriangle className="w-4 h-4 text-amber-500" />
@@ -252,18 +251,18 @@ export default function PatientOverviewWrapper({
             )}
           </div>
 
-          {/* 5. LỊCH SỬ CÁC LẦN KHÁM TRƯỚC */}
+          {/* 5. LỊCH SỬ CÁC BUỔI TƯ VẤN TRƯỚC */}
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-slate-500" />
-                Lịch sử khám ({previousCheckups.length})
+                Lịch sử tư vấn ({previousCheckups.length})
               </span>
             </div>
 
             {previousCheckups.length === 0 ? (
               <p className="text-[11px] text-slate-400 italic">
-                Chưa có lịch sử khám bệnh trước đây
+                Chưa có lịch sử tư vấn trước đây
               </p>
             ) : (
               <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
@@ -273,7 +272,7 @@ export default function PatientOverviewWrapper({
                     className="p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs"
                   >
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
-                      <span>{item.checkupCode || "Phiếu khám"}</span>
+                      <span>{item.checkupCode || "Phiếu tư vấn"}</span>
                       <span>
                         {item.completedAt
                           ? new Date(item.completedAt).toLocaleDateString("vi-VN")

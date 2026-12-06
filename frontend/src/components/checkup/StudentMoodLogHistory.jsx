@@ -63,7 +63,7 @@ function formatMoodDate(logDate, logTime) {
 }
 
 /**
- * Danh sách Nhật ký tâm trạng hằng ngày (Chỉ đọc) của Sinh viên phục vụ Bác sĩ / Chuyên gia tâm lý.
+ * Danh sách Nhật ký tâm trạng hằng ngày (Chỉ đọc) của Sinh viên phục vụ Chuyên gia tâm lý.
  */
 export default function StudentMoodLogHistory({
   moodHistory = null,
