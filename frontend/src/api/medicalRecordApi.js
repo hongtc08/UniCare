@@ -1,9 +1,7 @@
 import axiosClient from "./axiosClient.js";
 
 /**
- * @typedef {"GENERAL" | "PSYCHOLOGICAL"} CheckupType
- * @typedef {"PASSED" | "FAILED" | null} PeriodicResult
- * @typedef {"QUA_TAI" | "THIEU_THIET_BI" | "CAP_CUU_NANG"} TransferReasonCategory
+ * @typedef {"PSYCHOLOGICAL"} CheckupType
  * @typedef {"DRAFT" | "COMPLETED"} CheckupStatus
  *
  * @typedef {Object} TransferRecord
@@ -11,20 +9,14 @@ import axiosClient from "./axiosClient.js";
  * @property {string} recordCode
  * @property {number} checkupId
  * @property {string} targetHospital
- * @property {TransferReasonCategory} reasonCategory
  * @property {string} transferReason
  * @property {string} currentCondition
- * @property {string} firstAidNotes
- * @property {string | null} refusalNotes
  * @property {string} transferredAt
  *
  * @typedef {Object} CreateTransferRecordPayload
  * @property {string} targetHospital
- * @property {TransferReasonCategory} reasonCategory
  * @property {string} transferReason
  * @property {string} currentCondition
- * @property {string} firstAidNotes
- * @property {string | null} [refusalNotes]
  * @property {string} [transferredAt]
  *
  * @typedef {Object} TransferReferralPrintResponse
@@ -34,14 +26,11 @@ import axiosClient from "./axiosClient.js";
  * @property {number} checkupId
  * @property {string} checkupCode
  * @property {string} targetHospital
- * @property {TransferReasonCategory} reasonCategory
- * @property {string} reasonCategoryLabel
  * @property {string} transferReason
  * @property {string} currentCondition
- * @property {string} firstAidNotes
- * @property {string | null} refusalNotes
  * @property {string} transferredAt
  * @property {boolean} readOnly
+ * @property {boolean} [insuranceWarning]
  * @property {number | null} studentId
  * @property {string | null} studentCode
  * @property {string | null} studentName
@@ -63,12 +52,9 @@ import axiosClient from "./axiosClient.js";
  * @property {string | null} allergies
  * @property {string | null} underlyingDiseases
  * @property {CheckupType | null} checkupType
- * @property {boolean | null} isEmergency
  * @property {string | null} symptoms
  * @property {string | null} diagnosisNotes
  * @property {string | null} treatmentSuggestions
- * @property {string | null} diseaseGroupName
- * @property {Array<{id?: number, medicineName: string, quantity: number, dosageInstruction: string}>} prescribedMedicines
  * @property {string | null} checkupCreatedAt
  * @property {string | null} checkupCompletedAt
  * @property {CheckupStatus | null} checkupStatus
@@ -79,34 +65,16 @@ import axiosClient from "./axiosClient.js";
  * @property {string | null} doctorSpecialty
  *
  * @typedef {Object} MedicalCheckupPayload
- * @property {number} [appointmentId]
- * @property {number} [studentId]
- * @property {string} [studentCode]
- * @property {boolean} [isEmergency]
+ * @property {number} appointmentId
  * @property {CheckupType} [checkupType]
- * @property {boolean} [isPeriodic]
- * @property {PeriodicResult} [periodicResult]
  * @property {string | null} [symptoms]
  * @property {string | null} [diagnosisNotes]
  * @property {string | null} [treatmentSuggestions]
- * @property {number | null} [diseaseGroupId]
  * @property {CheckupStatus} [status]
  */
 
 export const CHECKUP_TYPES = Object.freeze({
-  GENERAL: "GENERAL",
   PSYCHOLOGICAL: "PSYCHOLOGICAL",
-});
-
-export const PERIODIC_RESULTS = Object.freeze({
-  PASSED: "PASSED",
-  FAILED: "FAILED",
-});
-
-export const TRANSFER_REASON_CATEGORIES = Object.freeze({
-  QUA_TAI: "QUA_TAI",
-  THIEU_THIET_BI: "THIEU_THIET_BI",
-  CAP_CUU_NANG: "CAP_CUU_NANG",
 });
 
 /**
@@ -120,24 +88,22 @@ function unwrap(response) {
 }
 
 /**
- * Service API quản lý Phiếu khám bệnh, Kê đơn thuốc điện tử và Hồ sơ Chuyển viện.
- * Kết nối các endpoint chuẩn của Spring Boot MedicalCheckupController & DiseaseGroupController:
+ * Service API quản lý Phiếu tư vấn tâm lý và Phiếu đề xuất khám chuyên sâu.
+ * Kết nối các endpoint chuẩn của Spring Boot MedicalCheckupController:
  * 1. POST   /api/medical-records
  * 2. PUT    /api/medical-records/{id}
- * 3. PUT    /api/medical-records/{id}/prescriptions
- * 4. PUT    /api/medical-records/{id}/complete
- * 5. GET    /api/medical-records/{id}
- * 6. GET    /api/medical-records/by-appointment/{appointmentId}
- * 7. DELETE /api/medical-records/{id}
- * 8. POST   /api/medical-records/{id}/transfer
- * 9. GET    /api/medical-records/{id}/transfer/print
- * 10. GET   /api/medical-records/students/search
- * 11. GET   /api/disease-groups
- * 12. GET   /api/doctor/students/{studentId}/medical-overview
+ * 3. PUT    /api/medical-records/{id}/complete
+ * 4. GET    /api/medical-records/{id}
+ * 5. GET    /api/medical-records/by-appointment/{appointmentId}
+ * 6. DELETE /api/medical-records/{id}
+ * 7. POST   /api/medical-records/{id}/transfer
+ * 8. GET    /api/medical-records/{id}/transfer/print
+ * 9. GET    /api/doctor/students/{studentId}/medical-overview
+ * 10. GET   /api/appointments/{id}
  */
 export const medicalRecordApi = {
   /**
-   * Tiếp nhận sinh viên (từ lịch hẹn CONFIRMED hoặc khẩn cấp) và khởi tạo Phiếu khám
+   * Tiếp nhận sinh viên từ lịch hẹn CONFIRMED và khởi tạo Phiếu tư vấn tâm lý
    * POST /api/medical-records
    * @param {MedicalCheckupPayload} payload
    */
@@ -147,7 +113,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Cập nhật thông tin chuyên môn của Phiếu khám
+   * Cập nhật thông tin chuyên môn của Phiếu tư vấn tâm lý
    * PUT /api/medical-records/{id}
    * @param {number|string} id
    * @param {MedicalCheckupPayload} payload
@@ -158,27 +124,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Cập nhật danh sách thuốc kê đơn đi kèm Phiếu khám
-   * PUT /api/medical-records/{id}/prescriptions
-   * @param {number|string} id
-   * @param {Array<{medicineName: string, quantity: number, dosageInstruction: string}>} medicines
-   */
-  async updatePrescriptions(id, medicines = []) {
-    const formattedMedicines = (medicines || []).map((m) => ({
-      medicineName: (m.medicineName || "").trim(),
-      quantity: Number(m.quantity) || 1,
-      dosageInstruction: (m.dosageInstruction || "").trim(),
-    }));
-
-    const response = await axiosClient.put(
-      `/medical-records/${encodeURIComponent(id)}/prescriptions`,
-      { medicines: formattedMedicines }
-    );
-    return unwrap(response);
-  },
-
-  /**
-   * Hoàn tất ca khám trực tiếp: chuyển trạng thái sang COMPLETED và khóa Read-only
+   * Hoàn tất buổi tư vấn: chuyển trạng thái sang COMPLETED và khóa Read-only
    * PUT /api/medical-records/{id}/complete
    * @param {number|string} id
    */
@@ -188,7 +134,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Lấy chi tiết Phiếu khám kèm Đơn thuốc theo ID
+   * Lấy chi tiết Phiếu tư vấn tâm lý theo ID
    * GET /api/medical-records/{id}
    * @param {number|string} id
    */
@@ -198,7 +144,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Lấy Phiếu khám theo mã lịch hẹn (appointmentId)
+   * Lấy Phiếu tư vấn tâm lý theo mã lịch hẹn (appointmentId)
    * GET /api/medical-records/by-appointment/{appointmentId}
    * @param {number|string} appointmentId
    */
@@ -210,7 +156,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Xóa phiếu khám đang ở trạng thái DRAFT
+   * Xóa phiếu tư vấn đang ở trạng thái DRAFT
    * DELETE /api/medical-records/{id}
    * @param {number|string} id
    */
@@ -220,7 +166,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Lập Hồ sơ Chuyển viện, khóa chỉ đọc và tự động kết thúc ca khám tại trường
+   * Lập Phiếu đề xuất khám chuyên sâu Tâm lý / Tâm thần, khóa chỉ đọc và hoàn tất buổi tư vấn
    * POST /api/medical-records/{id}/transfer
    * @param {number|string} id
    * @param {CreateTransferRecordPayload} payload
@@ -234,7 +180,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Kết xuất dữ liệu chuẩn để xem / in Giấy giới thiệu chuyển viện
+   * Kết xuất dữ liệu chuẩn để xem / in Phiếu đề xuất khám chuyên sâu
    * GET /api/medical-records/{id}/transfer/print
    * @param {number|string} id
    * @returns {Promise<TransferReferralPrintResponse>}
@@ -247,37 +193,7 @@ export const medicalRecordApi = {
   },
 
   /**
-   * Tra cứu danh sách sinh viên phục vụ tiếp nhận khẩn cấp
-   * GET /api/medical-records/students/search?keyword=...
-   * @param {string} keyword
-   */
-  async searchStudents(keyword = "") {
-    const response = await axiosClient.get("/medical-records/students/search", {
-      params: { keyword: keyword.trim() || undefined },
-    });
-    const result = unwrap(response);
-    return Array.isArray(result) ? result : [];
-  },
-
-  /**
-   * Lấy danh sách nhóm bệnh dịch tễ
-   * GET /api/disease-groups?search=...
-   * @param {string} [search]
-   */
-  async getDiseaseGroups(search) {
-    const queryParams = {};
-    if (search && search.trim()) {
-      queryParams.search = search.trim();
-    }
-    const response = await axiosClient.get("/disease-groups", {
-      params: queryParams,
-    });
-    const result = unwrap(response);
-    return Array.isArray(result) ? result : [];
-  },
-
-  /**
-   * Tra cứu hồ sơ y tế tổng hợp của Sinh viên (BE3)
+   * Tra cứu hồ sơ tổng hợp của Sinh viên
    * GET /api/doctor/students/{studentId}/medical-overview
    * @param {number|string} studentId
    */

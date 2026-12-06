@@ -68,7 +68,7 @@ export default function DoctorCancelModal({ isOpen, appointment, onClose, onSucc
             </div>
             <div>
               <h2 id="cancel-modal-title" className="text-lg font-bold text-slate-800">
-                Xác nhận Hủy Lịch Khám
+                Xác nhận Hủy Lịch Tư Vấn
               </h2>
               <p className="text-xs text-rose-600 font-medium">Thao tác này sẽ thông báo ngay đến sinh viên</p>
             </div>
@@ -89,7 +89,7 @@ export default function DoctorCancelModal({ isOpen, appointment, onClose, onSucc
           {/* Thông tin tóm tắt ca hẹn */}
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2.5 text-sm">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mã ca khám</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mã lịch hẹn</span>
               <span className="font-mono font-bold text-blue-700">{appointmentCode}</span>
             </div>
 
@@ -119,7 +119,7 @@ export default function DoctorCancelModal({ isOpen, appointment, onClose, onSucc
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
               <label htmlFor="cancel-reason" className="text-sm font-semibold text-slate-700">
-                Lý do hủy lịch khám <span className="text-rose-500">*</span>
+                Lý do hủy lịch tư vấn <span className="text-rose-500">*</span>
               </label>
               <span className="text-xs text-slate-400">{reason.length}/500</span>
             </div>
@@ -133,7 +133,7 @@ export default function DoctorCancelModal({ isOpen, appointment, onClose, onSucc
                 setReason(e.target.value);
                 if (error) setError("");
               }}
-              placeholder="Vui lòng nêu rõ lý do hủy (bác sĩ bận việc khẩn cấp, ca cấp cứu, thiết bị y tế bảo trì, ...)"
+              placeholder="Vui lòng nêu rõ lý do hủy (chuyên gia tâm lý có công tác đột xuất, thay đổi lịch phòng tư vấn, ...)"
               className={`w-full p-3 text-sm rounded-xl border ${
                 error ? "border-rose-300 focus:ring-rose-500" : "border-slate-300 focus:ring-blue-500"
               } focus:outline-none focus:ring-2 focus:border-transparent transition resize-none`}
@@ -144,8 +144,8 @@ export default function DoctorCancelModal({ isOpen, appointment, onClose, onSucc
           <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <span>
-              Lịch khám sau khi hủy sẽ chuyển sang trạng thái <strong>CANCELED</strong> và ghi nhận người hủy là{" "}
-              <strong>DOCTOR</strong>.
+              Lịch tư vấn sau khi hủy sẽ chuyển sang trạng thái <strong>CANCELED</strong> và ghi nhận người hủy là{" "}
+              <strong>Chuyên gia tâm lý</strong>.
             </span>
           </div>
 
