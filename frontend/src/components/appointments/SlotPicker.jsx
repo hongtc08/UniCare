@@ -11,7 +11,7 @@ import "./SlotPicker.css";
 export default function SlotPicker({ slots, value, onChange, appointments = [], excludedAppointmentId, excludedShiftId, disabled = false, showDoctor = false, compact = false, now = new Date(), label = "Khung giờ khám" }) {
   return <fieldset className={`slot-picker${compact ? " is-compact" : ""}`} disabled={disabled}>
     <legend>{label}</legend>
-    {!slots.length && <p className="slot-empty">Chưa có ca khám trong ngày này. Hãy chọn ngày hoặc bác sĩ khác.</p>}
+    {!slots.length && <p className="slot-empty">Chưa có ca tư vấn trong ngày này. Hãy chọn ngày hoặc chuyên gia tâm lý khác.</p>}
     <div className="slot-grid">
       {slots.map((slot) => {
         const reason = slotUnavailableReason(slot, appointments, { excludedAppointmentId, excludedShiftId, now });

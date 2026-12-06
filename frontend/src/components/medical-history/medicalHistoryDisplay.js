@@ -29,16 +29,6 @@ export function checkupDateKey(record) {
   }).format(date);
 }
 
-export function checkupType(record) {
-  if (record.isPeriodic || record.timelineCategory === "PERIODIC") return "Khám định kỳ";
-  if (record.timelineCategory === "PSYCHOLOGICAL" || record.checkupType === "PSYCHOLOGICAL") return "Tư vấn tâm lý";
-  return "Khám đa khoa";
-}
-
-export const checkupTypes = ["Khám đa khoa", "Khám định kỳ", "Tư vấn tâm lý"];
-
-const periodicLabels = { PASSED: "Đạt", DAT: "Đạt", FAILED: "Không đạt", KHONG_DAT: "Không đạt" };
-
-export function periodicResult(record) {
-  return periodicLabels[record.periodicResult?.trim().toUpperCase()] || "Chưa ghi nhận";
+export function isPsychologicalCheckup(record) {
+  return record.checkupType === "PSYCHOLOGICAL" || record.timelineCategory === "PSYCHOLOGICAL";
 }

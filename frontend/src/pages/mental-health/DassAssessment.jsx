@@ -1,76 +1,15 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarDays, HeartHandshake, Info } from "lucide-react";
-import { studentMentalHealthApi } from "../../api/studentMentalHealthApi";
+import { mentalHealthApi } from "../../api/mentalHealthApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { appointmentError } from "../../utils/appointments";
 import LoadError from "./LoadError";
+import DassResult from "./DassResult";
 
 
-const scales = [["depression", "Trầm cảm"], ["anxiety", "Lo âu"], ["stress", "Căng thẳng"]];
-const maximumScore = 42;
 const shortOptions = ["Không đúng", "Thỉnh thoảng", "Phần lớn thời gian", "Hầu hết thời gian"];
-const levels = {
-  NORMAL: ["Bình thường", "normal"],
-  MILD: ["Nhẹ", "mild"],
-  MODERATE: ["Vừa", "moderate"],
-  SEVERE: ["Nặng", "severe"],
-  EXTREMELY_SEVERE: ["Rất nặng", "very-severe"],
-};
-const unknownLevel = ["Chưa có mức độ", "unknown"];
-
-function severity(code, label) {
-  return levels[code] ?? Object.values(levels).find(([name]) => name === label) ?? unknownLevel;
-}
-
-function needsSupport(tone) {
-  return tone === "severe" || tone === "very-severe";
-}
-
-function DassResult({ result, onRestart, titleRef }) {
-  const scores = scales.map(([key, label]) => ({
-    key, label,
-    score: result[`${key}Score`],
-    level: severity(result[`${key}SeverityCode`], result[`${key}Level`]),
-  }));
-  const overallTone = severity(result.overallSeverityCode, result.overallLevel)[1];
-  const verySevere = overallTone === "very-severe" || scores.some(({ level }) => level[1] === "very-severe");
-  const needsCounseling = result.counselingRecommended === true ||
-    needsSupport(overallTone) || scores.some(({ level }) => needsSupport(level[1]));
-
-  return <section className="mental-panel" aria-labelledby="dass-result-title">
-    <h2 ref={titleRef} id="dass-result-title" tabIndex={-1}>Kết quả đánh giá DASS-21</h2>
-    <dl className="mental-scores">
-      {scores.map(({ key, label, score, level: [levelLabel, tone] }) => <div
-        className="mental-score" data-tone={tone} key={key}>
-        <dt>{label}</dt>
-        <dd><span className="mental-severity">{levelLabel}</span></dd>
-        <dd className="mental-score-value"><strong>{score ?? "—"}</strong><span> / {maximumScore} điểm</span></dd>
-        {Number.isFinite(score) && <dd><progress max={maximumScore} value={score} aria-label={`Điểm ${label.toLowerCase()}`} /></dd>}
-      </div>)}
-    </dl>
-    {needsCounseling ? <aside className="mental-support" data-tone={verySevere ? "very-severe" : "severe"}
-      aria-labelledby="dass-support-title">
-      <HeartHandshake size={22} aria-hidden="true" />
-      <div>
-        <h3 id="dass-support-title">Bạn không đơn độc. Hãy kết nối với chuyên gia</h3>
-        <p>Chuyên gia tâm lý của trường có thể lắng nghe và cùng bạn tìm cách hỗ trợ phù hợp. Bạn có thể đặt lịch để được trao đổi sớm.</p>
-      </div>
-    </aside> : result.recommendation && <p className="mental-recommendation">{result.recommendation}</p>}
-    <div className="mental-actions">
-      <button type="button" className="button secondary" onClick={onRestart}>Làm bài mới</button>
-      {needsCounseling && <Link className="button primary mental-counseling-cta" to="/lich-kham?service=TU_VAN_TAM_LY">
-        <CalendarDays size={19} aria-hidden="true" /> Đăng ký lịch tư vấn tâm lý ngay
-      </Link>}
-    </div>
-    {result.disclaimer && <div className="mental-disclaimer">
-      <Info size={16} aria-hidden="true" /><p>{result.disclaimer}</p>
-    </div>}
-  </section>;
-}
 
 export default function DassAssessment() {
-  const { data, loading, error, reload } = useAppointmentQuery(studentMentalHealthApi.questionnaire);
+  const { data, loading, error, reload } = useAppointmentQuery(mentalHealthApi.questionnaire);
   const [answers, setAnswers] = useState({});
   const [showMissing, setShowMissing] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -100,7 +39,7 @@ export default function DassAssessment() {
     setBusy(true);
     setFeedback("");
     try {
-      setResult(await studentMentalHealthApi.submit(questions.map(({ questionNumber }) => answers[questionNumber])));
+      setResult(await mentalHealthApi.submit(questions.map(({ questionNumber }) => answers[questionNumber])));
       requestAnimationFrame(() => title.current?.focus());
     } catch (cause) {
       setFeedback(appointmentError(cause, "Chưa nộp được bài đánh giá."));

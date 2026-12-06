@@ -32,12 +32,14 @@ export const navigation = {
   NHAN_VIEN_Y_TE: [
     { to: "/medical-list", label: "Lịch tư vấn hôm nay", icon: Clock },
     { to: "/shifts", label: "Lịch trực tư vấn", icon: CalendarRange },
+    { to: "/health-knowledge", label: "Cẩm nang sức khỏe tinh thần", icon: BookOpen },
     { to: "/medical-records", label: "Hồ sơ tư vấn", icon: ClipboardList },
   ],
   BAN_QUAN_LY: [
     { to: "/dashboard", label: "Bảng điều hành", icon: ChartColumn },
     { to: "/admin/appointments", label: "Quản lý lịch hẹn", icon: CalendarCheck },
     { to: "/shifts", label: "Quản lý lịch trực & ca", icon: CalendarRange },
+    { to: "/health-knowledge", label: "Cẩm nang sức khỏe tinh thần", icon: BookOpen },
     { to: "/admin/accounts", label: "Quản lý tài khoản", icon: Users },
     { to: "/admin/catalogs", label: "Danh mục dùng chung", icon: FolderTree },
     { to: "/admin/reports", label: "Thống kê & báo cáo", icon: FileChartColumn },

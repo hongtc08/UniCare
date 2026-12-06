@@ -19,13 +19,4 @@ export const catalogConfig = {
       { name: "cohort", label: "Khóa tuyển sinh", maxLength: 10 },
     ],
   },
-  "disease-groups": {
-    label: "Nhóm bệnh",
-    singular: "nhóm bệnh",
-    description: "Chuẩn hóa nhóm bệnh phục vụ thống kê dịch tễ học đường.",
-    fields: [
-      { name: "code", label: "Mã nhóm bệnh", maxLength: 10 },
-      { name: "name", label: "Tên nhóm bệnh", maxLength: 60 },
-    ],
-  },
 };

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { Annoyed, CalendarDays, Frown, Laugh, Meh, NotebookPen, Smile } from "lucide-react";
-import { studentMentalHealthApi } from "../../api/studentMentalHealthApi";
+import { mentalHealthApi } from "../../api/mentalHealthApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { appointmentError, formatDay, todayInVietnam } from "../../utils/appointments";
 import LoadError from "./LoadError";
@@ -107,7 +107,7 @@ function MoodForm({ log, onSaved, onCancel }) {
     setBusy(true);
     setError("");
     try {
-      await studentMentalHealthApi.saveMood({ id: log?.id, moodLevel, notes });
+      await mentalHealthApi.saveMood({ id: log?.id, moodLevel, notes });
       onSaved(log != null);
     } catch (cause) {
       setError(appointmentError(cause, "Chưa lưu được nhật ký tâm trạng."));
@@ -164,7 +164,7 @@ export default function MoodJournal() {
   const [editingId, setEditingId] = useState(null);
   const [status, setStatus] = useState("");
   const heading = useRef(null);
-  const request = useCallback((signal) => studentMentalHealthApi.moodHistory(period, date, signal), [period, date]);
+  const request = useCallback((signal) => mentalHealthApi.moodHistory(period, date, signal), [period, date]);
   const { data, error, loading, reload } = useAppointmentQuery(request);
   const logs = data.logs ?? [];
   const todaysLog = logs.find((log) => log.logDate === today);

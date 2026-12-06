@@ -14,8 +14,9 @@ import Catalogs from "./pages/admin/Catalogs";
 import ShiftManagement from "./pages/ShiftManagement";
 import StudentBooking from "./pages/appointments/StudentBooking";
 import MyAppointments from "./pages/appointments/MyAppointments";
-import StudentMentalHealth from "./pages/mental-health/StudentMentalHealth";
 import StudentMedicalHistory from "./pages/medical-history/StudentMedicalHistory";
+import StudentMentalHealthPage from "./pages/mental-health/StudentMentalHealthPage";
+import HealthKnowledgePage from "./pages/knowledge/HealthKnowledgePage";
 import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
 import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
 import AdminNotificationsAndHandbooks from "./pages/admin/AdminNotificationsAndHandbooks";
@@ -44,6 +45,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<MainLayout />}>
               <Route path="/profile" element={<Profile />} />
+              <Route path="/health-knowledge" element={<HealthKnowledgePage />} />
               <Route
                 element={
                   <ProtectedRoute allowedRoles={["SINH_VIEN", "BAN_QUAN_LY"]} />
@@ -74,8 +76,7 @@ export default function App() {
                 <Route path="/lich-kham" element={<StudentBooking />} />
                 <Route path="/lich-hen-cua-toi" element={<MyAppointments />} />
                 <Route path="/lich-su-kham" element={<StudentMedicalHistory />} />
-                <Route path="/mental-health" element={<StudentMentalHealth />} />
-                <Route path="/health-knowledge" element={<UpcomingFeature />} />
+                <Route path="/mental-health" element={<StudentMentalHealthPage />} />
               </Route>
               <Route
                 element={<ProtectedRoute allowedRoles={["BAN_QUAN_LY"]} />}
