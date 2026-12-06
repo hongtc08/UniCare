@@ -20,6 +20,7 @@ import NotificationsPage from "./pages/notifications/NotificationsPage";
 import HealthKnowledgePage from "./pages/knowledge/HealthKnowledgePage";
 import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
 import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
+import AdminNotificationsAndHandbooks from "./pages/admin/AdminNotificationsAndHandbooks";
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -63,7 +64,7 @@ export default function App() {
                 <Route path="/doctor/checkups/:id" element={<GeneralExaminationPage />} />
                 <Route path="/medical-records" element={<DoctorMedicalRecordsPage />} />
               </Route>
-              {/* Phân hệ Quản lý Lịch trực & Mở ca khám: Chỉ dành cho Bác sĩ/Nhân viên y tế và Quản lý */}
+              {/* Phân hệ Quản lý Lịch trực & Mở ca tư vấn: Dành cho Chuyên gia tâm lý và Phòng CTSV */}
               <Route
                 element={
                   <ProtectedRoute
@@ -82,8 +83,9 @@ export default function App() {
               <Route
                 element={<ProtectedRoute allowedRoles={["BAN_QUAN_LY"]} />}
               >
+                <Route path="/admin/appointments" element={<UpcomingFeature />} />
                 <Route path="/admin/reports" element={<AdminReportsDashboard />} />
-                <Route path="/admin/notifications" element={<UpcomingFeature />} />
+                <Route path="/admin/notifications" element={<AdminNotificationsAndHandbooks />} />
                 <Route path="/admin/settings" element={<UpcomingFeature />} />
                 <Route path="/admin/accounts" element={<Accounts />} />
                 <Route

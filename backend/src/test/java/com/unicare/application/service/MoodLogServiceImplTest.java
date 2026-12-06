@@ -5,7 +5,6 @@ import com.unicare.application.dto.response.MoodLogHistoryResponse;
 import com.unicare.application.dto.response.MoodLogResponse;
 import com.unicare.application.service.impl.MoodLogServiceImpl;
 import com.unicare.common.exception.BadRequestException;
-import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.MoodLog;
 import com.unicare.domain.entity.Student;
@@ -114,11 +113,6 @@ class MoodLogServiceImplTest {
                 .build();
 
         when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
-        when(moodLogRepository.existsByStudentIdAndLogTimeGreaterThanEqualAndLogTimeLessThan(
-                eq(2L),
-                eq(OffsetDateTime.parse("2026-11-22T00:00:00+07:00")),
-                eq(OffsetDateTime.parse("2026-11-23T00:00:00+07:00"))
-        )).thenReturn(false);
         when(studentRepository.findById(2L)).thenReturn(Optional.empty());
 
         MoodLogResponse response = moodLogService.createMoodLog(request, "24520579");
@@ -147,11 +141,6 @@ class MoodLogServiceImplTest {
                 .build();
 
         when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
-        when(moodLogRepository.existsByStudentIdAndLogTimeGreaterThanEqualAndLogTimeLessThan(
-                eq(2L),
-                eq(OffsetDateTime.parse("2026-11-21T00:00:00+07:00")),
-                eq(OffsetDateTime.parse("2026-11-22T00:00:00+07:00"))
-        )).thenReturn(false);
         when(studentRepository.findById(2L)).thenReturn(Optional.of(studentEntity));
 
         MoodLogResponse response = moodLogService.createMoodLog(request, "24520579");
@@ -165,23 +154,23 @@ class MoodLogServiceImplTest {
     }
 
     @Test
-    @DisplayName("POST - Chặn ghi trùng nhật ký thứ hai trong cùng một ngày (409 Conflict)")
-    void createMoodLog_DuplicateSameDay_ThrowsConflict() {
+    @DisplayName("POST - Cho phép ghi nhiều nhật ký tâm trạng trong cùng một ngày (201 Created)")
+    void createMoodLog_AllowMultipleSameDay_Success() {
         MoodLogRequest request = MoodLogRequest.builder()
                 .moodLevel(5)
                 .notes("Tuyệt vời")
                 .build();
 
         when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
-        when(moodLogRepository.existsByStudentIdAndLogTimeGreaterThanEqualAndLogTimeLessThan(
-                eq(2L),
-                eq(OffsetDateTime.parse("2026-11-22T00:00:00+07:00")),
-                eq(OffsetDateTime.parse("2026-11-23T00:00:00+07:00"))
-        )).thenReturn(true);
+        when(studentRepository.findById(2L)).thenReturn(Optional.of(studentEntity));
 
-        assertThatThrownBy(() -> moodLogService.createMoodLog(request, "24520579"))
-                .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("2026-11-22");
+        MoodLogResponse response = moodLogService.createMoodLog(request, "24520579");
+
+        assertThat(response).isNotNull();
+        assertThat(response.getMoodLevel()).isEqualTo(5);
+        assertThat(response.getMoodLabel()).isEqualTo("Tuyệt vời");
+        assertThat(response.getNotes()).isEqualTo("Tuyệt vời");
+        assertThat(response.getLogDate()).isEqualTo(LocalDate.of(2026, 11, 22));
     }
 
     @Test
@@ -263,12 +252,6 @@ class MoodLogServiceImplTest {
         assertThat(res1.getLogTime()).isEqualTo(originalTime);
 
         OffsetDateTime newTime = OffsetDateTime.parse("2026-11-21T20:00:00+07:00");
-        when(moodLogRepository.existsByStudentIdAndLogTimeGreaterThanEqualAndLogTimeLessThanAndIdNot(
-                eq(2L),
-                eq(OffsetDateTime.parse("2026-11-21T00:00:00+07:00")),
-                eq(OffsetDateTime.parse("2026-11-22T00:00:00+07:00")),
-                eq(10L)
-        )).thenReturn(false);
 
         MoodLogRequest updateWithNewDate = MoodLogRequest.builder()
                 .moodLevel(5)
@@ -282,7 +265,7 @@ class MoodLogServiceImplTest {
     }
 
     @Test
-    @DisplayName("PUT /{id} - Chặn sửa nhật ký của người khác, không tìm thấy ID hoặc dời sang ngày đã có bản ghi")
+    @DisplayName("PUT /{id} - Chặn sửa nhật ký của người khác hoặc không tìm thấy ID")
     void updateMoodLog_Errors() {
         MoodLogRequest validRequest = MoodLogRequest.builder().moodLevel(3).notes("Ổn").build();
 
@@ -308,28 +291,6 @@ class MoodLogServiceImplTest {
         when(moodLogRepository.findByIdWithStudent(21L)).thenReturn(Optional.of(orphanLog));
         assertThatThrownBy(() -> moodLogService.updateMoodLog(21L, validRequest, "24520579"))
                 .isInstanceOf(AccessDeniedException.class);
-
-        MoodLog ownLog = MoodLog.builder()
-                .id(10L)
-                .student(studentEntity)
-                .moodLevel(3)
-                .logTime(OffsetDateTime.parse("2026-11-22T08:00:00+07:00"))
-                .build();
-        when(moodLogRepository.findByIdWithStudent(10L)).thenReturn(Optional.of(ownLog));
-        when(moodLogRepository.existsByStudentIdAndLogTimeGreaterThanEqualAndLogTimeLessThanAndIdNot(
-                eq(2L),
-                eq(OffsetDateTime.parse("2026-11-20T00:00:00+07:00")),
-                eq(OffsetDateTime.parse("2026-11-21T00:00:00+07:00")),
-                eq(10L)
-        )).thenReturn(true);
-
-        MoodLogRequest moveToExistingDay = MoodLogRequest.builder()
-                .moodLevel(4)
-                .logTime(OffsetDateTime.parse("2026-11-20T18:00:00+07:00"))
-                .build();
-        assertThatThrownBy(() -> moodLogService.updateMoodLog(10L, moveToExistingDay, "24520579"))
-                .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("2026-11-20");
     }
 
     @Test

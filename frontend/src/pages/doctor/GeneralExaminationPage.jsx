@@ -7,7 +7,7 @@ import {
   AlertCircle,
   Save,
   CheckCircle2,
-  Ambulance,
+  FilePlus2,
   Printer,
   Building2,
 } from "lucide-react";
@@ -16,18 +16,13 @@ import { doctorMentalHealthApi } from "../../api/doctorMentalHealthApi";
 import Toast from "../../components/common/Toast";
 import GeneralCheckupForm from "../../components/checkup/GeneralCheckupForm";
 import PatientOverviewWrapper from "../../components/checkup/PatientOverviewWrapper";
-import PrescriptionTable from "../../components/checkup/PrescriptionTable";
 import CompleteCheckupModal from "../../components/checkup/CompleteCheckupModal";
 import TransferRecordModal from "../../components/checkup/TransferRecordModal";
 import TransferReferralPrintModal from "../../components/checkup/TransferReferralPrintModal";
 import DassHistoryChart from "../../components/checkup/DassHistoryChart";
 import StudentMoodLogHistory from "../../components/checkup/StudentMoodLogHistory";
-import { createEmptyMedicine, validateAndCleanMedicines } from "../../utils/prescription";
-import {
-  validateCheckupForm,
-  isPsychologicalCheckup,
-  normalizeCheckupType,
-} from "../../utils/checkupValidation";
+import AiAnalysisCard from "../../components/mental-health/AiAnalysisCard";
+import { validateCheckupForm } from "../../utils/checkupValidation";
 
 export default function GeneralExaminationPage() {
   const { id: pathId } = useParams();
@@ -37,20 +32,15 @@ export default function GeneralExaminationPage() {
   // Params từ URL
   const appointmentId = searchParams.get("appointmentId");
   const studentIdParam = searchParams.get("studentId");
-  const isEmergencyParam =
-    searchParams.get("isEmergency") === "true" ||
-    searchParams.get("emergency") === "true";
 
-  // State quản lý phiếu khám
+  // State quản lý phiếu tư vấn tâm lý
   const [checkupId, setCheckupId] = useState(pathId ? Number(pathId) : null);
   const [checkupDetail, setCheckupDetail] = useState(null);
   const [appointmentData, setAppointmentData] = useState(null);
   const [studentOverview, setStudentOverview] = useState(null);
-  const [diseaseGroups, setDiseaseGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [errors, setErrors] = useState({});
-  const [prescriptionErrors, setPrescriptionErrors] = useState({});
   const [toast, setToast] = useState(null);
 
   // States chống bấm đúp & Modal
@@ -62,7 +52,7 @@ export default function GeneralExaminationPage() {
   const [transferApiError, setTransferApiError] = useState(null);
   const [printModalOpen, setPrintModalOpen] = useState(false);
 
-  // State lịch sử DASS-21 & Nhật ký tâm trạng (chỉ nạp khi Tư vấn Tâm lý)
+  // State lịch sử DASS-21 & Nhật ký tâm trạng
   const [moodPeriod, setMoodPeriod] = useState("MONTH");
   const [mentalHealthRevision, setMentalHealthRevision] = useState(0);
   const [mentalHealthState, setMentalHealthState] = useState({
@@ -71,22 +61,15 @@ export default function GeneralExaminationPage() {
     error: null,
   });
 
-  // Form state lâm sàng (Khớp với Create/UpdateMedicalCheckupRequest DTO)
+  // Form state tư vấn tâm lý (Khớp với Create/UpdateMedicalCheckupRequest DTO)
   const [formData, setFormData] = useState({
-    checkupType: CHECKUP_TYPES.GENERAL,
-    isPeriodic: false,
-    periodicResult: null,
-    isEmergency: isEmergencyParam,
-    diseaseGroupId: null,
+    checkupType: CHECKUP_TYPES.PSYCHOLOGICAL,
     symptoms: "",
     treatmentSuggestions: "",
     diagnosisNotes: "",
   });
 
-  // State danh sách đơn thuốc động
-  const [medicines, setMedicines] = useState([]);
-
-  // Trạng thái phiếu khám: DRAFT hoặc COMPLETED
+  // Trạng thái phiếu tư vấn: DRAFT hoặc COMPLETED
   const [status, setStatus] = useState("DRAFT");
   const isReadOnly = status === "COMPLETED";
 
@@ -95,68 +78,19 @@ export default function GeneralExaminationPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  // Cập nhật từng trường của Form khám lâm sàng
   const handleFormChange = (field, value) => {
     if (isReadOnly) return;
-    setFormData((prev) => {
-      if (field === "checkupType") {
-        const normalizedType = normalizeCheckupType(value);
-        if (normalizedType === CHECKUP_TYPES.PSYCHOLOGICAL) {
-          return {
-            ...prev,
-            checkupType: CHECKUP_TYPES.PSYCHOLOGICAL,
-            isPeriodic: false,
-            periodicResult: null,
-            diseaseGroupId: null,
-          };
-        }
-        return {
-          ...prev,
-          checkupType: CHECKUP_TYPES.GENERAL,
-        };
-      }
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
 
-      if (field === "isPeriodic") {
-        const enabled = Boolean(value);
-        return {
-          ...prev,
-          isPeriodic: enabled,
-          periodicResult: enabled ? prev.periodicResult : null,
-        };
-      }
-
-      return {
-        ...prev,
-        [field]: value,
-      };
-    });
-
-    if (errors[field] || field === "checkupType" || field === "isPeriodic") {
+    if (errors[field]) {
       setErrors((prev) => {
         const next = { ...prev };
         delete next[field];
-        if (field === "checkupType" || field === "isPeriodic") {
-          delete next.periodicResult;
-        }
-        if (field === "checkupType" && normalizeCheckupType(value) === CHECKUP_TYPES.PSYCHOLOGICAL) {
-          delete next.symptoms;
-        }
         return next;
       });
-    }
-
-    if (field === "checkupType" && normalizeCheckupType(value) === CHECKUP_TYPES.PSYCHOLOGICAL) {
-      setPrescriptionErrors({});
-    }
-  };
-
-  // Cập nhật danh sách thuốc kê đơn động
-  const handleMedicinesChange = (updatedMedicines) => {
-    if (isReadOnly) return;
-    setMedicines(updatedMedicines);
-
-    if (Object.keys(prescriptionErrors).length > 0) {
-      setPrescriptionErrors({});
     }
   };
 
@@ -166,103 +100,60 @@ export default function GeneralExaminationPage() {
 
     async function initializeCheckup() {
       try {
-        // 1. Tải danh mục nhóm bệnh dịch tễ
-        try {
-          const groups = await medicalRecordApi.getDiseaseGroups();
-          if (active) {
-            setDiseaseGroups(groups || []);
-          }
-        } catch (err) {
-          console.warn("Không thể tải danh mục nhóm bệnh:", err);
-        }
-
-        // 2. Nạp dữ liệu phiếu khám nếu có ID trên path param (/doctor/checkups/:id)
+        // 1. Nạp dữ liệu phiếu tư vấn nếu có ID trên path param (/doctor/checkups/:id)
         if (pathId) {
           const detail = await medicalRecordApi.getCheckupDetail(pathId);
           if (active && detail) {
-            const normalizedType = normalizeCheckupType(detail.checkupType);
-            const periodicFlag =
-              normalizedType !== CHECKUP_TYPES.PSYCHOLOGICAL &&
-              Boolean(detail.isPeriodic || detail.periodicResult);
             setCheckupId(detail.id);
             setCheckupDetail(detail);
             setStatus(detail.status || "DRAFT");
             setFormData({
-              checkupType: normalizedType,
-              isPeriodic: periodicFlag,
-              periodicResult: periodicFlag ? detail.periodicResult || null : null,
-              isEmergency: Boolean(detail.isEmergency),
-              diseaseGroupId: detail.diseaseGroupId ? Number(detail.diseaseGroupId) : null,
+              checkupType: CHECKUP_TYPES.PSYCHOLOGICAL,
               symptoms: detail.symptoms || "",
               treatmentSuggestions: detail.treatmentSuggestions || "",
               diagnosisNotes: detail.diagnosisNotes || "",
             });
-            setMedicines(
-              detail.prescribedMedicines && detail.prescribedMedicines.length > 0
-                ? detail.prescribedMedicines.map((m) => createEmptyMedicine(m))
-                : []
-            );
           }
           return;
         }
 
-        // 3. Nếu mở từ lịch hẹn (appointmentId), kiểm tra xem lịch hẹn đã có phiếu khám chưa
+        // 2. Nếu mở từ lịch hẹn (appointmentId), kiểm tra xem lịch hẹn đã có phiếu tư vấn chưa
         if (appointmentId) {
           try {
             const existing = await medicalRecordApi.getCheckupByAppointment(appointmentId);
             if (active && existing) {
-              const normalizedType = normalizeCheckupType(existing.checkupType);
-              const periodicFlag =
-                normalizedType !== CHECKUP_TYPES.PSYCHOLOGICAL &&
-                Boolean(existing.isPeriodic || existing.periodicResult);
               setCheckupId(existing.id);
               setCheckupDetail(existing);
               setStatus(existing.status || "DRAFT");
               setFormData({
-                checkupType: normalizedType,
-                isPeriodic: periodicFlag,
-                periodicResult: periodicFlag ? existing.periodicResult || null : null,
-                isEmergency: Boolean(existing.isEmergency),
-                diseaseGroupId: existing.diseaseGroupId ? Number(existing.diseaseGroupId) : null,
+                checkupType: CHECKUP_TYPES.PSYCHOLOGICAL,
                 symptoms: existing.symptoms || "",
                 treatmentSuggestions: existing.treatmentSuggestions || "",
                 diagnosisNotes: existing.diagnosisNotes || "",
               });
-              setMedicines(
-                existing.prescribedMedicines && existing.prescribedMedicines.length > 0
-                  ? existing.prescribedMedicines.map((m) => createEmptyMedicine(m))
-                  : []
-              );
               return;
             }
           } catch (err) {
-            // BẮT BUỘC: Xử lý catch lỗi êm nếu backend trả về 404 (chưa tạo phiếu cho lịch hẹn này)
-            // Khởi tạo form trống, tuyệt đối không báo lỗi đỏ cho người dùng.
+            // BẮT BUỘC: catch lỗi êm nếu backend trả về 404 (chưa tạo phiếu cho lịch hẹn này)
             const isNotFound =
               err?.response?.status === 404 ||
               err?.status === 404 ||
               String(err?.message || "").includes("Không tìm thấy");
 
             if (!isNotFound) {
-              console.warn("Lỗi kiểm tra phiếu khám theo lịch hẹn:", err);
+              console.warn("Lỗi kiểm tra phiếu tư vấn theo lịch hẹn:", err);
             }
           }
 
-          // Tải thông tin lịch hẹn để điền trước thông tin sinh viên & triệu chứng khởi phát
+          // Tải thông tin lịch hẹn để điền trước thông tin sinh viên & vấn đề tâm lý
           try {
             const appt = await medicalRecordApi.getAppointmentById(appointmentId);
             if (active && appt) {
               setAppointmentData(appt);
-              const isPsyShift = appt.shiftType === "TU_VAN_TAM_LY";
               setFormData((prev) => ({
                 ...prev,
+                checkupType: CHECKUP_TYPES.PSYCHOLOGICAL,
                 symptoms: prev.symptoms || appt.reasonSymptoms || "",
-                checkupType: isPsyShift
-                  ? CHECKUP_TYPES.PSYCHOLOGICAL
-                  : CHECKUP_TYPES.GENERAL,
-                isPeriodic: isPsyShift ? false : prev.isPeriodic,
-                periodicResult: isPsyShift ? null : prev.periodicResult,
-                isEmergency: false,
               }));
             }
           } catch (err) {
@@ -270,20 +161,16 @@ export default function GeneralExaminationPage() {
           }
         }
 
-        // 4. Mặc định tạo mới hoàn toàn
         if (active) {
           setStatus("DRAFT");
-          if (isEmergencyParam) {
-            setFormData((prev) => ({ ...prev, isEmergency: true }));
-          }
         }
       } catch (err) {
         if (!active) return;
-        console.error("Lỗi nạp dữ liệu phiếu khám:", err);
+        console.error("Lỗi nạp dữ liệu phiếu tư vấn:", err);
         setError(
           err?.response?.data?.message ||
             err?.message ||
-            "Không thể tải thông tin phiếu khám."
+            "Không thể tải thông tin phiếu tư vấn tâm lý."
         );
       } finally {
         if (active) {
@@ -297,16 +184,14 @@ export default function GeneralExaminationPage() {
     return () => {
       active = false;
     };
-  }, [pathId, appointmentId, isEmergencyParam]);
+  }, [pathId, appointmentId]);
 
-  // Xác định studentId và thông tin sinh viên dự phòng
   const effectiveStudentId =
     checkupDetail?.studentId ||
     appointmentData?.studentId ||
     (studentIdParam ? Number(studentIdParam) : null);
 
-  const isPsychologicalMode = isPsychologicalCheckup(formData.checkupType);
-  const shouldLoadMentalHealth = isPsychologicalMode && Boolean(effectiveStudentId);
+  const shouldLoadMentalHealth = Boolean(effectiveStudentId);
   const mentalHealthKey = shouldLoadMentalHealth
     ? `${effectiveStudentId}|${moodPeriod}|${mentalHealthRevision}`
     : null;
@@ -317,7 +202,7 @@ export default function GeneralExaminationPage() {
   const mentalHealthError =
     mentalHealthState.key === mentalHealthKey ? mentalHealthState.error : null;
 
-  // Chỉ gọi API lịch sử DASS-21 & Nhật ký tâm trạng khi ở chế độ Tư vấn Tâm lý và đã có studentId
+  // Tải lịch sử DASS-21 & Nhật ký tâm trạng của sinh viên
   useEffect(() => {
     if (!shouldLoadMentalHealth || !mentalHealthKey) {
       return undefined;
@@ -367,98 +252,57 @@ export default function GeneralExaminationPage() {
   const fallbackStudentData = {
     studentName: checkupDetail?.studentName || appointmentData?.studentName || "",
     studentCode: checkupDetail?.studentCode || appointmentData?.studentCode || "",
-    className: checkupDetail?.className || "",
-    facultyName: checkupDetail?.facultyName || "",
+    className: checkupDetail?.className || appointmentData?.className || "",
+    facultyName: checkupDetail?.facultyName || appointmentData?.facultyName || "",
     studentPhone: checkupDetail?.studentPhone || appointmentData?.studentPhone || "",
     studentEmail: checkupDetail?.studentEmail || appointmentData?.studentEmail || "",
   };
+
+  const buildPayload = (targetStatus) => ({
+    appointmentId: appointmentId
+      ? Number(appointmentId)
+      : checkupDetail?.appointmentId
+      ? Number(checkupDetail.appointmentId)
+      : undefined,
+    checkupType: CHECKUP_TYPES.PSYCHOLOGICAL,
+    symptoms: formData.symptoms?.trim() || null,
+    treatmentSuggestions: formData.treatmentSuggestions?.trim() || null,
+    diagnosisNotes: formData.diagnosisNotes?.trim() || null,
+    status: targetStatus,
+  });
 
   // LUỒNG 1: LƯU NHÁP (DRAFT)
   const handleSaveDraft = async () => {
     if (isReadOnly || isSavingDraft || isCompleting) return;
 
-    const normalizedType = normalizeCheckupType(formData.checkupType);
-    const isPsy = normalizedType === CHECKUP_TYPES.PSYCHOLOGICAL;
-
-    // Validate danh sách thuốc (chỉ áp dụng cho Khám Đa khoa / Định kỳ)
-    const presResult = isPsy
-      ? { isValid: true, cleanedMedicines: [], rowErrors: {} }
-      : validateAndCleanMedicines(medicines);
-    if (!presResult.isValid) {
-      setPrescriptionErrors(presResult.rowErrors);
-      showToast("Vui lòng kiểm tra và sửa thông tin thuốc bị lỗi trước khi lưu.", "error");
-      return;
-    }
-
     try {
       setIsSavingDraft(true);
       setError(null);
 
-      const isPeriodicFlag = !isPsy && Boolean(formData.isPeriodic);
-
-      const payload = {
-        appointmentId: appointmentId ? Number(appointmentId) : undefined,
-        studentId: effectiveStudentId || undefined,
-        isEmergency: Boolean(formData.isEmergency),
-        checkupType: normalizedType,
-        isPeriodic: isPeriodicFlag,
-        periodicResult: isPeriodicFlag ? formData.periodicResult || null : null,
-        diseaseGroupId: isPsy
-          ? null
-          : formData.diseaseGroupId
-          ? Number(formData.diseaseGroupId)
-          : null,
-        symptoms: formData.symptoms?.trim() || null,
-        treatmentSuggestions: formData.treatmentSuggestions?.trim() || null,
-        diagnosisNotes: formData.diagnosisNotes?.trim() || null,
-        status: "DRAFT",
-      };
+      const payload = buildPayload("DRAFT");
 
       let targetId = checkupId;
       let latestDetail = null;
       if (!targetId) {
-        // Tạo mới phiếu khám nháp
         const created = await medicalRecordApi.createCheckup(payload);
         targetId = created.id;
         latestDetail = created;
         setCheckupId(targetId);
         setCheckupDetail(created);
-        // Cập nhật URL sang /doctor/checkups/{id} để tránh tạo trùng nếu bấm lại
         navigate(`/doctor/checkups/${targetId}`, { replace: true });
       } else {
-        // Cập nhật phiếu khám nháp đã có
         const updated = await medicalRecordApi.updateCheckup(targetId, payload);
         latestDetail = updated;
         setCheckupDetail(updated);
       }
 
-      if (!isPsy) {
-        // Lưu danh sách thuốc đi kèm (Đa khoa / Định kỳ)
-        const withMedicines = await medicalRecordApi.updatePrescriptions(
-          targetId,
-          presResult.cleanedMedicines
-        );
-        latestDetail = withMedicines;
-        setMedicines(
-          withMedicines.prescribedMedicines && withMedicines.prescribedMedicines.length > 0
-            ? withMedicines.prescribedMedicines.map((m) => createEmptyMedicine(m))
-            : presResult.cleanedMedicines.map((m) => createEmptyMedicine(m))
-        );
-      } else if (checkupDetail?.prescribedMedicines?.length > 0) {
-        // Xóa thuốc cũ nếu trước đó phiếu là Đa khoa có kê đơn rồi chuyển sang Tâm lý
-        latestDetail = await medicalRecordApi.updatePrescriptions(targetId, []);
-        setMedicines([]);
-      } else {
-        setMedicines([]);
-      }
-
       setCheckupDetail(latestDetail);
       setStatus("DRAFT");
-
-      showToast("Đã lưu nháp phiếu khám thành công!", "success");
+      showToast("Đã lưu nháp phiếu tư vấn tâm lý thành công!", "success");
     } catch (err) {
-      console.error("Lỗi khi lưu nháp phiếu khám:", err);
-      const msg = err?.response?.data?.message || err?.message || "Không thể lưu nháp phiếu khám.";
+      console.error("Lỗi khi lưu nháp phiếu tư vấn:", err);
+      const msg =
+        err?.response?.data?.message || err?.message || "Không thể lưu nháp phiếu tư vấn.";
       setError(msg);
       showToast(msg, "error");
     } finally {
@@ -466,101 +310,55 @@ export default function GeneralExaminationPage() {
     }
   };
 
-  // LUỒNG 2: MỞ MODAL XÁC NHẬN HOÀN TẤT CA KHÁM
+  // LUỒNG 2: MỞ MODAL XÁC NHẬN HOÀN TẤT BUỔI TƯ VẤN
   const handleOpenCompleteModal = () => {
     if (isReadOnly || isSavingDraft || isCompleting) return;
 
-    const isPsy = isPsychologicalCheckup(formData.checkupType);
-
-    // Validate toàn diện form lâm sàng & đơn thuốc (bỏ qua đơn thuốc khi Tư vấn tâm lý)
     const formVal = validateCheckupForm(formData, true);
-    const presVal = isPsy
-      ? { isValid: true, rowErrors: {} }
-      : validateAndCleanMedicines(medicines);
-
-    if (!formVal.isValid || !presVal.isValid) {
+    if (!formVal.isValid) {
       setErrors(formVal.errors || {});
-      setPrescriptionErrors(presVal.rowErrors || {});
-      showToast("Vui lòng điền đầy đủ các thông tin bắt buộc trước khi hoàn tất.", "error");
+      showToast("Vui lòng điền đầy đủ cả 3 nội dung bắt buộc trước khi hoàn tất.", "error");
       return;
     }
 
     setErrors({});
-    setPrescriptionErrors({});
     setConfirmModalOpen(true);
   };
 
-  // LUỒNG 3: XÁC NHẬN HOÀN TẤT TRONG MODAL (3 BƯỚC TUẦN TỰ)
+  // LUỒNG 3: XÁC NHẬN HOÀN TẤT TRONG MODAL
   const handleConfirmComplete = async () => {
-    const normalizedType = normalizeCheckupType(formData.checkupType);
-    const isPsy = normalizedType === CHECKUP_TYPES.PSYCHOLOGICAL;
-    const presResult = isPsy
-      ? { isValid: true, cleanedMedicines: [] }
-      : validateAndCleanMedicines(medicines);
-
     try {
       setIsCompleting(true);
       setError(null);
 
-      const isPeriodicFlag = !isPsy && Boolean(formData.isPeriodic);
+      const draftPayload = buildPayload("DRAFT");
 
-      const checkupPayload = {
-        appointmentId: appointmentId ? Number(appointmentId) : undefined,
-        studentId: effectiveStudentId || undefined,
-        isEmergency: Boolean(formData.isEmergency),
-        checkupType: normalizedType,
-        isPeriodic: isPeriodicFlag,
-        periodicResult: isPeriodicFlag ? formData.periodicResult || null : null,
-        diseaseGroupId: isPsy
-          ? null
-          : formData.diseaseGroupId
-          ? Number(formData.diseaseGroupId)
-          : null,
-        symptoms: formData.symptoms?.trim() || null,
-        treatmentSuggestions: formData.treatmentSuggestions?.trim() || null,
-        diagnosisNotes: formData.diagnosisNotes?.trim() || null,
-        status: "DRAFT", // BẮT BUỘC lưu với DRAFT để có targetId và có thể lưu đơn thuốc
-      };
-
-      // BƯỚC A: Lưu thông tin lâm sàng ở trạng thái DRAFT
       let targetId = checkupId;
       if (!targetId) {
-        const created = await medicalRecordApi.createCheckup(checkupPayload);
+        const created = await medicalRecordApi.createCheckup(draftPayload);
         targetId = created.id;
         setCheckupId(targetId);
-      } else {
-        await medicalRecordApi.updateCheckup(targetId, checkupPayload);
       }
 
-      // BƯỚC B: Lưu đơn thuốc (chỉ khi không phải Tư vấn tâm lý; xóa thuốc cũ nếu có)
-      if (!isPsy) {
-        await medicalRecordApi.updatePrescriptions(targetId, presResult.cleanedMedicines);
-      } else if (checkupDetail?.prescribedMedicines?.length > 0) {
-        await medicalRecordApi.updatePrescriptions(targetId, []);
-      }
-
-      // BƯỚC C: Chốt trạng thái COMPLETED qua PUT kèm đầy đủ payload (isPeriodic, periodicResult)
       const completed = await medicalRecordApi.updateCheckup(targetId, {
-        ...checkupPayload,
+        ...draftPayload,
         status: "COMPLETED",
       });
 
-      // Cập nhật giao diện sang chế độ Chỉ đọc ngay lập tức
       setCheckupId(targetId);
       setCheckupDetail(completed);
       setStatus("COMPLETED");
-      setMedicines(
-        !isPsy && completed.prescribedMedicines && completed.prescribedMedicines.length > 0
-          ? completed.prescribedMedicines.map((m) => createEmptyMedicine(m))
-          : []
-      );
       setConfirmModalOpen(false);
 
-      showToast("Hoàn tất ca khám thành công! Phiếu khám đã được chuyển sang chế độ Chỉ đọc.", "success");
+      showToast(
+        "Hoàn tất buổi tư vấn thành công! Phiếu tư vấn đã được chuyển sang chế độ Chỉ đọc.",
+        "success"
+      );
       navigate(`/doctor/checkups/${targetId}`, { replace: true });
     } catch (err) {
-      console.error("Lỗi khi hoàn tất ca khám:", err);
-      const msg = err?.response?.data?.message || err?.message || "Không thể hoàn tất ca khám.";
+      console.error("Lỗi khi hoàn tất buổi tư vấn:", err);
+      const msg =
+        err?.response?.data?.message || err?.message || "Không thể hoàn tất buổi tư vấn.";
       setError(msg);
       showToast(msg, "error");
       setConfirmModalOpen(false);
@@ -569,7 +367,7 @@ export default function GeneralExaminationPage() {
     }
   };
 
-  // LUỒNG 4: LẬP HỒ SƠ CHUYỂN VIỆN (Tự động lưu nháp nếu chưa có checkupId, sau đó POST /transfer)
+  // LUỒNG 4: LẬP PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU
   const handleOpenTransferModal = () => {
     if (isReadOnly || isSavingDraft || isCompleting || isSubmittingTransfer) return;
     setTransferApiError(null);
@@ -582,41 +380,11 @@ export default function GeneralExaminationPage() {
       setTransferApiError(null);
       setError(null);
 
-      const normalizedType = normalizeCheckupType(formData.checkupType);
-      const isPsy = normalizedType === CHECKUP_TYPES.PSYCHOLOGICAL;
-
       let targetId = checkupId;
       if (!targetId) {
-        const isPeriodicFlag = !isPsy && Boolean(formData.isPeriodic);
-
-        const draftPayload = {
-          appointmentId: appointmentId ? Number(appointmentId) : undefined,
-          studentId: effectiveStudentId || undefined,
-          isEmergency: Boolean(formData.isEmergency),
-          checkupType: normalizedType,
-          isPeriodic: isPeriodicFlag,
-          periodicResult: isPeriodicFlag ? formData.periodicResult || null : null,
-          diseaseGroupId: isPsy
-            ? null
-            : formData.diseaseGroupId
-            ? Number(formData.diseaseGroupId)
-            : null,
-          symptoms: formData.symptoms?.trim() || null,
-          treatmentSuggestions: formData.treatmentSuggestions?.trim() || null,
-          diagnosisNotes: formData.diagnosisNotes?.trim() || null,
-          status: "DRAFT",
-        };
-
-        const created = await medicalRecordApi.createCheckup(draftPayload);
+        const created = await medicalRecordApi.createCheckup(buildPayload("DRAFT"));
         targetId = created.id;
         setCheckupId(targetId);
-
-        if (!isPsy) {
-          const presResult = validateAndCleanMedicines(medicines);
-          if (presResult.isValid && presResult.cleanedMedicines.length > 0) {
-            await medicalRecordApi.updatePrescriptions(targetId, presResult.cleanedMedicines);
-          }
-        }
       }
 
       const transferred = await medicalRecordApi.createTransferRecord(targetId, transferPayload);
@@ -630,22 +398,19 @@ export default function GeneralExaminationPage() {
         diagnosisNotes: transferred.diagnosisNotes || prev.diagnosisNotes,
         treatmentSuggestions: transferred.treatmentSuggestions || prev.treatmentSuggestions,
       }));
-      setMedicines(
-        transferred.prescribedMedicines && transferred.prescribedMedicines.length > 0
-          ? transferred.prescribedMedicines.map((m) => createEmptyMedicine(m))
-          : []
-      );
       setTransferModalOpen(false);
       showToast(
-        "Lập hồ sơ chuyển viện thành công! Ca khám tại trường đã được tự động kết thúc và khóa chỉ đọc.",
+        "Lập phiếu đề xuất khám chuyên sâu thành công! Buổi tư vấn đã được hoàn tất và khóa chỉ đọc.",
         "success"
       );
       navigate(`/doctor/checkups/${targetId}`, { replace: true });
       setPrintModalOpen(true);
     } catch (err) {
-      console.error("Lỗi khi lập hồ sơ chuyển viện:", err);
+      console.error("Lỗi khi lập phiếu đề xuất khám chuyên sâu:", err);
       const msg =
-        err?.response?.data?.message || err?.message || "Không thể lập hồ sơ chuyển viện.";
+        err?.response?.data?.message ||
+        err?.message ||
+        "Không thể lập phiếu đề xuất khám chuyên sâu.";
       setTransferApiError(msg);
       showToast(msg, "error");
     } finally {
@@ -655,30 +420,11 @@ export default function GeneralExaminationPage() {
 
   const transferRecord = checkupDetail?.transferRecord || null;
   const hasTransferRecord = Boolean(transferRecord);
-
-  const getTransferReasonLabel = (category) => {
-    switch (category) {
-      case "QUA_TAI":
-        return "Quá tải";
-      case "THIEU_THIET_BI":
-        return "Thiếu thiết bị / thuốc chuyên khoa";
-      case "CAP_CUU_NANG":
-        return "Cấp cứu nặng vượt khả năng chuyên môn";
-      default:
-        return category || "—";
-    }
-  };
-
-  const isPeriodicMode = !isPsychologicalMode && Boolean(formData.isPeriodic);
-  const checkupModeTitle = isPsychologicalMode
-    ? "Phiếu Tư Vấn Tâm Lý"
-    : isPeriodicMode
-    ? "Phiếu Khám Sức Khỏe Định Kỳ"
-    : "Phiếu Khám Đa Khoa";
+  const latestDass21 = mentalHealthData?.latestDass21 || null;
+  const latestAiAnalysis = latestDass21?.aiAnalysis || null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Toast thông báo */}
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       {/* HEADER & THANH ĐIỀU HƯỚNG */}
@@ -688,7 +434,7 @@ export default function GeneralExaminationPage() {
             type="button"
             onClick={() => navigate("/doctor/appointments")}
             className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
-            title="Quay lại danh sách ca khám"
+            title="Quay lại danh sách lịch tư vấn"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -696,12 +442,10 @@ export default function GeneralExaminationPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-slate-800">
                 {isReadOnly
-                  ? `${checkupModeTitle} (Chế độ Chỉ đọc)`
+                  ? "Phiếu Tư Vấn Tâm Lý (Chế độ Chỉ đọc)"
                   : checkupId
-                  ? isPsychologicalMode
-                    ? checkupModeTitle
-                    : `${checkupModeTitle} & Kê Đơn Thuốc`
-                  : `Lập ${checkupModeTitle} Mới`}
+                  ? "Phiếu Tư Vấn Tâm Lý"
+                  : "Lập Phiếu Tư Vấn Tâm Lý Mới"}
               </h1>
               {isReadOnly ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -719,10 +463,8 @@ export default function GeneralExaminationPage() {
               {checkupDetail?.checkupCode
                 ? `Mã phiếu: ${checkupDetail.checkupCode}`
                 : appointmentId
-                ? `Tiếp nhận từ Lịch hẹn #${appointmentId}`
-                : isEmergencyParam || formData.isEmergency
-                ? "Tiếp nhận khẩn cấp / Cấp cứu"
-                : "Ca khám đa khoa"}
+                ? `Tiếp nhận từ Lịch tư vấn #${appointmentId}`
+                : "Buổi tư vấn tâm lý 1–1"}
               {checkupDetail?.completedAt && (
                 <span className="ml-2 font-medium text-emerald-700">
                   · Hoàn tất lúc:{" "}
@@ -740,10 +482,10 @@ export default function GeneralExaminationPage() {
               type="button"
               onClick={handleOpenTransferModal}
               disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 disabled:opacity-50 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 disabled:opacity-50 transition-colors shadow-xs"
             >
-              <Ambulance className="w-4 h-4 text-red-600" />
-              <span>Chuyển viện</span>
+              <FilePlus2 className="w-4 h-4 text-indigo-600" />
+              <span>Đề xuất khám chuyên sâu</span>
             </button>
           )}
 
@@ -782,7 +524,7 @@ export default function GeneralExaminationPage() {
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Hoàn tất ca khám</span>
+                    <span>Hoàn tất buổi tư vấn</span>
                   </>
                 )}
               </button>
@@ -806,39 +548,52 @@ export default function GeneralExaminationPage() {
       {loading ? (
         <div className="py-20 text-center text-slate-500 text-sm flex flex-col items-center justify-center gap-3">
           <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <span>Đang nạp dữ liệu phiếu khám...</span>
+          <span>Đang nạp dữ liệu phiếu tư vấn tâm lý...</span>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI (4 cols): HỒ SƠ Y TẾ TỔNG HỢP CỦA SINH VIÊN */}
+          {/* CỘT TRÁI (4 cols): HỒ SƠ THAM CHIẾU & PHÂN TÍCH AI DASS-21 */}
           <div className="lg:col-span-4 space-y-4">
             <PatientOverviewWrapper
               studentId={effectiveStudentId}
               fallbackData={fallbackStudentData}
               onOverviewLoaded={(data) => setStudentOverview(data)}
             />
+
+            {effectiveStudentId && (
+              latestAiAnalysis ? (
+                <AiAnalysisCard analysis={latestAiAnalysis} showBookingButton={false} />
+              ) : !mentalHealthLoading && !mentalHealthError ? (
+                <div className="bg-white rounded-xl border border-slate-200/80 p-4 text-xs text-slate-500">
+                  Sinh viên chưa có kết quả phân tích AI cho bài test DASS-21 gần nhất.
+                </div>
+              ) : null
+            )}
           </div>
 
-          {/* CỘT PHẢI (8 cols): FORM PHIẾU KHÁM & BẢNG KÊ ĐƠN THUỐC */}
+          {/* CỘT PHẢI (8 cols): FORM PHIẾU TƯ VẤN TÂM LÝ & BIỂU ĐỒ TÂM LÝ */}
           <div className="lg:col-span-8 space-y-6">
-            {/* THẺ TÓM TẮT HỒ SƠ CHUYỂN VIỆN (READ-ONLY) KHI ĐÃ CÓ CHUYỂN VIỆN */}
+            {/* THẺ TÓM TẮT PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU (READ-ONLY) */}
             {hasTransferRecord && (
-              <div className="bg-white rounded-xl border border-red-200/90 shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 bg-red-50/60 border-b border-red-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="bg-white rounded-xl border border-indigo-200/90 shadow-xs overflow-hidden">
+                <div className="px-5 py-3.5 bg-indigo-50/60 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-red-100 text-red-600 rounded-lg">
-                      <Ambulance className="w-5 h-5" />
+                    <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
+                      <FilePlus2 className="w-5 h-5" />
                     </div>
                     <div>
                       <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                        Hồ sơ Chuyển viện Tuyến trên
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800 border border-red-200">
+                        Phiếu Đề xuất Khám chuyên sâu Tâm lý / Tâm thần
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
                           <Lock className="w-3 h-3" />
                           Chỉ đọc
                         </span>
                       </h2>
                       <p className="text-[11px] text-slate-500">
-                        Mã hồ sơ: <span className="font-bold text-slate-700">{transferRecord.recordCode}</span>
+                        Mã phiếu đề xuất:{" "}
+                        <span className="font-bold text-slate-700">
+                          {transferRecord.recordCode}
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -848,14 +603,14 @@ export default function GeneralExaminationPage() {
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
                   >
                     <Printer className="w-4 h-4" />
-                    <span>Xem / In Giấy chuyển viện</span>
+                    <span>Xem / In Phiếu đề xuất</span>
                   </button>
                 </div>
 
                 <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="space-y-1">
                     <p className="text-slate-400 font-semibold uppercase text-[11px]">
-                      Bệnh viện tuyến trên
+                      Cơ sở / Bệnh viện chuyên khoa gợi ý
                     </p>
                     <p className="font-bold text-slate-800 flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
@@ -864,15 +619,7 @@ export default function GeneralExaminationPage() {
                   </div>
                   <div className="space-y-1">
                     <p className="text-slate-400 font-semibold uppercase text-[11px]">
-                      Phân loại lý do
-                    </p>
-                    <p className="font-semibold text-red-700">
-                      {getTransferReasonLabel(transferRecord.reasonCategory)}
-                    </p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase text-[11px]">
-                      Thời gian chuyển
+                      Thời gian lập phiếu
                     </p>
                     <p className="font-medium text-slate-700">
                       {transferRecord.transferredAt
@@ -880,9 +627,15 @@ export default function GeneralExaminationPage() {
                         : "—"}
                     </p>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 sm:col-span-2">
                     <p className="text-slate-400 font-semibold uppercase text-[11px]">
-                      Lý do chi tiết
+                      Tình trạng tâm lý hiện tại
+                    </p>
+                    <p className="text-slate-700">{transferRecord.currentCondition || "—"}</p>
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <p className="text-slate-400 font-semibold uppercase text-[11px]">
+                      Lý do đề xuất khám chuyên sâu
                     </p>
                     <p className="text-slate-700">{transferRecord.transferReason || "—"}</p>
                   </div>
@@ -890,33 +643,20 @@ export default function GeneralExaminationPage() {
               </div>
             )}
 
-            {/* Form Phiếu khám Đa khoa / Tư vấn Tâm lý */}
+            {/* Form Phiếu Tư vấn Tâm lý */}
             <GeneralCheckupForm
               formData={formData}
               onChange={handleFormChange}
-              diseaseGroups={diseaseGroups}
               isReadOnly={isReadOnly}
-              canSwitchCheckupType={!appointmentId && !checkupDetail?.appointmentId && !isReadOnly}
               errors={errors}
-              diseaseGroupNameFallback={checkupDetail?.diseaseGroupName}
             />
 
-            {/* Bảng Kê đơn thuốc điện tử động (Ẩn khi Tư vấn Tâm lý) */}
-            {!isPsychologicalMode && (
-              <PrescriptionTable
-                medicines={medicines}
-                onChange={handleMedicinesChange}
-                isReadOnly={isReadOnly}
-                rowErrors={prescriptionErrors}
-              />
-            )}
-
-            {/* Biểu đồ diễn biến DASS-21 & Nhật ký tâm trạng chỉ đọc (Chỉ hiển thị khi Tư vấn Tâm lý) */}
-            {isPsychologicalMode && effectiveStudentId && (
+            {/* Biểu đồ diễn biến DASS-21 & Nhật ký tâm trạng chỉ đọc */}
+            {effectiveStudentId && (
               <div className="space-y-4">
                 <DassHistoryChart
                   scoreTrend={mentalHealthData?.dass21ScoreTrend || []}
-                  latestResult={mentalHealthData?.latestDass21 || null}
+                  latestResult={latestDass21}
                   loading={mentalHealthLoading}
                   error={mentalHealthError}
                   onRetry={handleRetryMentalHealth}
@@ -942,7 +682,7 @@ export default function GeneralExaminationPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-colors shadow-xs"
                 >
                   <Save className="w-4 h-4 text-slate-500" />
-                  <span>{isSavingDraft ? "Đang lưu..." : "Lưu nháp phiếu khám"}</span>
+                  <span>{isSavingDraft ? "Đang lưu..." : "Lưu nháp phiếu tư vấn"}</span>
                 </button>
 
                 <button
@@ -952,7 +692,7 @@ export default function GeneralExaminationPage() {
                   className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors shadow-xs"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isCompleting ? "Đang xử lý..." : "Hoàn tất ca khám"}</span>
+                  <span>{isCompleting ? "Đang xử lý..." : "Hoàn tất buổi tư vấn"}</span>
                 </button>
               </div>
             )}
@@ -960,7 +700,7 @@ export default function GeneralExaminationPage() {
         </div>
       )}
 
-      {/* MODAL XÁC NHẬN HOÀN TẤT CA KHÁM */}
+      {/* MODAL XÁC NHẬN HOÀN TẤT BUỔI TƯ VẤN */}
       <CompleteCheckupModal
         isOpen={confirmModalOpen}
         onClose={() => setConfirmModalOpen(false)}
@@ -969,14 +709,10 @@ export default function GeneralExaminationPage() {
         checkupInfo={{
           studentName: fallbackStudentData.studentName,
           studentCode: fallbackStudentData.studentCode,
-          isPsychological: isPsychologicalMode,
-          medicinesCount: isPsychologicalMode
-            ? 0
-            : validateAndCleanMedicines(medicines).cleanedMedicines.length,
         }}
       />
 
-      {/* MODAL LẬP HỒ SƠ CHUYỂN VIỆN */}
+      {/* MODAL LẬP PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU */}
       <TransferRecordModal
         isOpen={transferModalOpen}
         onClose={() => setTransferModalOpen(false)}
@@ -985,16 +721,16 @@ export default function GeneralExaminationPage() {
         apiError={transferApiError}
         initialValues={{
           currentCondition: formData.symptoms,
-          firstAidNotes: formData.treatmentSuggestions,
         }}
         studentInfo={{
           studentName: fallbackStudentData.studentName,
           studentCode: fallbackStudentData.studentCode,
+          facultyName: studentOverview?.facultyName || fallbackStudentData.facultyName,
         }}
         healthInsurance={studentOverview?.healthInsurance || null}
       />
 
-      {/* MODAL XEM / IN GIẤY GIỚI THIỆU CHUYỂN VIỆN */}
+      {/* MODAL XEM / IN PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU */}
       <TransferReferralPrintModal
         isOpen={printModalOpen}
         onClose={() => setPrintModalOpen(false)}

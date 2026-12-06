@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.OffsetDateTime;
 
 /**
- * Entity đại diện cho bảng transfer_records (Hồ sơ chuyển viện)
+ * Entity đại diện cho bảng transfer_records (Phiếu đề xuất khám chuyên sâu Tâm lý / Tâm thần).
  */
 @Entity
 @Table(name = "transfer_records")
@@ -31,20 +31,11 @@ public class TransferRecord {
     @Column(name = "target_hospital", nullable = false, length = 150)
     private String targetHospital;
 
-    @Column(name = "reason_category", nullable = false, length = 30)
-    private String reasonCategory;
-
     @Column(name = "transfer_reason", columnDefinition = "TEXT", nullable = false)
     private String transferReason;
 
     @Column(name = "current_condition", columnDefinition = "TEXT", nullable = false)
     private String currentCondition;
-
-    @Column(name = "first_aid_notes", columnDefinition = "TEXT", nullable = false)
-    private String firstAidNotes;
-
-    @Column(name = "refusal_notes", columnDefinition = "TEXT")
-    private String refusalNotes;
 
     @Column(name = "transferred_at", nullable = false)
     @Builder.Default

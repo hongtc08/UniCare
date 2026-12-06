@@ -29,3 +29,7 @@ app:
   jwt:
     secret: ${JWT_SECRET:unicareSecretKeyForStudentHealthManagementSystem2026UniCareGroup2VerySecureKeyMustBe256Bits}
     expiration: ${JWT_EXPIRATION:86400000} # 24 giờ (ms)
+  ai:
+    api-key: ${UNICARE_AI_API_KEY:}
+    model: ${UNICARE_AI_MODEL:gemini-2.5-flash}
+    api-url: ${UNICARE_AI_API_URL:}

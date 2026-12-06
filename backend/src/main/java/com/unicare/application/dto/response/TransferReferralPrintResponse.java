@@ -9,16 +9,12 @@ import com.unicare.domain.entity.HealthInsurance;
 import com.unicare.domain.entity.HealthRecord;
 import com.unicare.domain.entity.MedicalCheckup;
 import com.unicare.domain.entity.MedicalStaff;
-import com.unicare.domain.entity.PrescribedMedicine;
 import com.unicare.domain.entity.Student;
 import com.unicare.domain.entity.TransferRecord;
 import com.unicare.domain.entity.User;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
 
 public class TransferReferralPrintResponse {
 
@@ -30,12 +26,8 @@ public class TransferReferralPrintResponse {
     private Long checkupId;
     private String checkupCode;
     private String targetHospital;
-    private String reasonCategory;
-    private String reasonCategoryLabel;
     private String transferReason;
     private String currentCondition;
-    private String firstAidNotes;
-    private String refusalNotes;
     private OffsetDateTime transferredAt;
     private boolean readOnly = true;
 
@@ -65,21 +57,16 @@ public class TransferReferralPrintResponse {
     private String allergies;
     private String underlyingDiseases;
 
-    // Thông tin Lâm sàng & Phiếu khám tại trường
+    // Thông tin Phiếu tư vấn tâm lý tại trường
     private String checkupType;
-    private Boolean isEmergency;
-    private String emergencyLevel;
-    private String emergencyType;
     private String symptoms;
     private String diagnosisNotes;
     private String treatmentSuggestions;
-    private String diseaseGroupName;
-    private List<PrescribedMedicineResponse> prescribedMedicines = Collections.emptyList();
     private OffsetDateTime checkupCreatedAt;
     private OffsetDateTime checkupCompletedAt;
     private String checkupStatus;
 
-    // Thông tin Bác sĩ ký chuyển viện
+    // Thông tin Chuyên gia tâm lý ký đề xuất
     private Long staffId;
     private String staffCode;
     private String doctorName;
@@ -106,12 +93,8 @@ public class TransferReferralPrintResponse {
         res.setCheckupId(checkup.getId());
         res.setCheckupCode(checkup.getCheckupCode());
         res.setTargetHospital(transfer.getTargetHospital());
-        res.setReasonCategory(transfer.getReasonCategory());
-        res.setReasonCategoryLabel(resolveReasonCategoryLabel(transfer.getReasonCategory()));
         res.setTransferReason(transfer.getTransferReason());
         res.setCurrentCondition(transfer.getCurrentCondition());
-        res.setFirstAidNotes(transfer.getFirstAidNotes());
-        res.setRefusalNotes(transfer.getRefusalNotes());
         res.setTransferredAt(transfer.getTransferredAt());
         res.setReadOnly(true);
 
@@ -157,25 +140,12 @@ public class TransferReferralPrintResponse {
         }
 
         res.setCheckupType(checkup.getCheckupType());
-        res.setIsEmergency(checkup.getIsEmergency());
-        res.setEmergencyLevel(checkup.getEmergencyLevel());
-        res.setEmergencyType(checkup.getEmergencyType());
         res.setSymptoms(checkup.getSymptoms());
         res.setDiagnosisNotes(checkup.getDiagnosisNotes());
         res.setTreatmentSuggestions(checkup.getTreatmentSuggestions());
-        res.setDiseaseGroupName(checkup.getDiseaseGroup() != null ? checkup.getDiseaseGroup().getGroupName() : null);
         res.setCheckupCreatedAt(checkup.getCreatedAt());
         res.setCheckupCompletedAt(checkup.getCompletedAt());
         res.setCheckupStatus(checkup.getStatus());
-
-        if (checkup.getPrescribedMedicines() != null) {
-            res.setPrescribedMedicines(
-                    checkup.getPrescribedMedicines().stream()
-                            .sorted(Comparator.comparing(PrescribedMedicine::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                            .map(PrescribedMedicineResponse::fromEntity)
-                            .toList()
-            );
-        }
 
         MedicalStaff staff = checkup.getStaff();
         if (staff != null) {
@@ -189,18 +159,6 @@ public class TransferReferralPrintResponse {
         }
 
         return res;
-    }
-
-    public static String resolveReasonCategoryLabel(String category) {
-        if (category == null) {
-            return null;
-        }
-        return switch (category.toUpperCase()) {
-            case "QUA_TAI" -> "Quá tải";
-            case "THIEU_THIET_BI" -> "Thiếu thiết bị / thuốc chuyên khoa";
-            case "CAP_CUU_NANG" -> "Cấp cứu nặng vượt khả năng chuyên môn";
-            default -> category;
-        };
     }
 
     public String getReferringUnitName() {
@@ -251,22 +209,6 @@ public class TransferReferralPrintResponse {
         this.targetHospital = targetHospital;
     }
 
-    public String getReasonCategory() {
-        return reasonCategory;
-    }
-
-    public void setReasonCategory(String reasonCategory) {
-        this.reasonCategory = reasonCategory;
-    }
-
-    public String getReasonCategoryLabel() {
-        return reasonCategoryLabel;
-    }
-
-    public void setReasonCategoryLabel(String reasonCategoryLabel) {
-        this.reasonCategoryLabel = reasonCategoryLabel;
-    }
-
     public String getTransferReason() {
         return transferReason;
     }
@@ -281,22 +223,6 @@ public class TransferReferralPrintResponse {
 
     public void setCurrentCondition(String currentCondition) {
         this.currentCondition = currentCondition;
-    }
-
-    public String getFirstAidNotes() {
-        return firstAidNotes;
-    }
-
-    public void setFirstAidNotes(String firstAidNotes) {
-        this.firstAidNotes = firstAidNotes;
-    }
-
-    public String getRefusalNotes() {
-        return refusalNotes;
-    }
-
-    public void setRefusalNotes(String refusalNotes) {
-        this.refusalNotes = refusalNotes;
     }
 
     public OffsetDateTime getTransferredAt() {
@@ -483,30 +409,6 @@ public class TransferReferralPrintResponse {
         this.checkupType = checkupType;
     }
 
-    public Boolean getIsEmergency() {
-        return isEmergency;
-    }
-
-    public void setIsEmergency(Boolean isEmergency) {
-        this.isEmergency = isEmergency;
-    }
-
-    public String getEmergencyLevel() {
-        return emergencyLevel;
-    }
-
-    public void setEmergencyLevel(String emergencyLevel) {
-        this.emergencyLevel = emergencyLevel;
-    }
-
-    public String getEmergencyType() {
-        return emergencyType;
-    }
-
-    public void setEmergencyType(String emergencyType) {
-        this.emergencyType = emergencyType;
-    }
-
     public String getSymptoms() {
         return symptoms;
     }
@@ -529,22 +431,6 @@ public class TransferReferralPrintResponse {
 
     public void setTreatmentSuggestions(String treatmentSuggestions) {
         this.treatmentSuggestions = treatmentSuggestions;
-    }
-
-    public String getDiseaseGroupName() {
-        return diseaseGroupName;
-    }
-
-    public void setDiseaseGroupName(String diseaseGroupName) {
-        this.diseaseGroupName = diseaseGroupName;
-    }
-
-    public List<PrescribedMedicineResponse> getPrescribedMedicines() {
-        return prescribedMedicines;
-    }
-
-    public void setPrescribedMedicines(List<PrescribedMedicineResponse> prescribedMedicines) {
-        this.prescribedMedicines = prescribedMedicines != null ? prescribedMedicines : Collections.emptyList();
     }
 
     public OffsetDateTime getCheckupCreatedAt() {

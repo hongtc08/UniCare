@@ -10,16 +10,14 @@ import {
   RefreshCw,
   GraduationCap,
   Heart,
-  Stethoscope,
   Brain,
-  ClipboardCheck,
   CheckCircle2,
   Clock,
   X,
   ExternalLink,
 } from "lucide-react";
 import { medicalRecordApi } from "../../api/medicalRecordApi";
-import { isPsychologicalCheckup } from "../../utils/checkupValidation";
+import { doctorMentalHealthApi } from "../../api/doctorMentalHealthApi";
 
 function getInitials(name) {
   if (!name) return "SV";
@@ -39,41 +37,11 @@ function formatDateTime(value) {
   return d.toLocaleString("vi-VN");
 }
 
-function renderCheckupTypeBadge(item) {
-  if (item.isEmergency) {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-        <AlertTriangle className="w-3 h-3" />
-        Cấp cứu
-      </span>
-    );
-  }
-  if (isPsychologicalCheckup(item.checkupType)) {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-        <Brain className="w-3 h-3" />
-        Tư vấn tâm lý
-      </span>
-    );
-  }
-  if (item.isPeriodic) {
-    const resultUpper = String(item.periodicResult || "").toUpperCase();
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-        <ClipboardCheck className="w-3 h-3" />
-        Khám định kỳ
-        {resultUpper === "PASSED"
-          ? " · Đạt"
-          : resultUpper === "FAILED"
-          ? " · Không đạt"
-          : ""}
-      </span>
-    );
-  }
+function renderCheckupTypeBadge() {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-      <Stethoscope className="w-3 h-3" />
-      Khám đa khoa
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+      <Brain className="w-3 h-3" />
+      Tư vấn tâm lý
     </span>
   );
 }
@@ -96,8 +64,8 @@ function renderStatusBadge(status) {
 }
 
 /**
- * Trang Hồ sơ bệnh án dành cho Bác sĩ / Nhân viên y tế (/medical-records).
- * Cho phép tra cứu sinh viên, xem tóm tắt hồ sơ sức khỏe và mở lại từng phiếu khám / in giấy chuyển viện.
+ * Trang Hồ sơ tư vấn dành cho Chuyên gia tâm lý (/medical-records).
+ * Cho phép tra cứu sinh viên, xem tóm tắt hồ sơ sức khỏe tham chiếu và mở lại từng phiếu tư vấn / in phiếu đề xuất khám chuyên sâu.
  */
 export default function DoctorMedicalRecordsPage() {
   const navigate = useNavigate();
@@ -123,7 +91,7 @@ export default function DoctorMedicalRecordsPage() {
     let active = true;
     const reqId = ++searchRequestRef.current;
 
-    medicalRecordApi
+    doctorMentalHealthApi
       .searchStudents("")
       .then((list) => {
         if (!active || reqId !== searchRequestRef.current) return;
@@ -156,7 +124,7 @@ export default function DoctorMedicalRecordsPage() {
     setStudentsLoading(true);
     setStudentsError(null);
 
-    medicalRecordApi
+    doctorMentalHealthApi
       .searchStudents(trimmed)
       .then((list) => {
         if (reqId !== searchRequestRef.current) return;
@@ -206,7 +174,7 @@ export default function DoctorMedicalRecordsPage() {
         setOverviewError(
           err?.response?.data?.message ||
             err?.message ||
-            "Không thể tải hồ sơ bệnh án của sinh viên này."
+            "Không thể tải hồ sơ tư vấn của sinh viên này."
         );
       })
       .finally(() => {
@@ -228,10 +196,10 @@ export default function DoctorMedicalRecordsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Hồ sơ bệnh án Sinh viên
+            Hồ sơ tư vấn Sinh viên
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Tra cứu lịch sử khám bệnh, tư vấn tâm lý, cấp cứu và in lại giấy giới thiệu chuyển viện.
+            Tra cứu lịch sử phiếu tư vấn tâm lý, thông tin sức khỏe tham chiếu và in lại phiếu đề xuất khám chuyên sâu.
           </p>
         </div>
 
@@ -381,7 +349,7 @@ export default function DoctorMedicalRecordsPage() {
           </div>
         </div>
 
-        {/* CỘT PHẢI (8 Cột): CHI TIẾT HỒ SƠ & DANH SÁCH PHIẾU KHÁM */}
+        {/* CỘT PHẢI (8 Cột): CHI TIẾT HỒ SƠ & DANH SÁCH PHIẾU TƯ VẤN */}
         <div className="lg:col-span-8 space-y-4">
           {!selectedStudent ? (
             <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-14 text-center text-slate-400 space-y-3">
@@ -390,13 +358,13 @@ export default function DoctorMedicalRecordsPage() {
                 Chưa chọn sinh viên
               </h2>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Tìm kiếm và chọn một sinh viên ở danh sách bên trái để xem toàn bộ lịch sử phiếu khám bệnh, phiếu tư vấn tâm lý và hồ sơ chuyển viện.
+                Tìm kiếm và chọn một sinh viên ở danh sách bên trái để xem lịch sử phiếu tư vấn tâm lý và phiếu đề xuất khám chuyên sâu.
               </p>
             </div>
           ) : overviewLoading ? (
             <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-14 text-center text-slate-500 text-xs flex flex-col items-center justify-center gap-3">
               <div className="w-7 h-7 border-3 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              <span>Đang tải hồ sơ bệnh án sinh viên...</span>
+              <span>Đang tải hồ sơ tư vấn sinh viên...</span>
             </div>
           ) : overviewError ? (
             <div className="bg-white rounded-xl border border-rose-200 shadow-xs p-10 text-center space-y-3">
@@ -482,12 +450,12 @@ export default function DoctorMedicalRecordsPage() {
                 )}
               </div>
 
-              {/* DANH SÁCH PHIẾU KHÁM BỆNH */}
+              {/* DANH SÁCH PHIẾU TƯ VẤN TÂM LÝ */}
               <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
                   <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                     <FileText className="w-4 h-4 text-blue-600" />
-                    Danh sách phiếu khám ({previousCheckups.length})
+                    Danh sách phiếu tư vấn tâm lý ({previousCheckups.length})
                   </h3>
                 </div>
 
@@ -495,20 +463,19 @@ export default function DoctorMedicalRecordsPage() {
                   <div className="p-10 text-center text-slate-400 space-y-2">
                     <FileText className="w-9 h-9 mx-auto text-slate-300" />
                     <p className="text-xs font-semibold text-slate-600">
-                      Sinh viên chưa có phiếu khám nào
+                      Sinh viên chưa có phiếu tư vấn tâm lý nào
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      Các phiếu khám đa khoa, định kỳ, tâm lý hoặc cấp cứu đã lập sẽ hiển thị tại đây.
+                      Các phiếu tư vấn tâm lý đã lập sẽ hiển thị tại đây.
                     </p>
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100">
                     {previousCheckups.map((item) => {
-                      const isPsy = isPsychologicalCheckup(item.checkupType);
                       const summaryText =
                         item.diagnosisNotes ||
                         item.symptoms ||
-                        "Chưa có kết luận chẩn đoán";
+                        "Chưa có tóm tắt buổi tư vấn";
 
                       return (
                         <div
@@ -520,13 +487,13 @@ export default function DoctorMedicalRecordsPage() {
                               <span className="font-mono text-xs font-bold text-blue-700">
                                 {item.checkupCode || `#${item.id}`}
                               </span>
-                              {renderCheckupTypeBadge(item)}
+                              {renderCheckupTypeBadge()}
                               {renderStatusBadge(item.status)}
                             </div>
 
                             <p className="text-sm font-semibold text-slate-800 line-clamp-2">
                               <span className="text-slate-500 font-normal">
-                                {isPsy ? "Tóm tắt tư vấn: " : "Chẩn đoán: "}
+                                Tóm tắt tư vấn:{" "}
                               </span>
                               {summaryText}
                             </p>
@@ -540,14 +507,11 @@ export default function DoctorMedicalRecordsPage() {
                               </span>
                               {item.doctorName && (
                                 <span>
-                                  · Bác sĩ:{" "}
+                                  · Chuyên gia tâm lý:{" "}
                                   <strong className="font-medium text-slate-700">
                                     {item.doctorName}
                                   </strong>
                                 </span>
-                              )}
-                              {item.diseaseGroupName && (
-                                <span>· Nhóm bệnh: {item.diseaseGroupName}</span>
                               )}
                             </div>
                           </div>
@@ -558,7 +522,7 @@ export default function DoctorMedicalRecordsPage() {
                               onClick={() => navigate(`/doctor/checkups/${item.id}`)}
                               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors"
                             >
-                              <span>Xem chi tiết / In chuyển viện</span>
+                              <span>Xem chi tiết / In đề xuất</span>
                               <ExternalLink className="w-3.5 h-3.5" />
                             </button>
                           </div>

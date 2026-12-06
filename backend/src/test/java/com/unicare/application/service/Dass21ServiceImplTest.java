@@ -2,6 +2,7 @@ package com.unicare.application.service;
 
 import com.unicare.application.dto.request.Dass21AnswerItemRequest;
 import com.unicare.application.dto.request.SubmitDass21Request;
+import com.unicare.application.dto.response.Dass21AiAnalysisResponse;
 import com.unicare.application.dto.response.Dass21HistoryResponse;
 import com.unicare.application.dto.response.Dass21QuestionResponse;
 import com.unicare.application.dto.response.Dass21QuestionnaireResponse;
@@ -477,5 +478,85 @@ class Dass21ServiceImplTest {
                 dass21ResultRepository, studentRepository, userRepository);
         assertThat(defaultClockService).isNotNull();
         assertThat(Dass21ResultResponse.fromEntity(null)).isNull();
+    }
+
+    @Test
+    @DisplayName("submitAssessment gọi AiAnalysisService bên ngoài transaction & reanalyzeResult cập nhật aiAnalysis")
+    void submitAndReanalyze_CallsAiAnalysisService() {
+        AiAnalysisService mockAiService = org.mockito.Mockito.mock(AiAnalysisService.class);
+        Dass21ServiceImpl aiEnabledService = new Dass21ServiceImpl(
+                dass21ResultRepository, studentRepository, userRepository,
+                mockAiService, (org.springframework.transaction.support.TransactionTemplate) null, fixedClock
+        );
+
+        Dass21AiAnalysisResponse aiDto = Dass21AiAnalysisResponse.builder()
+                .id(77L)
+                .overview("Tổng quan AI")
+                .emotionalTrend("Xu hướng ổn định")
+                .selfCareAdvice("Ngủ đủ giấc")
+                .recommendationLevel("OPTIONAL")
+                .isFallback(false)
+                .analyzedAt(OffsetDateTime.now(fixedClock))
+                .build();
+
+        when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
+        when(studentRepository.findById(2L)).thenReturn(Optional.of(studentEntity));
+        when(mockAiService.analyzeAndSave(101L)).thenReturn(aiDto);
+
+        Dass21ResultResponse submitted = aiEnabledService.submitAssessment(
+                SubmitDass21Request.builder().answers(buildAnswers(3, 2, 4)).build(), "24520579");
+        assertThat(submitted.getAiAnalysis()).isNotNull();
+        assertThat(submitted.getAiAnalysis().getRecommendationLevel()).isEqualTo("OPTIONAL");
+        verify(mockAiService).analyzeAndSave(101L);
+
+        Dass21Result existing = Dass21Result.builder()
+                .id(101L)
+                .student(studentEntity)
+                .testDate(OffsetDateTime.now(fixedClock))
+                .depressionScore(16)
+                .anxietyScore(12)
+                .stressScore(18)
+                .build();
+        when(dass21ResultRepository.findByIdWithStudent(101L)).thenReturn(Optional.of(existing));
+
+        Dass21ResultResponse reanalyzed = aiEnabledService.reanalyzeResult(101L, "24520579");
+        assertThat(reanalyzed.getAiAnalysis()).isNotNull();
+        assertThat(reanalyzed.getAiAnalysis().getId()).isEqualTo(77L);
+        verify(mockAiService, org.mockito.Mockito.times(2)).analyzeAndSave(101L);
+
+        Dass21Result otherResult = Dass21Result.builder().id(200L).student(otherStudentEntity).build();
+        when(dass21ResultRepository.findByIdWithStudent(200L)).thenReturn(Optional.of(otherResult));
+        assertThatThrownBy(() -> aiEnabledService.reanalyzeResult(200L, "24520579"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        // Kiểm tra reanalyzeResult với ID null / không tồn tại
+        assertThatThrownBy(() -> aiEnabledService.reanalyzeResult(null, "24520579"))
+                .isInstanceOf(BadRequestException.class);
+        when(dass21ResultRepository.findByIdWithStudent(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> aiEnabledService.reanalyzeResult(999L, "24520579"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // Kiểm tra lỗi trong AiAnalysisService không làm fail submitAssessment
+        when(mockAiService.analyzeAndSave(101L)).thenThrow(new RuntimeException("AI temp down"));
+        Dass21ResultResponse safeSubmit = aiEnabledService.submitAssessment(
+                SubmitDass21Request.builder().answers(buildAnswers(3, 2, 4)).build(), "24520579");
+        assertThat(safeSubmit).isNotNull();
+        assertThat(safeSubmit.getId()).isEqualTo(101L);
+
+        // Kiểm tra 5-arg @Autowired constructor với PlatformTransactionManager
+        org.springframework.transaction.PlatformTransactionManager txManager =
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        lenient().when(txManager.getTransaction(any()))
+                .thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
+        Dass21ServiceImpl txDassService = new Dass21ServiceImpl(
+                dass21ResultRepository, studentRepository, userRepository, mockAiService, txManager);
+        org.mockito.Mockito.doReturn(aiDto).when(mockAiService).analyzeAndSave(101L);
+
+        Dass21ResultResponse txSubmit = txDassService.submitAssessment(
+                SubmitDass21Request.builder().answers(buildAnswers(3, 2, 4)).build(), "24520579");
+        assertThat(txSubmit.getAiAnalysis()).isNotNull();
+
+        Dass21ResultResponse txReanalyze = txDassService.reanalyzeResult(101L, "24520579");
+        assertThat(txReanalyze.getAiAnalysis()).isNotNull();
     }
 }

@@ -103,4 +103,18 @@ public class Dass21Controller {
         Dass21ResultResponse response = dass21Service.getMyResultById(id, currentUsername);
         return ResponseEntity.ok(ApiResponse.success("Lấy chi tiết kết quả DASS-21 thành công", response));
     }
+
+    /**
+     * Phân tích lại bằng AI cho kết quả DASS-21 (cập nhật bản ghi dass21_ai_analyses 1-1).
+     * POST /api/mental-health/dass21/{id}/reanalyze
+     */
+    @PostMapping("/{id:\\d+}/reanalyze")
+    @PreAuthorize("hasRole('SINH_VIEN')")
+    public ResponseEntity<ApiResponse<Dass21ResultResponse>> reanalyzeResult(
+            @PathVariable Long id,
+            Principal principal) {
+        String currentUsername = principal != null ? principal.getName() : null;
+        Dass21ResultResponse response = dass21Service.reanalyzeResult(id, currentUsername);
+        return ResponseEntity.ok(ApiResponse.success("Phân tích lại kết quả DASS-21 bằng AI thành công", response));
+    }
 }

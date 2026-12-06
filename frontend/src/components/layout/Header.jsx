@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, ChevronDown, KeyRound, LogOut, Menu, Search, User } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Menu, Search, User } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { ROLE_LABELS } from "../../config/roles";
 import { navigation } from "../../config/navigation";
 import { normalizeSearch } from "../../utils/search";
 import ChangePasswordModal from "../ChangePasswordModal";
+import NotificationBellDropdown from "./NotificationBellDropdown";
 
 export default function Header({ onOpenSidebar }) {
   const { user, logout } = useAuth();
@@ -16,19 +17,26 @@ export default function Header({ onOpenSidebar }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRegion = useRef(null);
   const searchInput = useRef(null);
-  const searchResults = (navigation[user?.role] || []).filter((item) => normalizeSearch(item.label).includes(normalizeSearch(query.trim())));
+  const searchResults = (navigation[user?.role] || []).filter((item) => normalizeSearch([item.label, item.searchTerms].filter(Boolean).join(" ")).includes(normalizeSearch(query.trim())));
   const region = useRef(null);
   const trigger = useRef(null);
+  const SPECIALTY_LABELS = {
+    TAM_LY: "Chuyên gia tâm lý",
+    DA_KHOA: "Chuyên gia tâm lý",
+    CHUYEN_GIA_TAM_LY: "Chuyên gia tâm lý",
+  };
   const name = user?.fullName || user?.name || user?.username || "Người dùng";
   const isDoctor = user?.role === "NHAN_VIEN_Y_TE";
   const isStudent = user?.role === "SINH_VIEN";
-  const doctorName = name.startsWith("BS") || name.startsWith("Bác sĩ") ? name : `BS. ${name}`;
-  const displayName = isDoctor ? doctorName : name;
+  const displayName = name;
+  const specialtyLabel =
+    SPECIALTY_LABELS[String(user?.specialty || "").trim().toUpperCase()] ||
+    "Chuyên gia tâm lý";
   const userSubtitle = isDoctor
-    ? `${user?.specialty || "Bác sĩ Đa khoa"} · Mã NV: ${user?.staffCode || user?.username || "NV001"}`
+    ? `${specialtyLabel} · Mã NV: ${user?.staffCode || user?.username || "NV001"}`
     : isStudent
     ? `Sinh viên · Mã ${user?.studentCode || user?.username || "20240182"}`
-    : `${ROLE_LABELS[user?.role] || "Quản trị viên"} · ${user?.username}`;
+    : `${ROLE_LABELS[user?.role] || "Phòng CTSV / Ban quản lý"} · ${user?.username}`;
 
   const initials = name
     .split(" ")
@@ -90,7 +98,7 @@ export default function Header({ onOpenSidebar }) {
               }
             }}>
               <Search size={17} aria-hidden="true" />
-              <input ref={searchInput} aria-label="Tìm kiếm chức năng" placeholder="Tìm sinh viên, hồ sơ, lịch khám..." value={query}
+              <input ref={searchInput} aria-label="Tìm kiếm chức năng" placeholder={isStudent ? "Tìm cẩm nang tinh thần, lịch hẹn của tôi..." : "Tìm sinh viên, hồ sơ, lịch tư vấn..."} value={query}
                 onFocus={() => setSearchOpen(true)} onChange={(event) => { setQuery(event.target.value); setSearchOpen(true); }}
                 aria-expanded={searchOpen} aria-controls="header-search-results" />
               <kbd title="Ctrl K hoặc Command K">⌘ K</kbd>
@@ -105,14 +113,11 @@ export default function Header({ onOpenSidebar }) {
           </div>
         </div>
         <div className="header-actions" ref={region}>
-          <button
-            className="icon-button"
-            aria-label="Thông báo"
-            aria-expanded={panel === "notifications"}
-            onClick={(event) => toggle(event, "notifications")}
-          >
-            <Bell size={20} />
-          </button>
+          <NotificationBellDropdown
+            isOpen={panel === "notifications"}
+            onToggle={(event) => toggle(event, "notifications")}
+            onClose={() => setPanel(null)}
+          />
           <span className="header-divider" />
           <button
             className="profile-trigger"
@@ -127,17 +132,6 @@ export default function Header({ onOpenSidebar }) {
             </span>
             <ChevronDown size={15} />
           </button>
-          {panel === "notifications" && (
-            <section
-              className="header-popover notification-popover"
-              aria-label="Thông báo"
-            >
-              <h2>Thông báo</h2>
-              <Bell size={25} />
-              <p>Chưa có thông báo để hiển thị.</p>
-              <button type="button" className="button secondary" onClick={() => { setPanel(null); navigate("/notifications"); }}>Xem tất cả thông báo</button>
-            </section>
-          )}
           {panel === "profile" && (
             <div className="header-popover profile-popover">
               <div className="popover-identity">

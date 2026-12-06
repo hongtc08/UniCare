@@ -31,7 +31,7 @@ export default function NotificationsPage() {
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const request = useCallback((signal) => notificationApi.list({ type }, signal), [type]);
+  const request = useCallback((signal) => notificationApi.getNotifications({ type }, signal), [type]);
   const { data, loading, error, reload } = useAppointmentQuery(request);
   const allItems = data.items || [];
   const unread = allItems.filter((item) => !item.isRead);
@@ -45,8 +45,8 @@ export default function NotificationsPage() {
     setBusy(true);
     setActionError("");
     try {
-      if (item) await notificationApi.markRead(item.id);
-      else await notificationApi.markAllRead();
+      if (item) await notificationApi.markAsRead(item.id);
+      else await notificationApi.markAllAsRead();
       reload();
     } catch (cause) {
       setActionError(appointmentError(cause, "Không cập nhật được trạng thái thông báo."));

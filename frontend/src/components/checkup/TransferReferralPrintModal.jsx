@@ -15,7 +15,7 @@ function formatDateTime(dateStr) {
 }
 
 /**
- * Modal Xem trước & In Giấy giới thiệu chuyển viện (BE3 - GET /api/medical-records/{id}/transfer/print).
+ * Modal Xem trước & In Phiếu Đề xuất Khám chuyên sâu Tâm lý / Tâm thần (GET /api/medical-records/{id}/transfer/print).
  */
 export default function TransferReferralPrintModal({ isOpen, onClose, checkupId }) {
   const [data, setData] = useState(null);
@@ -61,7 +61,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
           setError(
             err?.response?.data?.message ||
               err?.message ||
-              "Không thể tải dữ liệu Giấy giới thiệu chuyển viện."
+              "Không thể tải dữ liệu Phiếu đề xuất khám chuyên sâu."
           );
         }
       })
@@ -89,7 +89,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
 
     const recordCode = (data?.recordCode || "").trim();
     const studentCode = (data?.studentCode || "").trim();
-    const titleParts = ["Giay_Chuyen_Vien", recordCode, studentCode].filter(Boolean);
+    const titleParts = ["Phieu_De_Xuat_Kham_Chuyen_Sau", recordCode, studentCode].filter(Boolean);
     document.title = titleParts.join("_");
 
     const handleAfterPrint = () => {
@@ -119,12 +119,12 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
             </div>
             <div>
               <h3 id="transfer-print-modal-title" className="text-sm font-bold text-slate-800">
-                Giấy Giới Thiệu Chuyển Viện
+                Phiếu đề xuất khám chuyên sâu Tâm lý / Tâm thần
               </h3>
               <p className="text-[11px] text-slate-500">
                 {data?.recordCode
-                  ? `Mã hồ sơ: ${data.recordCode} · Chỉ đọc`
-                  : "Xem trước và in mẫu giấy chuyển viện chuẩn hành chính"}
+                  ? `Mã phiếu đề xuất: ${data.recordCode} · Chỉ đọc`
+                  : "Xem trước và in mẫu phiếu đề xuất khám chuyên sâu"}
               </p>
             </div>
           </div>
@@ -137,7 +137,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
               >
                 <Printer className="w-4 h-4" />
-                <span>In giấy chuyển viện</span>
+                <span>In phiếu đề xuất</span>
               </button>
             )}
             <button
@@ -156,7 +156,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500 text-sm">
               <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              <span>Đang tải dữ liệu giấy giới thiệu chuyển viện...</span>
+              <span>Đang tải dữ liệu phiếu đề xuất khám chuyên sâu...</span>
             </div>
           ) : error ? (
             <div className="p-5 bg-red-50 border border-red-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-red-700 text-sm">
@@ -177,7 +177,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
               </button>
             </div>
           ) : data ? (
-            /* TỜ GIẤY GIỚI THIỆU CHUYỂN VIỆN (VÙNG IN) */
+            /* TỜ PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU (VÙNG IN) */
             <div
               id="transfer-referral-print-sheet"
               className="transfer-print-area bg-white border border-slate-200 shadow-sm rounded-xl p-5 sm:p-8 text-slate-900 space-y-5 text-xs sm:text-[13px] leading-relaxed"
@@ -186,13 +186,13 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-slate-300">
                 <div className="text-center sm:text-left">
                   <p className="font-bold uppercase text-slate-800">
-                    {data.referringUnitName || "TRẠM Y TẾ TRƯỜNG ĐẠI HỌC - UNICARE"}
+                    {data.referringUnitName || "PHÒNG TƯ VẤN TÂM LÝ HỌC ĐƯỜNG - UNICARE"}
                   </p>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    Mã hồ sơ chuyển viện: <span className="font-bold">{data.recordCode || "—"}</span>
+                    Mã phiếu đề xuất: <span className="font-bold">{data.recordCode || "—"}</span>
                   </p>
                   <p className="text-[11px] text-slate-600">
-                    Mã phiếu khám: <span className="font-semibold">{data.checkupCode || "—"}</span>
+                    Mã phiếu tư vấn: <span className="font-semibold">{data.checkupCode || "—"}</span>
                   </p>
                 </div>
                 <div className="text-center">
@@ -208,10 +208,10 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
               {/* TIÊU ĐỀ */}
               <div className="text-center space-y-1">
                 <h1 className="text-lg sm:text-xl font-bold uppercase tracking-wide text-slate-900">
-                  GIẤY GIỚI THIỆU CHUYỂN VIỆN
+                  PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU TÂM LÝ / TÂM THẦN
                 </h1>
                 <p className="text-xs text-slate-600">
-                  Kính gửi:{" "}
+                  Cơ sở chuyên khoa gợi ý:{" "}
                   <span className="font-bold text-slate-900 uppercase">
                     {data.targetHospital || "—"}
                   </span>
@@ -282,10 +282,10 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
                 </div>
               </section>
 
-              {/* III. SINH HIỆU & TIỀN SỬ */}
+              {/* III. CHỈ SỐ THỂ CHẤT & TIỀN SỬ THAM CHIẾU */}
               <section className="space-y-2">
                 <h2 className="text-xs font-bold uppercase text-slate-800 border-b border-slate-200 pb-1">
-                  III. Chỉ số Sinh hiệu & Tiền sử Y tế
+                  III. Chỉ số Thể chất & Tiền sử tham chiếu
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <p>
@@ -317,107 +317,53 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
                 </div>
               </section>
 
-              {/* IV. TÓM TẮT LÂM SÀNG & ĐƠN THUỐC */}
+              {/* IV. TÓM TẮT BUỔI TƯ VẤN TÂM LÝ */}
               <section className="space-y-2">
                 <h2 className="text-xs font-bold uppercase text-slate-800 border-b border-slate-200 pb-1">
-                  IV. Tóm tắt Lâm sàng & Xử trí tại trường
+                  IV. Tóm tắt Buổi Tư vấn Tâm lý tại trường
                 </h2>
                 <div className="space-y-1.5">
                   <p>
-                    <span className="text-slate-500">Triệu chứng lâm sàng:</span>{" "}
+                    <span className="text-slate-500">Tình trạng / Biểu hiện tâm lý:</span>{" "}
                     <span>{data.symptoms || "—"}</span>
                   </p>
                   <p>
-                    <span className="text-slate-500">Chẩn đoán ban đầu:</span>{" "}
+                    <span className="text-slate-500">Tóm tắt nội dung buổi tư vấn:</span>{" "}
                     <span className="font-semibold">{data.diagnosisNotes || "—"}</span>
                   </p>
                   <p>
-                    <span className="text-slate-500">Hướng xử trí / Sơ cứu ban đầu:</span>{" "}
+                    <span className="text-slate-500">Đề xuất hướng giải tỏa / hỗ trợ:</span>{" "}
                     <span>{data.treatmentSuggestions || "—"}</span>
                   </p>
                 </div>
-
-                {Array.isArray(data.prescribedMedicines) && data.prescribedMedicines.length > 0 && (
-                  <div className="pt-2 overflow-x-auto">
-                    <p className="text-[11px] font-bold text-slate-700 mb-1">
-                      Thuốc đã kê / sử dụng tại Trạm Y tế:
-                    </p>
-                    <table className="w-full border-collapse border border-slate-300 text-xs">
-                      <thead>
-                        <tr className="bg-slate-50">
-                          <th className="border border-slate-300 px-2 py-1 text-left w-10">STT</th>
-                          <th className="border border-slate-300 px-2 py-1 text-left">Tên thuốc</th>
-                          <th className="border border-slate-300 px-2 py-1 text-center w-20">SL</th>
-                          <th className="border border-slate-300 px-2 py-1 text-left">Liều dùng</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.prescribedMedicines.map((med, idx) => (
-                          <tr key={med.id || idx}>
-                            <td className="border border-slate-300 px-2 py-1 text-center">
-                              {idx + 1}
-                            </td>
-                            <td className="border border-slate-300 px-2 py-1 font-medium">
-                              {med.medicineName}
-                            </td>
-                            <td className="border border-slate-300 px-2 py-1 text-center">
-                              {med.quantity}
-                            </td>
-                            <td className="border border-slate-300 px-2 py-1">
-                              {med.dosageInstruction}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
               </section>
 
-              {/* V. THÔNG TIN CHUYỂN VIỆN */}
+              {/* V. NỘI DUNG ĐỀ XUẤT KHÁM CHUYÊN SÂU */}
               <section className="space-y-2">
                 <h2 className="text-xs font-bold uppercase text-slate-800 border-b border-slate-200 pb-1">
-                  V. Thông tin Chuyển tuyến
+                  V. Thông tin Đề xuất Khám chuyên sâu
                 </h2>
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5">
-                    <p>
-                      <span className="text-slate-500">Bệnh viện tuyến trên:</span>{" "}
-                      <span className="font-bold">{data.targetHospital || "—"}</span>
-                    </p>
-                    <p>
-                      <span className="text-slate-500">Phân loại lý do:</span>{" "}
-                      <span className="font-semibold">
-                        {data.reasonCategoryLabel || data.reasonCategory || "—"}
-                      </span>
-                    </p>
-                  </div>
                   <p>
-                    <span className="text-slate-500">Lý do chuyển viện chi tiết:</span>{" "}
-                    <span>{data.transferReason || "—"}</span>
+                    <span className="text-slate-500">Cơ sở / Bệnh viện chuyên khoa gợi ý:</span>{" "}
+                    <span className="font-bold">{data.targetHospital || "—"}</span>
                   </p>
                   <p>
-                    <span className="text-slate-500">Tình trạng hiện tại lúc chuyển:</span>{" "}
+                    <span className="text-slate-500">Tình trạng tâm lý hiện tại:</span>{" "}
                     <span>{data.currentCondition || "—"}</span>
                   </p>
                   <p>
-                    <span className="text-slate-500">Biện pháp sơ cứu đã thực hiện:</span>{" "}
-                    <span>{data.firstAidNotes || "—"}</span>
+                    <span className="text-slate-500">Lý do đề xuất khám chuyên sâu:</span>{" "}
+                    <span>{data.transferReason || "—"}</span>
                   </p>
-                  {data.refusalNotes && (
-                    <p>
-                      <span className="text-slate-500">Ghi chú từ chối:</span>{" "}
-                      <span className="italic">{data.refusalNotes}</span>
-                    </p>
-                  )}
                   <p>
-                    <span className="text-slate-500">Thời gian chuyển viện:</span>{" "}
+                    <span className="text-slate-500">Thời gian lập phiếu đề xuất:</span>{" "}
                     <span className="font-semibold">{formatDateTime(data.transferredAt)}</span>
                   </p>
                 </div>
               </section>
 
-              {/* CHỮ KÝ BÁC SĨ */}
+              {/* CHỮ KÝ CHUYÊN GIA TÂM LÝ */}
               <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="text-center text-[11px] text-slate-500 hidden sm:block" />
                 <div className="text-center space-y-1">
@@ -425,18 +371,13 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
                     Ngày {transferDate.getDate()} tháng {transferDate.getMonth() + 1} năm{" "}
                     {transferDate.getFullYear()}
                   </p>
-                  <p className="font-bold uppercase text-slate-800">Bác sĩ ký chuyển viện</p>
+                  <p className="font-bold uppercase text-slate-800">Chuyên gia tâm lý</p>
                   <p className="text-[11px] text-slate-500 italic">(Ký và ghi rõ họ tên)</p>
                   <div className="h-14" />
-                  <p className="font-bold text-slate-900">
-                    {data.doctorTitle ? `${data.doctorTitle} ` : ""}
-                    {data.doctorName || "—"}
-                  </p>
-                  {(data.doctorSpecialty || data.staffCode) && (
+                  <p className="font-bold text-slate-900">{data.doctorName || "—"}</p>
+                  {data.staffCode && (
                     <p className="text-[11px] text-slate-600">
-                      {[data.doctorSpecialty, data.staffCode ? `Mã NV: ${data.staffCode}` : null]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      Chuyên gia tâm lý · Mã NV: {data.staffCode}
                     </p>
                   )}
                 </div>
@@ -461,7 +402,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
             >
               <Printer className="w-4 h-4" />
-              <span>In giấy chuyển viện</span>
+              <span>In phiếu đề xuất</span>
             </button>
           )}
         </div>
