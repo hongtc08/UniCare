@@ -19,6 +19,7 @@ public interface Dass21ResultRepository extends JpaRepository<Dass21Result, Long
     @Query("SELECT d FROM Dass21Result d " +
            "JOIN FETCH d.student s " +
            "JOIN FETCH s.user u " +
+           "LEFT JOIN FETCH d.aiAnalysis ai " +
            "WHERE d.id = :id")
     Optional<Dass21Result> findByIdWithStudent(@Param("id") Long id);
 
@@ -27,6 +28,7 @@ public interface Dass21ResultRepository extends JpaRepository<Dass21Result, Long
     @Query("SELECT d FROM Dass21Result d " +
            "JOIN FETCH d.student s " +
            "JOIN FETCH s.user u " +
+           "LEFT JOIN FETCH d.aiAnalysis ai " +
            "WHERE s.id = :studentId " +
            "ORDER BY d.testDate DESC, d.id DESC")
     List<Dass21Result> findByStudentIdWithStudentOrderByTestDateDesc(@Param("studentId") Long studentId);
@@ -34,6 +36,7 @@ public interface Dass21ResultRepository extends JpaRepository<Dass21Result, Long
     @Query("SELECT d FROM Dass21Result d " +
            "JOIN FETCH d.student s " +
            "JOIN FETCH s.user u " +
+           "LEFT JOIN FETCH d.aiAnalysis ai " +
            "WHERE s.id = :studentId " +
            "AND d.testDate >= :startTime " +
            "AND d.testDate < :endTime " +

@@ -21,7 +21,7 @@ test("doctorAppointmentApi.getDoctorAppointments formats params and filters corr
             studentCode: "20240318",
             studentName: "Phạm Ngọc Mai",
             status: "CONFIRMED",
-            shiftType: "KHAM_DA_KHOA",
+            shiftType: "TU_VAN_TAM_LY",
           },
           {
             id: 2,
@@ -29,7 +29,7 @@ test("doctorAppointmentApi.getDoctorAppointments formats params and filters corr
             studentCode: "20231042",
             studentName: "Trần Hoàng Nam",
             status: "COMPLETED",
-            shiftType: "KHAM_DA_KHOA",
+            shiftType: "TU_VAN_TAM_LY",
           },
         ],
       };
@@ -38,14 +38,14 @@ test("doctorAppointmentApi.getDoctorAppointments formats params and filters corr
     // 1. Test params mapping
     const result = await doctorAppointmentApi.getDoctorAppointments({
       date: "2026-11-08",
-      shiftType: "KHAM_DA_KHOA",
+      shiftType: "TU_VAN_TAM_LY",
       status: "CONFIRMED",
       keyword: "Ngọc Mai",
     });
 
     assert.equal(capturedUrl, "/doctor/appointments");
     assert.equal(capturedParams.date, "2026-11-08");
-    assert.equal(capturedParams.shiftType, "KHAM_DA_KHOA");
+    assert.equal(capturedParams.shiftType, "TU_VAN_TAM_LY");
     assert.equal(capturedParams.status, "CONFIRMED");
     assert.equal(capturedParams.keyword, "Ngọc Mai");
 
@@ -73,9 +73,9 @@ test("doctorAppointmentApi.getAvailableShifts falls back to /shifts with status=
         return {
           success: true,
           data: [
-            { id: 101, status: "OPEN", maxSlots: 10, bookedSlots: 3 },
-            { id: 102, status: "OPEN", maxSlots: 5, bookedSlots: 5 }, // Full
-            { id: 103, status: "CLOSED", maxSlots: 10, bookedSlots: 0 },
+            { id: 101, status: "OPEN", maxSlots: 1, bookedSlots: 0 },
+            { id: 102, status: "OPEN", maxSlots: 1, bookedSlots: 1 }, // Full
+            { id: 103, status: "ENDED", maxSlots: 1, bookedSlots: 0 },
           ],
         };
       }
@@ -84,7 +84,7 @@ test("doctorAppointmentApi.getAvailableShifts falls back to /shifts with status=
 
     const available = await doctorAppointmentApi.getAvailableShifts({
       date: "2026-11-08",
-      shiftType: "KHAM_DA_KHOA",
+      shiftType: "TU_VAN_TAM_LY",
     });
 
     assert.equal(calls.length, 2);
@@ -123,9 +123,9 @@ test("doctorAppointmentApi.cancelAppointment validates reason and calls PUT", as
     );
 
     // Valid cancel
-    const res = await doctorAppointmentApi.cancelAppointment(10, "Bác sĩ có việc đột xuất");
+    const res = await doctorAppointmentApi.cancelAppointment(10, "Chuyên gia tâm lý có việc đột xuất");
     assert.equal(capturedUrl, "/doctor/appointments/10/cancel");
-    assert.deepEqual(capturedPayload, { reason: "Bác sĩ có việc đột xuất" });
+    assert.deepEqual(capturedPayload, { reason: "Chuyên gia tâm lý có việc đột xuất" });
     assert.equal(res.status, "CANCELED");
   } finally {
     axiosClient.put = originalPut;

@@ -2,12 +2,14 @@ package com.unicare.application.service.impl;
 
 import com.unicare.application.dto.request.Dass21AnswerItemRequest;
 import com.unicare.application.dto.request.SubmitDass21Request;
+import com.unicare.application.dto.response.Dass21AiAnalysisResponse;
 import com.unicare.application.dto.response.Dass21HistoryResponse;
 import com.unicare.application.dto.response.Dass21OptionResponse;
 import com.unicare.application.dto.response.Dass21QuestionResponse;
 import com.unicare.application.dto.response.Dass21QuestionnaireResponse;
 import com.unicare.application.dto.response.Dass21ResultResponse;
 import com.unicare.application.dto.response.Dass21ScorePointResponse;
+import com.unicare.application.service.AiAnalysisService;
 import com.unicare.application.service.Dass21Service;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.ResourceNotFoundException;
@@ -20,10 +22,14 @@ import com.unicare.domain.enums.Role;
 import com.unicare.domain.repository.Dass21ResultRepository;
 import com.unicare.domain.repository.StudentRepository;
 import com.unicare.domain.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -37,11 +43,12 @@ import java.util.stream.Collectors;
 
 /**
  * Triển khai nghiệp vụ Bài trắc nghiệm Tâm lý DASS-21, tự động chấm điểm 3 thang đo (x2),
- * phân loại 5 mức độ và sinh gợi ý hành động cho Sinh viên.
+ * phân loại 5 mức độ, sinh gợi ý hành động và gọi AI phân tích (bên ngoài transaction).
  */
 @Service
 public class Dass21ServiceImpl implements Dass21Service {
 
+    private static final Logger log = LoggerFactory.getLogger(Dass21ServiceImpl.class);
     public static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final long FUTURE_TOLERANCE_MINUTES = 5L;
 
@@ -83,15 +90,16 @@ public class Dass21ServiceImpl implements Dass21Service {
     private final Dass21ResultRepository dass21ResultRepository;
     private final StudentRepository studentRepository;
     private final UserRepository userRepository;
+    private final AiAnalysisService aiAnalysisService;
+    private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
-    @Autowired
     public Dass21ServiceImpl(
             Dass21ResultRepository dass21ResultRepository,
             StudentRepository studentRepository,
             UserRepository userRepository
     ) {
-        this(dass21ResultRepository, studentRepository, userRepository, Clock.system(VIETNAM_ZONE));
+        this(dass21ResultRepository, studentRepository, userRepository, null, (TransactionTemplate) null, Clock.system(VIETNAM_ZONE));
     }
 
     public Dass21ServiceImpl(
@@ -100,9 +108,40 @@ public class Dass21ServiceImpl implements Dass21Service {
             UserRepository userRepository,
             Clock clock
     ) {
+        this(dass21ResultRepository, studentRepository, userRepository, null, (TransactionTemplate) null, clock);
+    }
+
+    @Autowired
+    public Dass21ServiceImpl(
+            Dass21ResultRepository dass21ResultRepository,
+            StudentRepository studentRepository,
+            UserRepository userRepository,
+            AiAnalysisService aiAnalysisService,
+            PlatformTransactionManager transactionManager
+    ) {
+        this(
+                dass21ResultRepository,
+                studentRepository,
+                userRepository,
+                aiAnalysisService,
+                transactionManager != null ? new TransactionTemplate(transactionManager) : null,
+                Clock.system(VIETNAM_ZONE)
+        );
+    }
+
+    public Dass21ServiceImpl(
+            Dass21ResultRepository dass21ResultRepository,
+            StudentRepository studentRepository,
+            UserRepository userRepository,
+            AiAnalysisService aiAnalysisService,
+            TransactionTemplate transactionTemplate,
+            Clock clock
+    ) {
         this.dass21ResultRepository = dass21ResultRepository;
         this.studentRepository = studentRepository;
         this.userRepository = userRepository;
+        this.aiAnalysisService = aiAnalysisService;
+        this.transactionTemplate = transactionTemplate;
         this.clock = clock != null ? clock : Clock.system(VIETNAM_ZONE);
     }
 
@@ -132,37 +171,55 @@ public class Dass21ServiceImpl implements Dass21Service {
                 .build();
     }
 
+    /**
+     * Không đặt @Transactional ở method này để tách biệt transaction lưu Dass21Result
+     * và bước gọi LLM qua HTTP trong AiAnalysisService.
+     */
     @Override
-    @Transactional
     public Dass21ResultResponse submitAssessment(SubmitDass21Request request, String currentUsername) {
         List<Integer> normalizedAnswers = extractAndValidateAnswers(request);
-        User currentUser = resolveCurrentStudentUser(currentUsername);
-        OffsetDateTime effectiveTestDate = resolveEffectiveTestDate(request.getTestDate(), OffsetDateTime.now(clock));
 
-        Student student = resolveOrCreateStudent(currentUser);
+        Dass21Result saved = executeInTransaction(() -> {
+            User currentUser = resolveCurrentStudentUser(currentUsername);
+            OffsetDateTime effectiveTestDate = resolveEffectiveTestDate(request.getTestDate(), OffsetDateTime.now(clock));
 
-        int depressionScore = Dass21Subscale.DEPRESSION.calculateScore(normalizedAnswers);
-        int anxietyScore = Dass21Subscale.ANXIETY.calculateScore(normalizedAnswers);
-        int stressScore = Dass21Subscale.STRESS.calculateScore(normalizedAnswers);
+            Student student = resolveOrCreateStudent(currentUser);
 
-        Dass21Severity depressionSeverity = Dass21Subscale.DEPRESSION.classify(depressionScore);
-        Dass21Severity anxietySeverity = Dass21Subscale.ANXIETY.classify(anxietyScore);
-        Dass21Severity stressSeverity = Dass21Subscale.STRESS.classify(stressScore);
+            int depressionScore = Dass21Subscale.DEPRESSION.calculateScore(normalizedAnswers);
+            int anxietyScore = Dass21Subscale.ANXIETY.calculateScore(normalizedAnswers);
+            int stressScore = Dass21Subscale.STRESS.calculateScore(normalizedAnswers);
 
-        Dass21Result entity = Dass21Result.builder()
-                .student(student)
-                .testDate(effectiveTestDate)
-                .answers(normalizedAnswers)
-                .depressionScore(depressionScore)
-                .anxietyScore(anxietyScore)
-                .stressScore(stressScore)
-                .depressionLevel(depressionSeverity.getLabel())
-                .anxietyLevel(anxietySeverity.getLabel())
-                .stressLevel(stressSeverity.getLabel())
-                .build();
+            Dass21Severity depressionSeverity = Dass21Subscale.DEPRESSION.classify(depressionScore);
+            Dass21Severity anxietySeverity = Dass21Subscale.ANXIETY.classify(anxietyScore);
+            Dass21Severity stressSeverity = Dass21Subscale.STRESS.classify(stressScore);
 
-        Dass21Result saved = dass21ResultRepository.save(entity);
-        return Dass21ResultResponse.fromEntity(saved);
+            Dass21Result entity = Dass21Result.builder()
+                    .student(student)
+                    .testDate(effectiveTestDate)
+                    .answers(normalizedAnswers)
+                    .depressionScore(depressionScore)
+                    .anxietyScore(anxietyScore)
+                    .stressScore(stressScore)
+                    .depressionLevel(depressionSeverity.getLabel())
+                    .anxietyLevel(anxietySeverity.getLabel())
+                    .stressLevel(stressSeverity.getLabel())
+                    .build();
+
+            return dass21ResultRepository.save(entity);
+        });
+
+        Dass21ResultResponse response = Dass21ResultResponse.fromEntity(saved);
+        if (aiAnalysisService != null && saved != null && saved.getId() != null) {
+            try {
+                Dass21AiAnalysisResponse aiAnalysis = aiAnalysisService.analyzeAndSave(saved.getId());
+                if (aiAnalysis != null) {
+                    response.setAiAnalysis(aiAnalysis);
+                }
+            } catch (Exception ex) {
+                log.warn("Không thể chạy phân tích AI cho DASS-21 #{}: {}", saved.getId(), ex.getMessage());
+            }
+        }
+        return response;
     }
 
     @Override
@@ -214,6 +271,48 @@ public class Dass21ServiceImpl implements Dass21Service {
         }
 
         return Dass21ResultResponse.fromEntity(result);
+    }
+
+    @Override
+    public Dass21ResultResponse reanalyzeResult(Long id, String currentUsername) {
+        if (id == null) {
+            throw new BadRequestException("Vui lòng cung cấp mã kết quả DASS-21 hợp lệ");
+        }
+
+        Dass21Result result = executeReadInTransaction(() -> {
+            User currentUser = resolveCurrentStudentUser(currentUsername);
+            Dass21Result found = dass21ResultRepository.findByIdWithStudent(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kết quả DASS-21 với mã ID: " + id));
+            if (found.getStudent() == null || !currentUser.getId().equals(found.getStudent().getId())) {
+                throw new AccessDeniedException("Sinh viên chỉ được phép phân tích lại kết quả DASS-21 của chính mình");
+            }
+            return found;
+        });
+
+        Dass21ResultResponse response = Dass21ResultResponse.fromEntity(result);
+        if (aiAnalysisService != null) {
+            Dass21AiAnalysisResponse aiAnalysis = aiAnalysisService.analyzeAndSave(id);
+            if (aiAnalysis != null) {
+                response.setAiAnalysis(aiAnalysis);
+            }
+        }
+        return response;
+    }
+
+    private <T> T executeInTransaction(java.util.function.Supplier<T> action) {
+        if (transactionTemplate == null) {
+            return action.get();
+        }
+        return transactionTemplate.execute(status -> action.get());
+    }
+
+    private <T> T executeReadInTransaction(java.util.function.Supplier<T> action) {
+        if (transactionTemplate == null) {
+            return action.get();
+        }
+        TransactionTemplate readTemplate = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        readTemplate.setReadOnly(true);
+        return readTemplate.execute(status -> action.get());
     }
 
     private static Dass21QuestionResponse question(int questionNumber, String content, Dass21Subscale subscale) {

@@ -1,7 +1,7 @@
-import { AlertTriangle, Lock, X, CheckCircle2, User, Pill } from "lucide-react";
+import { AlertTriangle, Lock, X, CheckCircle2, User } from "lucide-react";
 
 /**
- * Modal Xác nhận Hoàn tất ca khám & Khóa Chỉ đọc vĩnh viễn (FE2).
+ * Modal Xác nhận Hoàn tất buổi tư vấn & Khóa Chỉ đọc vĩnh viễn (FE2).
  *
  * @param {Object} props
  * @param {boolean} props.isOpen
@@ -19,12 +19,7 @@ export default function CompleteCheckupModal({
 }) {
   if (!isOpen) return null;
 
-  const {
-    studentName,
-    studentCode,
-    medicinesCount = 0,
-    isPsychological = false,
-  } = checkupInfo;
+  const { studentName, studentCode } = checkupInfo;
 
   return (
     <div
@@ -42,14 +37,10 @@ export default function CompleteCheckupModal({
             </div>
             <div>
               <h3 id="complete-modal-title" className="text-sm font-bold text-slate-800">
-                {isPsychological
-                  ? "Xác nhận Hoàn tất Buổi Tư vấn"
-                  : "Xác nhận Hoàn tất Ca khám"}
+                Xác nhận Hoàn tất Buổi Tư vấn
               </h3>
               <p className="text-[11px] text-slate-500">
-                {isPsychological
-                  ? "Khóa cứng phiếu tư vấn tâm lý vĩnh viễn"
-                  : "Khóa cứng phiếu khám & đơn thuốc vĩnh viễn"}
+                Khóa cứng phiếu tư vấn tâm lý vĩnh viễn
               </p>
             </div>
           </div>
@@ -72,14 +63,12 @@ export default function CompleteCheckupModal({
             <div className="space-y-1">
               <p className="font-bold text-amber-900">Lưu ý trước khi hoàn tất:</p>
               <p className="text-amber-800 leading-relaxed text-[11px]">
-                {isPsychological
-                  ? "Sau khi hoàn tất, phiếu tư vấn tâm lý sẽ không thể chỉnh sửa hoặc xóa."
-                  : "Sau khi hoàn tất, phiếu khám và đơn thuốc sẽ không thể chỉnh sửa hoặc xóa."}
+                Sau khi hoàn tất, phiếu tư vấn tâm lý sẽ bị khóa chỉ đọc vĩnh viễn và không thể chỉnh sửa hoặc xóa.
               </p>
             </div>
           </div>
 
-          {/* TÓM TẮT CA KHÁM */}
+          {/* TÓM TẮT BUỔI TƯ VẤN */}
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-slate-400 flex items-center gap-1.5">
@@ -91,27 +80,10 @@ export default function CompleteCheckupModal({
                 {studentCode ? `(${studentCode})` : ""}
               </span>
             </div>
-            {!isPsychological && (
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <Pill className="w-3.5 h-3.5" />
-                  Đơn thuốc:
-                </span>
-                <span className="font-semibold text-slate-700">
-                  {medicinesCount > 0 ? (
-                    <span className="text-emerald-700 font-bold">
-                      {medicinesCount} loại thuốc kê đơn
-                    </span>
-                  ) : (
-                    <span className="text-slate-500 italic">Không kê thuốc</span>
-                  )}
-                </span>
-              </div>
-            )}
           </div>
 
           <p className="text-[11px] text-slate-500 italic text-center">
-            Bạn có chắc chắn muốn hoàn tất và khóa hồ sơ ca khám này không?
+            Bạn có chắc chắn muốn hoàn tất và khóa phiếu tư vấn tâm lý này không?
           </p>
         </div>
 

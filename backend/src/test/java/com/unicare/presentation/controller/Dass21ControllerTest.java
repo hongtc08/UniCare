@@ -1,6 +1,7 @@
 package com.unicare.presentation.controller;
 
 import com.unicare.application.dto.request.SubmitDass21Request;
+import com.unicare.application.dto.response.Dass21AiAnalysisResponse;
 import com.unicare.application.dto.response.Dass21HistoryResponse;
 import com.unicare.application.dto.response.Dass21OptionResponse;
 import com.unicare.application.dto.response.Dass21QuestionResponse;
@@ -242,5 +243,32 @@ class Dass21ControllerTest {
         Method detail = Dass21Controller.class.getMethod("getMyResultById", Long.class, Principal.class);
         assertThat(detail.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo("hasRole('SINH_VIEN')");
+
+        Method reanalyze = Dass21Controller.class.getMethod("reanalyzeResult", Long.class, Principal.class);
+        assertThat(reanalyze.getAnnotation(PreAuthorize.class).value())
+                .isEqualTo("hasRole('SINH_VIEN')");
+    }
+
+    @Test
+    @DisplayName("POST /api/mental-health/dass21/{id}/reanalyze - Phân tích lại bằng AI thành công (200 OK)")
+    void reanalyzeResult_Success() throws Exception {
+        Dass21AiAnalysisResponse ai = Dass21AiAnalysisResponse.builder()
+                .id(12L)
+                .overview("Tổng quan AI")
+                .emotionalTrend("Xu hướng")
+                .selfCareAdvice("Lời khuyên")
+                .recommendationLevel("URGENT")
+                .isFallback(false)
+                .build();
+        severeResult.setAiAnalysis(ai);
+
+        when(dass21Service.reanalyzeResult(101L, "24520579")).thenReturn(severeResult);
+
+        mockMvc.perform(post("/api/mental-health/dass21/101/reanalyze")
+                        .principal(studentPrincipal))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.aiAnalysis.recommendationLevel").value("URGENT"))
+                .andExpect(jsonPath("$.data.aiAnalysis.isFallback").value(false));
     }
 }

@@ -54,6 +54,9 @@ public class Dass21Result {
     @Column(name = "stress_level", nullable = false, length = 20)
     private String stressLevel;
 
+    @OneToOne(mappedBy = "dass21Result", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private Dass21AiAnalysis aiAnalysis;
+
     @PrePersist
     public void prePersist() {
         if (this.testDate == null) {

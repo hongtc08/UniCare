@@ -37,4 +37,9 @@ public interface Dass21Service {
      * Lấy chi tiết một lần làm bài DASS-21 theo mã ID (chỉ chính sinh viên sở hữu mới được xem).
      */
     Dass21ResultResponse getMyResultById(Long id, String currentUsername);
+
+    /**
+     * Chạy lại phân tích AI cho kết quả DASS-21 theo ID (cập nhật bản ghi 1-1 hiện có).
+     */
+    Dass21ResultResponse reanalyzeResult(Long id, String currentUsername);
 }

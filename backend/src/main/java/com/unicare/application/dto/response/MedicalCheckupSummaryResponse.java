@@ -1,10 +1,9 @@
 /**
- * DTO trả về thông tin tóm tắt của mỗi lần khám bệnh trước đó trong hồ sơ y tế tổng hợp của sinh viên.
+ * DTO trả về thông tin tóm tắt của mỗi lần tư vấn tâm lý trước đó trong hồ sơ sức khỏe tổng hợp của sinh viên.
  */
 package com.unicare.application.dto.response;
 
 import com.unicare.domain.entity.Appointment;
-import com.unicare.domain.entity.DiseaseGroup;
 import com.unicare.domain.entity.MedicalCheckup;
 import com.unicare.domain.entity.MedicalStaff;
 
@@ -15,15 +14,10 @@ public class MedicalCheckupSummaryResponse {
     private Long id;
     private String checkupCode;
     private String checkupType;
-    private Boolean isEmergency;
-    private String periodicResult;
-    private Boolean isPeriodic;
     private String timelineCategory;
     private String symptoms;
     private String diagnosisNotes;
     private String treatmentSuggestions;
-    private Integer diseaseGroupId;
-    private String diseaseGroupName;
     private Long staffId;
     private String staffCode;
     private String doctorName;
@@ -45,24 +39,14 @@ public class MedicalCheckupSummaryResponse {
         MedicalCheckupSummaryResponse response = new MedicalCheckupSummaryResponse();
         response.setId(entity.getId());
         response.setCheckupCode(entity.getCheckupCode());
-        response.setCheckupType(entity.getCheckupType());
-        response.setIsEmergency(entity.getIsEmergency());
-        boolean periodic = MedicalCheckupDetailResponse.isPeriodicCheckup(entity.getCheckupType(), entity.getPeriodicResult());
-        response.setPeriodicResult(entity.getPeriodicResult());
-        response.setIsPeriodic(periodic);
-        response.setTimelineCategory(MedicalCheckupDetailResponse.resolveTimelineCategory(entity.getCheckupType(), periodic));
+        response.setCheckupType("PSYCHOLOGICAL");
+        response.setTimelineCategory("PSYCHOLOGICAL");
         response.setSymptoms(entity.getSymptoms());
         response.setDiagnosisNotes(entity.getDiagnosisNotes());
         response.setTreatmentSuggestions(entity.getTreatmentSuggestions());
         response.setStatus(entity.getStatus());
         response.setCreatedAt(entity.getCreatedAt());
         response.setCompletedAt(entity.getCompletedAt());
-
-        DiseaseGroup diseaseGroup = entity.getDiseaseGroup();
-        if (diseaseGroup != null) {
-            response.setDiseaseGroupId(diseaseGroup.getId());
-            response.setDiseaseGroupName(diseaseGroup.getGroupName());
-        }
 
         MedicalStaff staff = entity.getStaff();
         if (staff != null) {
@@ -108,30 +92,6 @@ public class MedicalCheckupSummaryResponse {
         this.checkupType = checkupType;
     }
 
-    public Boolean getIsEmergency() {
-        return isEmergency;
-    }
-
-    public void setIsEmergency(Boolean isEmergency) {
-        this.isEmergency = isEmergency;
-    }
-
-    public String getPeriodicResult() {
-        return periodicResult;
-    }
-
-    public void setPeriodicResult(String periodicResult) {
-        this.periodicResult = periodicResult;
-    }
-
-    public Boolean getIsPeriodic() {
-        return isPeriodic;
-    }
-
-    public void setIsPeriodic(Boolean isPeriodic) {
-        this.isPeriodic = isPeriodic;
-    }
-
     public String getTimelineCategory() {
         return timelineCategory;
     }
@@ -162,22 +122,6 @@ public class MedicalCheckupSummaryResponse {
 
     public void setTreatmentSuggestions(String treatmentSuggestions) {
         this.treatmentSuggestions = treatmentSuggestions;
-    }
-
-    public Integer getDiseaseGroupId() {
-        return diseaseGroupId;
-    }
-
-    public void setDiseaseGroupId(Integer diseaseGroupId) {
-        this.diseaseGroupId = diseaseGroupId;
-    }
-
-    public String getDiseaseGroupName() {
-        return diseaseGroupName;
-    }
-
-    public void setDiseaseGroupName(String diseaseGroupName) {
-        this.diseaseGroupName = diseaseGroupName;
     }
 
     public Long getStaffId() {
