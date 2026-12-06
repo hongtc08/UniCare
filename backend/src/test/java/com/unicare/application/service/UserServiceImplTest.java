@@ -167,9 +167,9 @@ class UserServiceImplTest {
         assertThat(response.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
         assertThat(response.getSpecialty()).isEqualTo("TAM_LY");
 
-        // Kiểm tra giá trị mặc định BAC_SI & DA_KHOA khi không truyền title/specialty
-        CreateUserRequest defaultDocReq = new CreateUserRequest("bs001", "BS. Đa Khoa", Role.NHAN_VIEN_Y_TE, "   ");
-        when(userRepository.existsByUsernameIgnoreCase("bs001")).thenReturn(false);
+        // Kiểm tra giá trị mặc định CHUYEN_GIA_TAM_LY & TAM_LY khi không truyền title/specialty
+        CreateUserRequest defaultDocReq = new CreateUserRequest("cg001", "ThS. Tư Vấn", Role.NHAN_VIEN_Y_TE, "   ");
+        when(userRepository.existsByUsernameIgnoreCase("cg001")).thenReturn(false);
         when(passwordEncoder.encode(UserServiceImpl.DEFAULT_PASSWORD)).thenReturn("encoded_default");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
@@ -177,13 +177,13 @@ class UserServiceImplTest {
             return u;
         });
         when(medicalStaffRepository.findById(13L)).thenReturn(Optional.empty());
-        when(medicalStaffRepository.existsByStaffCodeIgnoreCase("bs001")).thenReturn(true);
+        when(medicalStaffRepository.existsByStaffCodeIgnoreCase("cg001")).thenReturn(true);
         when(medicalStaffRepository.save(any(MedicalStaff.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserResponse defaultResp = userService.createUser(defaultDocReq);
         assertThat(defaultResp.getStaffCode()).isEqualTo("NV00000013");
-        assertThat(defaultResp.getTitle()).isEqualTo("BAC_SI");
-        assertThat(defaultResp.getSpecialty()).isEqualTo("DA_KHOA");
+        assertThat(defaultResp.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
+        assertThat(defaultResp.getSpecialty()).isEqualTo("TAM_LY");
     }
 
     @Test
@@ -488,11 +488,11 @@ class UserServiceImplTest {
         when(medicalStaffRepository.findById(99L)).thenReturn(Optional.of(existingStaff));
         when(medicalStaffRepository.save(any(MedicalStaff.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        // Cập nhật không truyền email/phone/staffCode/title/specialty -> tự gán mặc định BAC_SI / DA_KHOA khi đang rỗng
-        UpdateUserRequest minimalUpdate = new UpdateUserRequest("BS 99 Mới", Role.NHAN_VIEN_Y_TE);
+        // Cập nhật không truyền email/phone/staffCode/title/specialty -> tự gán mặc định CHUYEN_GIA_TAM_LY / TAM_LY khi đang rỗng
+        UpdateUserRequest minimalUpdate = new UpdateUserRequest("Chuyên gia 99 Mới", Role.NHAN_VIEN_Y_TE);
         UserResponse resp = userService.updateUser(99L, minimalUpdate, null);
-        assertThat(resp.getTitle()).isEqualTo("BAC_SI");
-        assertThat(resp.getSpecialty()).isEqualTo("DA_KHOA");
+        assertThat(resp.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
+        assertThat(resp.getSpecialty()).isEqualTo("TAM_LY");
 
         // Chấp nhận custom title / specialty hợp lệ <= 30 ký tự
         UpdateUserRequest customStaff = new UpdateUserRequest("BS Chuyên Khoa", Role.NHAN_VIEN_Y_TE);

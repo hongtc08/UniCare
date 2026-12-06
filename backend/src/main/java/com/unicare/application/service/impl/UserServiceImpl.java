@@ -37,8 +37,8 @@ import java.util.stream.Collectors;
 public class UserServiceImpl implements UserService {
 
     public static final String DEFAULT_PASSWORD = "UniCare@123";
-    public static final String DEFAULT_STAFF_TITLE = "BAC_SI";
-    public static final String DEFAULT_STAFF_SPECIALTY = "DA_KHOA";
+    public static final String DEFAULT_STAFF_TITLE = "CHUYEN_GIA_TAM_LY";
+    public static final String DEFAULT_STAFF_SPECIALTY = "TAM_LY";
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Set<String> DOCTOR_TITLES = Set.of("BAC_SI", "BÁC SĨ");
