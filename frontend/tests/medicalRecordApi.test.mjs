@@ -25,12 +25,10 @@ test("medicalRecordApi.createCheckup calls POST /medical-records with proper pay
 
     const payload = {
       appointmentId: 12,
-      studentId: 45,
-      checkupType: "KHAM_DA_KHOA",
-      symptoms: "Sốt nhẹ, ho khan",
-      diagnosisNotes: "Viêm phế quản cấp",
-      treatmentSuggestions: "Nghỉ ngơi, uống nhiều nước",
-      diseaseGroupId: 1,
+      checkupType: "PSYCHOLOGICAL",
+      symptoms: "Căng thẳng kéo dài, khó ngủ",
+      diagnosisNotes: "Tư vấn nhận diện áp lực học tập",
+      treatmentSuggestions: "Thực hành thư giãn hít thở sâu, hẹn tái tư vấn",
       status: "DRAFT",
     };
 
@@ -38,6 +36,7 @@ test("medicalRecordApi.createCheckup calls POST /medical-records with proper pay
 
     assert.equal(capturedUrl, "/medical-records");
     assert.equal(capturedBody.appointmentId, 12);
+    assert.equal(capturedBody.checkupType, "PSYCHOLOGICAL");
     assert.equal(capturedBody.status, "DRAFT");
     assert.equal(result.id, 101);
     assert.equal(result.checkupCode, "PK-20261117-001");
@@ -65,52 +64,17 @@ test("medicalRecordApi.updateCheckup calls PUT /medical-records/{id}", async () 
     };
 
     const payload = {
-      symptoms: "Đau đầu dữ dội",
-      diagnosisNotes: "Đau nửa đầu Migraine",
+      symptoms: "Lo âu mức vừa trước kỳ thi",
+      diagnosisNotes: "Hướng dẫn kỹ thuật quản lý thời gian",
+      treatmentSuggestions: "Duy trì nhật ký tâm trạng hằng ngày",
       status: "DRAFT",
     };
 
     const result = await medicalRecordApi.updateCheckup(101, payload);
 
     assert.equal(capturedUrl, "/medical-records/101");
-    assert.equal(capturedBody.symptoms, "Đau đầu dữ dội");
+    assert.equal(capturedBody.symptoms, "Lo âu mức vừa trước kỳ thi");
     assert.equal(result.id, 101);
-  } finally {
-    axiosClient.put = originalPut;
-  }
-});
-
-test("medicalRecordApi.updatePrescriptions formats medicines and calls PUT /medical-records/{id}/prescriptions", async () => {
-  const originalPut = axiosClient.put;
-  let capturedUrl = "";
-  let capturedBody = null;
-
-  try {
-    axiosClient.put = async (url, body) => {
-      capturedUrl = url;
-      capturedBody = body;
-      return {
-        success: true,
-        data: {
-          id: 101,
-          prescribedMedicines: body.medicines,
-        },
-      };
-    };
-
-    const medicines = [
-      { medicineName: " Paracetamol 500mg ", quantity: "20", dosageInstruction: " Ngày uống 2 viên " },
-      { medicineName: "Vitamin C 500mg", quantity: 10, dosageInstruction: "Sáng 1 viên sau ăn" },
-    ];
-
-    const result = await medicalRecordApi.updatePrescriptions(101, medicines);
-
-    assert.equal(capturedUrl, "/medical-records/101/prescriptions");
-    assert.equal(capturedBody.medicines.length, 2);
-    assert.equal(capturedBody.medicines[0].medicineName, "Paracetamol 500mg");
-    assert.equal(capturedBody.medicines[0].quantity, 20);
-    assert.equal(capturedBody.medicines[0].dosageInstruction, "Ngày uống 2 viên");
-    assert.equal(result.prescribedMedicines.length, 2);
   } finally {
     axiosClient.put = originalPut;
   }
@@ -169,34 +133,6 @@ test("medicalRecordApi.getCheckupByAppointment calls GET /medical-records/by-app
   }
 });
 
-test("medicalRecordApi.getDiseaseGroups forwards search query param", async () => {
-  const originalGet = axiosClient.get;
-  let capturedUrl = "";
-  let capturedParams = null;
-
-  try {
-    axiosClient.get = async (url, options) => {
-      capturedUrl = url;
-      capturedParams = options?.params;
-      return {
-        success: true,
-        data: [
-          { id: 1, code: "HOHAP", name: "Bệnh đường hô hấp" },
-          { id: 2, code: "TIEUHOA", name: "Bệnh đường tiêu hóa" },
-        ],
-      };
-    };
-
-    const result = await medicalRecordApi.getDiseaseGroups("hô hấp");
-
-    assert.equal(capturedUrl, "/disease-groups");
-    assert.equal(capturedParams.search, "hô hấp");
-    assert.equal(result.length, 2);
-  } finally {
-    axiosClient.get = originalGet;
-  }
-});
-
 test("medicalRecordApi.getStudentMedicalOverview calls GET /doctor/students/{studentId}/medical-overview", async () => {
   const originalGet = axiosClient.get;
   let capturedUrl = "";
@@ -236,7 +172,7 @@ test("medicalRecordApi.getAppointmentById calls GET /appointments/{id}", async (
         data: {
           id: 55,
           studentId: 12,
-          reasonSymptoms: "Đau đầu, chóng mặt",
+          reasonSymptoms: "Áp lực học tập, mất ngủ",
         },
       };
     };
@@ -245,13 +181,13 @@ test("medicalRecordApi.getAppointmentById calls GET /appointments/{id}", async (
 
     assert.equal(capturedUrl, "/appointments/55");
     assert.equal(result.id, 55);
-    assert.equal(result.reasonSymptoms, "Đau đầu, chóng mặt");
+    assert.equal(result.reasonSymptoms, "Áp lực học tập, mất ngủ");
   } finally {
     axiosClient.get = originalGet;
   }
 });
 
-test("completion flow executes 3 steps in order: DRAFT create/update -> prescriptions -> complete", async () => {
+test("completion flow executes 2 steps in order: DRAFT create/update -> complete", async () => {
   const callHistory = [];
   const originalPost = axiosClient.post;
   const originalPut = axiosClient.put;
@@ -276,29 +212,23 @@ test("completion flow executes 3 steps in order: DRAFT create/update -> prescrip
     // Step A: Create checkup with status DRAFT
     const created = await medicalRecordApi.createCheckup({
       appointmentId: 10,
-      symptoms: "Sốt",
-      diagnosisNotes: "Viêm họng",
+      checkupType: "PSYCHOLOGICAL",
+      symptoms: "Lo âu kéo dài",
+      diagnosisNotes: "Tư vấn kỹ năng ứng phó căng thẳng",
+      treatmentSuggestions: "Thực hành thiền định 10 phút mỗi ngày",
       status: "DRAFT",
     });
 
-    // Step B: Update prescriptions while DRAFT
-    await medicalRecordApi.updatePrescriptions(created.id, [
-      { medicineName: "Paracetamol", quantity: 10, dosageInstruction: "Ngày 2 viên" },
-    ]);
-
-    // Step C: Complete checkup
+    // Step B: Complete checkup
     const completed = await medicalRecordApi.completeCheckup(created.id);
 
-    assert.equal(callHistory.length, 3);
+    assert.equal(callHistory.length, 2);
     assert.equal(callHistory[0].method, "POST");
     assert.equal(callHistory[0].url, "/medical-records");
-    assert.equal(callHistory[0].status, "DRAFT"); // Crucial: must be DRAFT
+    assert.equal(callHistory[0].status, "DRAFT");
 
     assert.equal(callHistory[1].method, "PUT");
-    assert.equal(callHistory[1].url, "/medical-records/777/prescriptions");
-
-    assert.equal(callHistory[2].method, "PUT");
-    assert.equal(callHistory[2].url, "/medical-records/777/complete");
+    assert.equal(callHistory[1].url, "/medical-records/777/complete");
 
     assert.equal(completed.status, "COMPLETED");
   } finally {
@@ -355,18 +285,15 @@ test("medicalRecordApi.createTransferRecord calls POST /medical-records/{id}/tra
     };
 
     const payload = {
-      targetHospital: "Bệnh viện Bạch Mai",
-      reasonCategory: "CAP_CUU_NANG",
-      transferReason: "Chấn thương nặng cần can thiệp chuyên khoa",
-      currentCondition: "Mạch nhanh 110 lần/phút",
-      firstAidNotes: "Cố định tạm thời và chườm lạnh",
-      refusalNotes: null,
+      targetHospital: "Viện Sức khỏe Tâm thần",
+      transferReason: "Cần thăm khám chuyên khoa Tâm thần chuyên sâu",
+      currentCondition: "Rối loạn giấc ngủ nặng và lo âu kéo dài",
     };
 
     const result = await medicalRecordApi.createTransferRecord(101, payload);
 
     assert.equal(capturedUrl, "/medical-records/101/transfer");
-    assert.equal(capturedBody.reasonCategory, "CAP_CUU_NANG");
+    assert.equal(capturedBody.targetHospital, "Viện Sức khỏe Tâm thần");
     assert.equal(result.status, "COMPLETED");
     assert.equal(result.transferRecord.recordCode, "CV2611220001");
   } finally {
@@ -384,10 +311,9 @@ test("medicalRecordApi.getTransferReferralPrint calls GET /medical-records/{id}/
       return {
         success: true,
         data: {
-          referringUnitName: "TRẠM Y TẾ TRƯỜNG ĐẠI HỌC - UNICARE",
+          referringUnitName: "PHÒNG TƯ VẤN TÂM LÝ HỌC ĐƯỜNG - UNICARE",
           recordCode: "CV2611220001",
-          targetHospital: "Bệnh viện Bạch Mai",
-          reasonCategory: "QUA_TAI",
+          targetHospital: "Viện Sức khỏe Tâm thần",
           readOnly: true,
         },
       };

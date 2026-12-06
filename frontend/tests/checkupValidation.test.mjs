@@ -8,9 +8,7 @@ import {
 
 test("validateCheckupForm allows empty fields in DRAFT mode", () => {
   const emptyForm = {
-    checkupType: "GENERAL",
-    isPeriodic: false,
-    periodicResult: null,
+    checkupType: "PSYCHOLOGICAL",
     symptoms: "",
     diagnosisNotes: "",
     treatmentSuggestions: "",
@@ -21,22 +19,35 @@ test("validateCheckupForm allows empty fields in DRAFT mode", () => {
   assert.equal(Object.keys(result.errors).length, 0);
 });
 
-test("validateCheckupForm requires symptoms and diagnosisNotes for GENERAL in COMPLETED mode", () => {
+test("validateCheckupForm requires symptoms, diagnosisNotes, and treatmentSuggestions in COMPLETED mode", () => {
   const invalidForm = {
-    checkupType: "GENERAL",
+    checkupType: "PSYCHOLOGICAL",
     symptoms: "   ",
     diagnosisNotes: "",
+    treatmentSuggestions: "  ",
   };
 
   const result = validateCheckupForm(invalidForm, true);
   assert.equal(result.isValid, false);
   assert.ok(result.errors.symptoms);
   assert.ok(result.errors.diagnosisNotes);
+  assert.ok(result.errors.treatmentSuggestions);
+
+  const missingTreatment = {
+    checkupType: "PSYCHOLOGICAL",
+    symptoms: "Lo âu kéo dài, khó ngủ trước kỳ thi",
+    diagnosisNotes: "Tư vấn nhận diện tác nhân gây áp lực",
+    treatmentSuggestions: "",
+  };
+  const missingResult = validateCheckupForm(missingTreatment, true);
+  assert.equal(missingResult.isValid, false);
+  assert.ok(missingResult.errors.treatmentSuggestions);
 
   const validForm = {
-    checkupType: "GENERAL",
-    symptoms: "Sốt cao 39 độ, đau rát họng",
-    diagnosisNotes: "Viêm họng cấp",
+    checkupType: "PSYCHOLOGICAL",
+    symptoms: "Lo âu kéo dài, mất ngủ nhẹ trước kỳ thi",
+    diagnosisNotes: "Trao đổi định hướng giảm tải lịch học và điều chỉnh kỳ vọng",
+    treatmentSuggestions: "Thực hành hít thở 4-7-8 mỗi tối, tái tư vấn sau 1 tuần",
   };
 
   const validResult = validateCheckupForm(validForm, true);
@@ -44,74 +55,31 @@ test("validateCheckupForm requires symptoms and diagnosisNotes for GENERAL in CO
   assert.equal(Object.keys(validResult.errors).length, 0);
 });
 
-test("validateCheckupForm requires only diagnosisNotes for PSYCHOLOGICAL in COMPLETED mode", () => {
-  const invalidForm = {
-    checkupType: "PSYCHOLOGICAL",
-    symptoms: "",
-    diagnosisNotes: "",
-  };
-
-  const result = validateCheckupForm(invalidForm, true);
-  assert.equal(result.isValid, false);
-  assert.equal(result.errors.symptoms, undefined);
-  assert.ok(result.errors.diagnosisNotes);
-
-  const validWithoutSymptoms = {
-    checkupType: "PSYCHOLOGICAL",
-    symptoms: "",
-    diagnosisNotes: "Tư vấn stress áp lực mùa thi và phương pháp thư giãn",
-  };
-
-  const validResult = validateCheckupForm(validWithoutSymptoms, true);
-  assert.equal(validResult.isValid, true);
-  assert.equal(Object.keys(validResult.errors).length, 0);
-});
-
-test("validateCheckupForm requires periodicResult when isPeriodic is true in COMPLETED mode", () => {
-  const invalidPeriodic = {
-    checkupType: "GENERAL",
-    isPeriodic: true,
-    periodicResult: null,
-    symptoms: "Khám sức khỏe đầu năm, không triệu chứng bất thường",
-    diagnosisNotes: "Sức khỏe bình thường",
-  };
-
-  const result = validateCheckupForm(invalidPeriodic, true);
-  assert.equal(result.isValid, false);
-  assert.ok(result.errors.periodicResult);
-
-  const validPeriodic = {
-    ...invalidPeriodic,
-    periodicResult: "PASSED",
-  };
-
-  const validResult = validateCheckupForm(validPeriodic, true);
-  assert.equal(validResult.isValid, true);
-});
-
-test("normalizeCheckupType maps legacy aliases to GENERAL or PSYCHOLOGICAL", () => {
+test("normalizeCheckupType always normalizes to PSYCHOLOGICAL in v2.2", () => {
   assert.equal(normalizeCheckupType("TU_VAN_TAM_LY"), "PSYCHOLOGICAL");
   assert.equal(normalizeCheckupType("PSYCHOLOGICAL"), "PSYCHOLOGICAL");
-  assert.equal(normalizeCheckupType("KHAM_DA_KHOA"), "GENERAL");
-  assert.equal(normalizeCheckupType("GENERAL"), "GENERAL");
+  assert.equal(normalizeCheckupType(), "PSYCHOLOGICAL");
 });
 
-test("validateTransferForm validates all required transfer fields", () => {
+test("validateTransferForm validates targetHospital, currentCondition and transferReason", () => {
   const invalid = validateTransferForm({});
   assert.equal(invalid.isValid, false);
   assert.ok(invalid.errors.targetHospital);
-  assert.ok(invalid.errors.reasonCategory);
-  assert.ok(invalid.errors.transferReason);
   assert.ok(invalid.errors.currentCondition);
-  assert.ok(invalid.errors.firstAidNotes);
+  assert.ok(invalid.errors.transferReason);
+
+  const tooLongHospital = validateTransferForm({
+    targetHospital: "A".repeat(151),
+    currentCondition: "Rối loạn giấc ngủ nặng",
+    transferReason: "Cần đánh giá chuyên sâu",
+  });
+  assert.equal(tooLongHospital.isValid, false);
+  assert.ok(tooLongHospital.errors.targetHospital);
 
   const valid = validateTransferForm({
-    targetHospital: "Bệnh viện Bạch Mai",
-    reasonCategory: "CAP_CUU_NANG",
-    transferReason: "Chấn thương nặng vượt khả năng xử trí tại trạm",
-    currentCondition: "Mạch nhanh, đau nhiều vùng cổ chân",
-    firstAidNotes: "Cố định nẹp tạm thời, chườm lạnh",
-    refusalNotes: "",
+    targetHospital: "Viện Sức khỏe Tâm thần",
+    currentCondition: "Lo âu mức độ nặng, suy giảm tập trung kéo dài",
+    transferReason: "Đề xuất thăm khám chuyên khoa Tâm thần để đánh giá chuyên sâu",
   });
   assert.equal(valid.isValid, true);
 });
