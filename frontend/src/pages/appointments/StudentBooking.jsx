@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CalendarDays, Check, CheckCircle2, ShieldCheck } from "lucide-react";
+import { mentalHealthApi } from "../../api/mentalHealthApi";
 import { appointmentApi } from "../../api/appointmentApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import BookingCalendar from "../../components/appointments/BookingCalendar";
 import BookingSummary from "../../components/appointments/BookingSummary";
 import DoctorFinder from "../../components/appointments/DoctorFinder";
-import { appointmentError, filterBookingShifts, formatDay, monthRange, slotUnavailableReason, timeLabel, todayInVietnam } from "../../utils/appointments";
+import { appointmentError, filterBookingShifts, formatDay, monthRange, shouldSuggestDass21, slotUnavailableReason, timeLabel, todayInVietnam } from "../../utils/appointments";
 import "./StudentAppointments.css";
 
 const STEPS = ["Chọn ngày", "Chuyên gia & khung giờ", "Xác nhận lịch hẹn"];
@@ -28,6 +29,7 @@ export default function StudentBooking() {
   const loadShifts = useCallback((signal) => appointmentApi.shifts({ ...monthRange(month), serviceType: "TU_VAN_TAM_LY" }, signal), [month]);
   const shifts = useAppointmentQuery(loadShifts);
   const appointments = useAppointmentQuery(appointmentApi.mine);
+  const assessments = useAppointmentQuery(mentalHealthApi.dassHistory);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
@@ -35,7 +37,7 @@ export default function StudentBooking() {
   const filteredShifts = filterBookingShifts(shifts.data, { onlyAvailable }, appointments.data, now);
   const dayShifts = filteredShifts.filter((slot) => slot.shiftDate === date);
   const doctors = [...new Map(dayShifts.map((slot) => [String(slot.doctorId), { id: String(slot.doctorId), name: slot.doctorName?.replace(/^(?:BS\.?|Bác sĩ)\s+/i, "") || "Chuyên gia tâm lý", count: dayShifts.filter((item) => String(item.doctorId) === String(slot.doctorId) && !slotUnavailableReason(item, appointments.data, { now })).length }])).values()];
-  const doctorSlots = dayShifts.filter((slot) => String(slot.doctorId) === doctorId).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const doctorSlots = shifts.data.filter((slot) => slot.shiftDate === date && String(slot.doctorId) === doctorId).sort((a, b) => a.startTime.localeCompare(b.startTime));
   const selected = doctorSlots.find((slot) => String(slot.id) === String(slotId));
   const unavailable = selected ? slotUnavailableReason(selected, appointments.data, { now }) : "Chưa chọn khung giờ";
   const dataReady = !shifts.loading && !shifts.error && !appointments.loading && !appointments.error;
@@ -67,6 +69,10 @@ export default function StudentBooking() {
 
   return <div className="appointments-page">
     <header className="appointment-heading"><div><h1>Đặt lịch tư vấn</h1><p>Chọn khung giờ tư vấn 1–1 với chuyên gia tâm lý.</p></div><Link className="button secondary" to="/lich-hen-cua-toi"><CalendarDays size={16} />Lịch hẹn của tôi</Link></header>
+    {!assessments.loading && !assessments.error && shouldSuggestDass21(assessments.data, now.getTime()) && <aside className="booking-assessment">
+      <p>Bạn chưa làm sàng lọc DASS-21 gần đây. Làm bài đánh giá giúp chuyên gia tâm lý hiểu rõ hơn tình trạng của bạn.</p>
+      <Link className="button secondary" to="/mental-health">Làm bài DASS-21</Link>
+    </aside>}
     <ol className="booking-steps" aria-label="Tiến trình đặt lịch">
       {STEPS.map((label, index) => <li key={label} className={index === step ? "is-current" : index < step ? "is-complete" : ""} aria-current={step === index ? "step" : undefined}>
         <span className="step-number">{index < step ? <Check size={16} aria-hidden="true" /> : index + 1}</span><span>{label}</span>
@@ -95,7 +101,7 @@ export default function StudentBooking() {
       <BookingSummary
         step={step} date={date}
         doctor={doctors.find((doctor) => doctor.id === doctorId)} selected={selected}
-        slots={doctorSlots} slotId={slotId} onSlotChange={(slot) => { setSlotId(slot.id); setError(""); }}
+        slots={doctorSlots} slotId={slotId} onSlotChange={(slot) => { setSlotId(slot?.id ?? null); setError(""); }}
         appointments={appointments.data} ready={dataReady} now={now} busy={busy} unavailable={unavailable}
         symptoms={symptoms} onSymptomsChange={setSymptoms}
         canContinue={dataReady && (step === 0 ? Boolean(date && dayShifts.length) : Boolean(selected && !unavailable))}

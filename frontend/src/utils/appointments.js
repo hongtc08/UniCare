@@ -83,3 +83,17 @@ export function requiredReason(value) {
   if (value.trim().length > 500) return "Lý do không được vượt quá 500 ký tự.";
   return "";
 }
+
+export function groupConsultationSlots(slots) {
+  const sorted = [...slots].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  return [
+    { label: "Ca Sáng (07:30 – 11:30)", slots: sorted.filter((slot) => slot.startTime < "12:00") },
+    { label: "Ca Chiều (13:00 – 17:00)", slots: sorted.filter((slot) => slot.startTime >= "12:00") },
+  ];
+}
+
+export function shouldSuggestDass21(history, now = Date.now()) {
+  if (history.latestResult == null) return Array.isArray(history.scoreTrend) && history.scoreTrend.length === 0;
+  const latest = Date.parse(history.latestResult.testDate);
+  return Number.isFinite(latest) && now - latest > 14 * 24 * 60 * 60 * 1000;
+}

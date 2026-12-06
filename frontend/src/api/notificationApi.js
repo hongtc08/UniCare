@@ -12,14 +12,15 @@ function unwrap(response) {
  */
 export const notificationApi = {
   // === CHUÔNG THÔNG BÁO CÁ NHÂN (UC-02.A) ===
-  async getNotifications({ unreadOnly = false, type } = {}) {
+  async getNotifications({ unreadOnly = false, type } = {}, signal) {
     const params = { unreadOnly };
     if (type) params.type = type;
-    const response = await axiosClient.get("/notifications", { params });
+    const response = await axiosClient.get("/notifications", { params, signal });
     const data = unwrap(response);
+    if (!Array.isArray(data?.items)) throw new Error("Danh sách thông báo không đúng định dạng.");
     return {
       unreadCount: Number(data?.unreadCount ?? 0),
-      items: Array.isArray(data?.items) ? data.items : [],
+      items: data.items,
     };
   },
 
