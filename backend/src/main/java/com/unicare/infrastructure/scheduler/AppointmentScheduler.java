@@ -64,20 +64,12 @@ public class AppointmentScheduler {
     }
 
     /**
-     * Chạy định kỳ mỗi 5 phút để kiểm tra nhắc lịch 2 giờ, đóng ca đã qua và quét NO_SHOW.
-     */
-    @Scheduled(fixedDelay = 300000)
-    public void runScheduledJobs() {
-        processUpcomingReminders();
-        processExpiredShiftsAndNoShows();
-    }
-
-    /**
      * Đóng các ca tư vấn đã qua giờ kết thúc và chuyển các lịch CONFIRMED chưa có phiếu tư vấn
      * sang NO_SHOW sau khi quá giờ kết thúc ca 30 phút.
      *
      * @return số lượng lịch hẹn đã chuyển sang NO_SHOW
      */
+    @Scheduled(fixedDelay = 300000)
     @Transactional
     public int processExpiredShiftsAndNoShows() {
         LocalDateTime now = LocalDateTime.now(clock);
@@ -115,7 +107,6 @@ public class AppointmentScheduler {
     /**
      * Tìm danh sách lịch hẹn CONFIRMED chưa được nhắc nằm trong cửa sổ (now, now + 120 phút].
      */
-    @Transactional(readOnly = true)
     public List<Appointment> findDueAppointmentsForReminder() {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime windowEnd = now.plusMinutes(REMINDER_WINDOW_MINUTES);
@@ -143,6 +134,7 @@ public class AppointmentScheduler {
      * Xử lý nhắc lịch hẹn trước 2 giờ.
      * Lưu ý Phase 1: Chưa cập nhật isReminded = true do chờ BE1 hoàn thiện NotificationDispatchService.
      */
+    @Scheduled(fixedDelay = 300000)
     @Transactional
     public int processUpcomingReminders() {
         List<Appointment> dueAppointments = findDueAppointmentsForReminder();
