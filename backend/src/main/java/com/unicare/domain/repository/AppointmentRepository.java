@@ -99,4 +99,25 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     );
 
     Optional<Appointment> findByAppointmentCode(String appointmentCode);
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.shift s " +
+           "JOIN FETCH s.staff st " +
+           "JOIN FETCH st.user u " +
+           "JOIN FETCH a.student std " +
+           "JOIN FETCH std.user su " +
+           "WHERE UPPER(a.status) = 'CONFIRMED' " +
+           "AND a.isReminded = false " +
+           "AND s.shiftDate IN :dates")
+    List<Appointment> findUnremindedConfirmedForDates(@Param("dates") List<LocalDate> dates);
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.shift s " +
+           "JOIN FETCH s.staff st " +
+           "JOIN FETCH st.user u " +
+           "JOIN FETCH a.student std " +
+           "JOIN FETCH std.user su " +
+           "WHERE UPPER(a.status) = 'CONFIRMED' " +
+           "AND s.shiftDate <= :maxDate")
+    List<Appointment> findConfirmedUpToDateWithDetails(@Param("maxDate") LocalDate maxDate);
 }
