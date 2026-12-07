@@ -80,4 +80,9 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             @Param("startTime") LocalTime startTime,
             @Param("endTime") LocalTime endTime
     );
+
+    @Query("SELECT s FROM Shift s " +
+           "WHERE s.status IN (com.unicare.domain.enums.ShiftStatus.OPEN, com.unicare.domain.enums.ShiftStatus.FULL) " +
+           "AND s.shiftDate <= :maxDate")
+    List<Shift> findActiveShiftsUpToDate(@Param("maxDate") LocalDate maxDate);
 }

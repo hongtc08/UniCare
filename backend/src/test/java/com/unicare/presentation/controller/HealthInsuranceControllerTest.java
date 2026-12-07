@@ -214,4 +214,17 @@ class HealthInsuranceControllerTest {
                                 .andExpect(jsonPath("$.success").value(true))
                                 .andExpect(jsonPath("$.message").value("Xóa thẻ BHYT thành công"));
         }
+
+        @Test
+        @DisplayName("GET /api/health-insurances/student/{studentId} - Phòng CTSV xem BHYT sinh viên thành công")
+        void getHealthInsuranceByStudentId_AsManager_Success() throws Exception {
+                when(healthInsuranceService.getHealthInsuranceByStudentId(10L, "admin01"))
+                                .thenReturn(sampleResponse);
+
+                mockMvc.perform(get("/api/health-insurances/student/{studentId}", 10L)
+                                .principal(() -> "admin01"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data.studentId").value(10));
+        }
 }

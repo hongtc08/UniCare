@@ -52,11 +52,11 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
                     .orElse(Collections.emptyList());
         }
 
-        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE) {
-            throw new AccessDeniedException("Chỉ Nhân viên y tế hoặc Sinh viên (thẻ của chính mình) mới có quyền xem thông tin thẻ BHYT");
+        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE && currentUser.getRole() != Role.BAN_QUAN_LY) {
+            throw new AccessDeniedException("Chỉ Chuyên gia tâm lý, Phòng CTSV hoặc Sinh viên (thẻ của chính mình) mới có quyền xem thông tin thẻ BHYT");
         }
 
-        // Nhân viên y tế xem toàn bộ danh sách, có hỗ trợ tìm kiếm và lọc theo trạng thái
+        // Chuyên gia tâm lý và Phòng CTSV xem toàn bộ danh sách, có hỗ trợ tìm kiếm và lọc theo trạng thái
         String cleanSearch = ValidationUtils.cleanSearch(search);
         List<HealthInsurance> list = healthInsuranceRepository.searchHealthInsurances(cleanSearch);
 
@@ -73,7 +73,7 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
         HealthInsurance insurance = healthInsuranceRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thẻ BHYT với mã ID: " + id));
 
-        validateStudentAccess(currentUser, insurance.getStudent().getId());
+        validateReadAccess(currentUser, insurance.getStudent().getId());
         return HealthInsuranceResponse.fromEntity(insurance, LocalDate.now());
     }
 
@@ -81,7 +81,7 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
     @Transactional(readOnly = true)
     public HealthInsuranceResponse getHealthInsuranceByStudentId(Long studentId, String currentUsername) {
         User currentUser = resolveCurrentUser(currentUsername);
-        validateStudentAccess(currentUser, studentId);
+        validateReadAccess(currentUser, studentId);
 
         HealthInsurance insurance = healthInsuranceRepository.findByStudentIdWithDetails(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -140,7 +140,7 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
         HealthInsurance insurance = healthInsuranceRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thẻ BHYT với mã ID: " + id));
 
-        validateStudentAccess(currentUser, insurance.getStudent().getId());
+        validateWriteAccess(currentUser, insurance.getStudent().getId());
         validateInsuranceDates(request.getEffectiveDate(), request.getExpirationDate());
 
         String cleanCardNumber = ValidationUtils.requireValidBhytCardNumber(request.getCardNumber());
@@ -206,15 +206,27 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
         return requestedStudentId;
     }
 
-    private void validateStudentAccess(User currentUser, Long targetStudentId) {
+    private void validateReadAccess(User currentUser, Long targetStudentId) {
         if (currentUser.getRole() == Role.SINH_VIEN) {
             if (!currentUser.getId().equals(targetStudentId)) {
                 throw new AccessDeniedException("Sinh viên chỉ được phép xem thông tin thẻ BHYT của chính mình");
             }
             return;
         }
+        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE && currentUser.getRole() != Role.BAN_QUAN_LY) {
+            throw new AccessDeniedException("Chỉ Chuyên gia tâm lý, Phòng CTSV hoặc Sinh viên (thẻ của chính mình) mới có quyền xem thẻ BHYT");
+        }
+    }
+
+    private void validateWriteAccess(User currentUser, Long targetStudentId) {
+        if (currentUser.getRole() == Role.SINH_VIEN) {
+            if (!currentUser.getId().equals(targetStudentId)) {
+                throw new AccessDeniedException("Sinh viên chỉ được phép cập nhật thông tin thẻ BHYT của chính mình");
+            }
+            return;
+        }
         if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE) {
-            throw new AccessDeniedException("Chỉ Nhân viên y tế hoặc Sinh viên (thẻ của chính mình) mới có quyền truy cập thẻ BHYT");
+            throw new AccessDeniedException("Chỉ Chuyên gia tâm lý hoặc Sinh viên (thẻ của chính mình) mới có quyền cập nhật thẻ BHYT");
         }
     }
 

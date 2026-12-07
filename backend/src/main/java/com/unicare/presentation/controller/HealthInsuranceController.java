@@ -28,7 +28,7 @@ public class HealthInsuranceController {
      * GET /api/health-insurances?search=...&status=...
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN')")
+    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<List<HealthInsuranceResponse>>> getHealthInsurances(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
@@ -44,7 +44,7 @@ public class HealthInsuranceController {
      * GET /api/health-insurances/{id}
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN')")
+    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<HealthInsuranceResponse>> getHealthInsuranceById(
             @PathVariable Long id,
             Principal principal
@@ -59,7 +59,7 @@ public class HealthInsuranceController {
      * GET /api/health-insurances/student/{studentId}
      */
     @GetMapping("/student/{studentId}")
-    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN')")
+    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<HealthInsuranceResponse>> getHealthInsuranceByStudentId(
             @PathVariable Long studentId,
             Principal principal

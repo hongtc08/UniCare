@@ -30,7 +30,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * Dùng chung cho STUDENT và DOCTOR
+ * Dùng chung cho STUDENT, DOCTOR và MANAGER (Phòng CTSV)
  */
 @Service
 public class AppointmentServiceImpl implements AppointmentService {
@@ -39,6 +39,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     private static final String STATUS_CANCELED = "CANCELED";
     private static final String ACTOR_STUDENT = "STUDENT";
     private static final String ACTOR_DOCTOR = "DOCTOR";
+    private static final String ACTOR_MANAGER = "MANAGER";
     private static final DateTimeFormatter CODE_DATE_FORMAT = DateTimeFormatter.ofPattern("yyMMdd");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -346,7 +347,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 throw new AccessDeniedException(
                         "Bác sĩ chỉ được phép xem thông tin lịch hẹn thuộc ca khám do mình phụ trách");
             }
-        } else {
+        } else if (currentUser.getRole() != Role.BAN_QUAN_LY) {
             throw new AccessDeniedException("Người dùng không có quyền xem thông tin chi tiết lịch hẹn");
         }
 
@@ -396,6 +397,10 @@ public class AppointmentServiceImpl implements AppointmentService {
                         "Bác sĩ chỉ được phép " + actionName + " lịch hẹn thuộc ca khám do mình phụ trách");
             }
             return ACTOR_DOCTOR;
+        }
+
+        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
+            return ACTOR_MANAGER;
         }
 
         throw new AccessDeniedException("Người dùng không có quyền thực hiện thao tác " + actionName + " lịch hẹn");
