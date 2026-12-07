@@ -350,17 +350,24 @@ class AppointmentServiceImplTest {
     }
 
     @Test
-    @DisplayName("Hủy lịch hẹn: Chặn Ban quản lý (BAN_QUAN_LY) hủy lịch hẹn cá nhân của sinh viên")
-    void cancelAppointment_AccessDenied_ByAdmin() {
+    @DisplayName("Hủy lịch hẹn thành công bởi Phòng CTSV (BAN_QUAN_LY): canceledBy là MANAGER và mở lại ca OPEN")
+    void cancelAppointment_Success_ByManager() {
         when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
         when(appointmentRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(appointment));
+        when(shiftRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(currentShift));
+        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
 
-        CancelAppointmentRequest request = new CancelAppointmentRequest("Ban quản lý điều chỉnh lịch");
-        assertThatThrownBy(() -> appointmentService.cancelAppointment(1L, request, "admin01"))
-                .isInstanceOf(AccessDeniedException.class);
+        CancelAppointmentRequest request = new CancelAppointmentRequest("Phòng CTSV điều chỉnh lịch");
+        AppointmentResponse response = appointmentService.cancelAppointment(1L, request, "admin01");
 
-        verify(shiftRepository, never()).findByIdForUpdate(any());
-        verify(appointmentRepository, never()).save(any());
+        assertThat(response).isNotNull();
+        assertThat(response.getStatus()).isEqualTo("CANCELED");
+        assertThat(response.getCanceledBy()).isEqualTo("MANAGER");
+        assertThat(response.getCancelRescheduleReason()).isEqualTo("Phòng CTSV điều chỉnh lịch");
+        assertThat(currentShift.getBookedSlots()).isEqualTo(4);
+        assertThat(currentShift.getStatus()).isEqualTo(ShiftStatus.OPEN);
+        verify(shiftRepository).save(currentShift);
+        verify(appointmentRepository).save(appointment);
     }
 
     @Test
@@ -674,24 +681,39 @@ class AppointmentServiceImplTest {
         assertThatThrownBy(() -> appointmentService.getAppointmentById(1L, "sv002"))
                 .isInstanceOf(AccessDeniedException.class);
 
-        // Ban quản lý xem chi tiết lịch hẹn (có triệu chứng) -> AccessDeniedException
+        // Phòng CTSV (BAN_QUAN_LY) xem chi tiết lịch hẹn -> Thành công (không ẩn danh)
         when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
-        assertThatThrownBy(() -> appointmentService.getAppointmentById(1L, "admin01"))
-                .isInstanceOf(AccessDeniedException.class);
+        AppointmentResponse adminResponse = appointmentService.getAppointmentById(1L, "admin01");
+        assertThat(adminResponse.getId()).isEqualTo(1L);
+        assertThat(adminResponse.getStudentCode()).isEqualTo("SV20260001");
     }
 
     @Test
-    @DisplayName("Dời lịch hẹn: Chặn Ban quản lý (BAN_QUAN_LY) dời lịch hẹn của sinh viên")
-    void rescheduleAppointment_AccessDenied_ByAdmin() {
+    @DisplayName("Dời lịch hẹn thành công bởi Phòng CTSV (BAN_QUAN_LY): canceledBy là MANAGER và cập nhật slot 2 ca")
+    void rescheduleAppointment_Success_ByManager() {
         when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
         when(appointmentRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(appointment));
+        when(shiftRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(currentShift));
+        when(shiftRepository.findByIdForUpdate(102L)).thenReturn(Optional.of(targetShift));
+        when(appointmentRepository.existsByStudentIdAndShiftIdAndStatus(10L, 102L, "CONFIRMED")).thenReturn(false);
+        when(appointmentRepository.existsOverlappingAppointmentExcludingId(
+                10L, 1L, futureDate, LocalTime.of(14, 0), LocalTime.of(16, 0), "CONFIRMED"
+        )).thenReturn(false);
+        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
 
-        RescheduleAppointmentRequest request = new RescheduleAppointmentRequest(102L, "Ban quản lý dời lịch");
-        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(1L, request, "admin01"))
-                .isInstanceOf(AccessDeniedException.class);
+        RescheduleAppointmentRequest request = new RescheduleAppointmentRequest(102L, "Phòng CTSV dời lịch");
+        AppointmentResponse response = appointmentService.rescheduleAppointment(1L, request, "admin01");
 
-        verify(shiftRepository, never()).findByIdForUpdate(any());
-        verify(appointmentRepository, never()).save(any());
+        assertThat(response.getShiftId()).isEqualTo(102L);
+        assertThat(response.getCanceledBy()).isEqualTo("MANAGER");
+        assertThat(appointment.getIsReminded()).isFalse();
+        assertThat(currentShift.getBookedSlots()).isEqualTo(4);
+        assertThat(currentShift.getStatus()).isEqualTo(ShiftStatus.OPEN);
+        assertThat(targetShift.getBookedSlots()).isEqualTo(5);
+        assertThat(targetShift.getStatus()).isEqualTo(ShiftStatus.FULL);
+        verify(shiftRepository).save(currentShift);
+        verify(shiftRepository).save(targetShift);
+        verify(appointmentRepository).save(appointment);
     }
 
     @Test

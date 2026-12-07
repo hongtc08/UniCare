@@ -492,20 +492,27 @@ class HealthInsuranceServiceImplTest {
         }
 
         @Test
-        @DisplayName("Ban quản lý (BAN_QUAN_LY) bị chặn toàn bộ thao tác xem/thêm/sửa/xóa thẻ BHYT cá nhân (403)")
-        void adminAccessDenied_AllHealthInsuranceOperations() {
+        @DisplayName("Phòng CTSV (BAN_QUAN_LY) được xem danh sách/chi tiết BHYT (Read-only) nhưng bị chặn thêm/sửa/xóa (403)")
+        void adminReadOnlyAccess_AndWriteDenied_HealthInsuranceOperations() {
                 HealthInsuranceRequest request = new HealthInsuranceRequest(
                                 "0791234567", 10L, LocalDate.now(), LocalDate.now().plusYears(1), "BV A");
 
                 when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
+                when(healthInsuranceRepository.searchHealthInsurances("")).thenReturn(List.of(sampleInsurance));
                 when(healthInsuranceRepository.findByIdWithDetails(100L)).thenReturn(Optional.of(sampleInsurance));
+                when(healthInsuranceRepository.findByStudentIdWithDetails(10L))
+                                .thenReturn(Optional.of(sampleInsurance));
 
-                assertThatThrownBy(() -> healthInsuranceService.getHealthInsurances(null, null, "admin01"))
-                                .isInstanceOf(AccessDeniedException.class);
-                assertThatThrownBy(() -> healthInsuranceService.getHealthInsuranceById(100L, "admin01"))
-                                .isInstanceOf(AccessDeniedException.class);
-                assertThatThrownBy(() -> healthInsuranceService.getHealthInsuranceByStudentId(10L, "admin01"))
-                                .isInstanceOf(AccessDeniedException.class);
+                List<HealthInsuranceResponse> list = healthInsuranceService.getHealthInsurances(null, null, "admin01");
+                assertThat(list).hasSize(1);
+                assertThat(list.get(0).getCardNumber()).isEqualTo("SV4791234567890");
+
+                HealthInsuranceResponse byId = healthInsuranceService.getHealthInsuranceById(100L, "admin01");
+                assertThat(byId.getId()).isEqualTo(100L);
+
+                HealthInsuranceResponse byStudent = healthInsuranceService.getHealthInsuranceByStudentId(10L, "admin01");
+                assertThat(byStudent.getStudentId()).isEqualTo(10L);
+
                 assertThatThrownBy(() -> healthInsuranceService.createHealthInsurance(request, "admin01"))
                                 .isInstanceOf(AccessDeniedException.class);
                 assertThatThrownBy(() -> healthInsuranceService.updateHealthInsurance(100L, request, "admin01"))

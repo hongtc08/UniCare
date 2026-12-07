@@ -194,4 +194,45 @@ class AppointmentControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(1L));
     }
+
+    @Test
+    @DisplayName("PUT /api/appointments/{id}/cancel & reschedule - Phòng CTSV thực hiện thành công với canceledBy MANAGER")
+    void managerCancelAndReschedule_Success() throws Exception {
+        Principal adminPrincipal = () -> "admin01";
+        CancelAppointmentRequest cancelReq = new CancelAppointmentRequest("CTSV hủy thay");
+        AppointmentResponse canceledResp = AppointmentResponse.builder()
+                .id(1L)
+                .status("CANCELED")
+                .canceledBy("MANAGER")
+                .build();
+
+        when(appointmentService.cancelAppointment(eq(1L), any(CancelAppointmentRequest.class), eq("admin01")))
+                .thenReturn(canceledResp);
+
+        mockMvc.perform(put("/api/appointments/1/cancel")
+                        .principal(adminPrincipal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(cancelReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.canceledBy").value("MANAGER"));
+
+        RescheduleAppointmentRequest rescheduleReq = new RescheduleAppointmentRequest(102L, "CTSV dời thay");
+        AppointmentResponse rescheduledResp = AppointmentResponse.builder()
+                .id(1L)
+                .shiftId(102L)
+                .status("CONFIRMED")
+                .canceledBy("MANAGER")
+                .build();
+
+        when(appointmentService.rescheduleAppointment(eq(1L), any(RescheduleAppointmentRequest.class), eq("admin01")))
+                .thenReturn(rescheduledResp);
+
+        mockMvc.perform(put("/api/appointments/1/reschedule")
+                        .principal(adminPrincipal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(rescheduleReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.shiftId").value(102L))
+                .andExpect(jsonPath("$.data.canceledBy").value("MANAGER"));
+    }
 }
