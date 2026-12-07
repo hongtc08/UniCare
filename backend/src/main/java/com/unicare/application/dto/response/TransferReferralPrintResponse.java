@@ -1,5 +1,5 @@
 /**
- * DTO trả về dữ liệu chuẩn / bản in Giấy giới thiệu chuyển viện (GET /api/medical-records/{id}/transfer/print).
+ * DTO trả về dữ liệu chuẩn / bản in Phiếu đề xuất khám chuyên sâu Tâm lý / Tâm thần (GET /api/medical-records/{id}/transfer/print).
  */
 package com.unicare.application.dto.response;
 
@@ -15,10 +15,12 @@ import com.unicare.domain.entity.User;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 
 public class TransferReferralPrintResponse {
 
-    public static final String REFERRING_UNIT_NAME = "TRẠM Y TẾ TRƯỜNG ĐẠI HỌC - UNICARE";
+    public static final String REFERRING_UNIT_NAME = "PHÒNG TƯ VẤN TÂM LÝ HỌC ĐƯỜNG - UNICARE";
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private String referringUnitName = REFERRING_UNIT_NAME;
     private Long transferId;
@@ -43,11 +45,14 @@ public class TransferReferralPrintResponse {
     private String className;
     private String facultyName;
 
-    // Thông tin Thẻ BHYT
+    // Thông tin Thẻ BHYT & Cảnh báo (không chặn lập/in phiếu)
     private String insuranceCardNumber;
     private String insuranceInitialHospital;
     private LocalDate insuranceEffectiveDate;
     private LocalDate insuranceExpirationDate;
+    private String insuranceStatus;
+    private boolean insuranceWarning;
+    private String insuranceWarningMessage;
 
     // Thông tin Sinh hiệu & Tiền sử y tế
     private Double height;
@@ -123,11 +128,34 @@ public class TransferReferralPrintResponse {
             }
         }
 
-        if (insurance != null) {
+        LocalDate today = LocalDate.now(VIETNAM_ZONE);
+        boolean hasCard = insurance != null
+                && insurance.getCardNumber() != null
+                && !insurance.getCardNumber().isBlank();
+        if (hasCard) {
             res.setInsuranceCardNumber(insurance.getCardNumber());
             res.setInsuranceInitialHospital(insurance.getInitialHospital());
             res.setInsuranceEffectiveDate(insurance.getEffectiveDate());
             res.setInsuranceExpirationDate(insurance.getExpirationDate());
+
+            LocalDate expDate = insurance.getExpirationDate();
+            if (expDate != null && expDate.isBefore(today)) {
+                res.setInsuranceStatus("EXPIRED");
+                res.setInsuranceWarning(true);
+                res.setInsuranceWarningMessage("Thẻ BHYT của sinh viên đã hết hạn sử dụng.");
+            } else if (expDate != null && !expDate.isAfter(today.plusDays(30))) {
+                res.setInsuranceStatus("EXPIRING_SOON");
+                res.setInsuranceWarning(false);
+                res.setInsuranceWarningMessage(null);
+            } else {
+                res.setInsuranceStatus("ACTIVE");
+                res.setInsuranceWarning(false);
+                res.setInsuranceWarningMessage(null);
+            }
+        } else {
+            res.setInsuranceStatus("MISSING");
+            res.setInsuranceWarning(true);
+            res.setInsuranceWarningMessage("Sinh viên chưa khai báo thông tin thẻ BHYT trên hệ thống.");
         }
 
         if (healthRecord != null) {
@@ -351,6 +379,30 @@ public class TransferReferralPrintResponse {
 
     public void setInsuranceExpirationDate(LocalDate insuranceExpirationDate) {
         this.insuranceExpirationDate = insuranceExpirationDate;
+    }
+
+    public String getInsuranceStatus() {
+        return insuranceStatus;
+    }
+
+    public void setInsuranceStatus(String insuranceStatus) {
+        this.insuranceStatus = insuranceStatus;
+    }
+
+    public boolean isInsuranceWarning() {
+        return insuranceWarning;
+    }
+
+    public void setInsuranceWarning(boolean insuranceWarning) {
+        this.insuranceWarning = insuranceWarning;
+    }
+
+    public String getInsuranceWarningMessage() {
+        return insuranceWarningMessage;
+    }
+
+    public void setInsuranceWarningMessage(String insuranceWarningMessage) {
+        this.insuranceWarningMessage = insuranceWarningMessage;
     }
 
     public Double getHeight() {

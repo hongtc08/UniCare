@@ -430,9 +430,51 @@ class MedicalCheckupServiceImplTest {
         when(healthInsuranceRepository.findByStudentId(10L)).thenReturn(Optional.empty());
 
         TransferReferralPrintResponse printPaper = medicalCheckupService.getTransferReferralPaper(1L, "cg001");
+        assertThat(printPaper.getReferringUnitName()).isEqualTo("PHÒNG TƯ VẤN TÂM LÝ HỌC ĐƯỜNG - UNICARE");
         assertThat(printPaper.getTargetHospital()).isEqualTo("Bệnh viện Tâm thần TP.HCM");
         assertThat(printPaper.getCheckupType()).isEqualTo("PSYCHOLOGICAL");
         assertThat(printPaper.getHeight()).isEqualTo(170.0);
+        assertThat(printPaper.isInsuranceWarning()).isTrue();
+        assertThat(printPaper.getInsuranceStatus()).isEqualTo("MISSING");
+        assertThat(printPaper.getInsuranceWarningMessage()).contains("chưa khai báo");
+
+        // Kiểm tra thẻ BHYT đã hết hạn -> vẫn xuất được bản in kèm cờ cảnh báo EXPIRED
+        HealthInsurance expiredInsurance = HealthInsurance.builder()
+                .cardNumber("SV4792452123456")
+                .initialHospital("BV Đa khoa Khu vực Thủ Đức")
+                .effectiveDate(LocalDate.now().minusYears(1))
+                .expirationDate(LocalDate.now().minusDays(1))
+                .build();
+        when(healthInsuranceRepository.findByStudentIdWithDetails(10L)).thenReturn(Optional.of(expiredInsurance));
+        TransferReferralPrintResponse expiredPaper = medicalCheckupService.getTransferReferralPaper(1L, "cg001");
+        assertThat(expiredPaper.isInsuranceWarning()).isTrue();
+        assertThat(expiredPaper.getInsuranceStatus()).isEqualTo("EXPIRED");
+        assertThat(expiredPaper.getInsuranceWarningMessage()).contains("hết hạn");
+
+        // Kiểm tra thẻ BHYT còn hạn trên 30 ngày -> không cảnh báo
+        HealthInsurance activeInsurance = HealthInsurance.builder()
+                .cardNumber("SV4792452123456")
+                .initialHospital("BV Đa khoa Khu vực Thủ Đức")
+                .effectiveDate(LocalDate.now().minusMonths(2))
+                .expirationDate(LocalDate.now().plusMonths(6))
+                .build();
+        when(healthInsuranceRepository.findByStudentIdWithDetails(10L)).thenReturn(Optional.of(activeInsurance));
+        TransferReferralPrintResponse activePaper = medicalCheckupService.getTransferReferralPaper(1L, "cg001");
+        assertThat(activePaper.isInsuranceWarning()).isFalse();
+        assertThat(activePaper.getInsuranceStatus()).isEqualTo("ACTIVE");
+        assertThat(activePaper.getInsuranceWarningMessage()).isNull();
+
+        // Kiểm tra thẻ BHYT sắp hết hạn trong 30 ngày -> EXPIRING_SOON, không bật cờ chặn/cảnh báo hết hạn
+        HealthInsurance expiringInsurance = HealthInsurance.builder()
+                .cardNumber("SV4792452123456")
+                .initialHospital("BV Đa khoa Khu vực Thủ Đức")
+                .effectiveDate(LocalDate.now().minusMonths(11))
+                .expirationDate(LocalDate.now().plusDays(15))
+                .build();
+        when(healthInsuranceRepository.findByStudentIdWithDetails(10L)).thenReturn(Optional.of(expiringInsurance));
+        TransferReferralPrintResponse expiringPaper = medicalCheckupService.getTransferReferralPaper(1L, "cg001");
+        assertThat(expiringPaper.isInsuranceWarning()).isFalse();
+        assertThat(expiringPaper.getInsuranceStatus()).isEqualTo("EXPIRING_SOON");
 
         when(medicalCheckupRepository.findByIdWithDetails(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> medicalCheckupService.getCheckupDetail(999L, "cg001"))

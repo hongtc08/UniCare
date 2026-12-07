@@ -58,6 +58,8 @@ class UserServiceImplTest {
     @Mock
     private AcademicClassRepository academicClassRepository;
 
+    private static final String TEST_DEFAULT_CREDENTIAL = "TestInit#2026";
+
     private UserServiceImpl userService;
 
     private User sampleUser;
@@ -71,7 +73,8 @@ class UserServiceImplTest {
                 studentRepository,
                 medicalStaffRepository,
                 managementStaffRepository,
-                academicClassRepository
+                academicClassRepository,
+                TEST_DEFAULT_CREDENTIAL
         );
 
         sampleUser = new User("admin01", "hashed_pwd", "Quản Trị Viên", Role.BAN_QUAN_LY, UserStatus.ACTIVE);
@@ -102,9 +105,18 @@ class UserServiceImplTest {
         assertThat(UserResponse.fromEntity(null)).isNull();
 
         // Đảm bảo không lỗi NullPointerException khi các repository con là null
-        assertThat(legacyService.createUser(new CreateUserRequest("sv_legacy", "SV", Role.SINH_VIEN, null))).isNotNull();
-        assertThat(legacyService.createUser(new CreateUserRequest("bs_legacy", "BS", Role.NHAN_VIEN_Y_TE, null))).isNotNull();
-        assertThat(legacyService.createUser(new CreateUserRequest("ql_legacy", "QL", Role.BAN_QUAN_LY, null))).isNotNull();
+        assertThat(legacyService.createUser(new CreateUserRequest("sv_legacy", "SV", Role.SINH_VIEN, "Init@123"))).isNotNull();
+        assertThat(legacyService.createUser(new CreateUserRequest("bs_legacy", "BS", Role.NHAN_VIEN_Y_TE, "Init@123"))).isNotNull();
+        assertThat(legacyService.createUser(new CreateUserRequest("ql_legacy", "QL", Role.BAN_QUAN_LY, "Init@123"))).isNotNull();
+
+        // Khi chưa cấu hình mật khẩu mặc định mà không truyền password -> báo IllegalStateException
+        assertThatThrownBy(() -> legacyService.createUser(new CreateUserRequest("sv_legacy", "SV", Role.SINH_VIEN, null)))
+                .isInstanceOf(IllegalStateException.class);
+
+        UserServiceImpl sixArgService = new UserServiceImpl(
+                userRepository, passwordEncoder, studentRepository, medicalStaffRepository, managementStaffRepository, academicClassRepository
+        );
+        assertThat(sixArgService).isNotNull();
     }
 
     @Test
@@ -117,7 +129,7 @@ class UserServiceImplTest {
 
         when(userRepository.existsByUsernameIgnoreCase("24520001")).thenReturn(false);
         when(userRepository.existsByEmailIgnoreCase("sv01@gm.uit.edu.vn")).thenReturn(false);
-        when(passwordEncoder.encode(UserServiceImpl.DEFAULT_PASSWORD)).thenReturn("encoded_default_pwd");
+        when(passwordEncoder.encode(TEST_DEFAULT_CREDENTIAL)).thenReturn("encoded_default_pwd");
         when(academicClassRepository.findById(5)).thenReturn(Optional.of(sampleClass));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User u = invocation.getArgument(0);
@@ -167,23 +179,23 @@ class UserServiceImplTest {
         assertThat(response.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
         assertThat(response.getSpecialty()).isEqualTo("TAM_LY");
 
-        // Kiểm tra giá trị mặc định BAC_SI & DA_KHOA khi không truyền title/specialty
-        CreateUserRequest defaultDocReq = new CreateUserRequest("bs001", "BS. Đa Khoa", Role.NHAN_VIEN_Y_TE, "   ");
-        when(userRepository.existsByUsernameIgnoreCase("bs001")).thenReturn(false);
-        when(passwordEncoder.encode(UserServiceImpl.DEFAULT_PASSWORD)).thenReturn("encoded_default");
+        // Kiểm tra giá trị mặc định CHUYEN_GIA_TAM_LY & TAM_LY khi không truyền title/specialty
+        CreateUserRequest defaultDocReq = new CreateUserRequest("cg001", "ThS. Tư Vấn", Role.NHAN_VIEN_Y_TE, "   ");
+        when(userRepository.existsByUsernameIgnoreCase("cg001")).thenReturn(false);
+        when(passwordEncoder.encode(TEST_DEFAULT_CREDENTIAL)).thenReturn("encoded_default");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(13L);
             return u;
         });
         when(medicalStaffRepository.findById(13L)).thenReturn(Optional.empty());
-        when(medicalStaffRepository.existsByStaffCodeIgnoreCase("bs001")).thenReturn(true);
+        when(medicalStaffRepository.existsByStaffCodeIgnoreCase("cg001")).thenReturn(true);
         when(medicalStaffRepository.save(any(MedicalStaff.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserResponse defaultResp = userService.createUser(defaultDocReq);
         assertThat(defaultResp.getStaffCode()).isEqualTo("NV00000013");
-        assertThat(defaultResp.getTitle()).isEqualTo("BAC_SI");
-        assertThat(defaultResp.getSpecialty()).isEqualTo("DA_KHOA");
+        assertThat(defaultResp.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
+        assertThat(defaultResp.getSpecialty()).isEqualTo("TAM_LY");
     }
 
     @Test
@@ -193,7 +205,7 @@ class UserServiceImplTest {
         request.setStaffCode("QL2026");
 
         when(userRepository.existsByUsernameIgnoreCase("bql01")).thenReturn(false);
-        when(passwordEncoder.encode(UserServiceImpl.DEFAULT_PASSWORD)).thenReturn("encoded");
+        when(passwordEncoder.encode(TEST_DEFAULT_CREDENTIAL)).thenReturn("encoded");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(3L);
@@ -226,6 +238,13 @@ class UserServiceImplTest {
         assertThatThrownBy(() -> userService.createUser(invalidEmail))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Định dạng email không hợp lệ");
+
+        for (String bad : List.of("a b@uit.edu.vn", "@uit.edu.vn", "a@b@uit.edu.vn", "a@uit..vn", "a@.uit.vn")) {
+            invalidEmail.setEmail(bad);
+            assertThatThrownBy(() -> userService.createUser(invalidEmail))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("Định dạng email không hợp lệ");
+        }
 
         CreateUserRequest dupEmail = new CreateUserRequest("sv_new", "Nguyễn Văn A", Role.SINH_VIEN, null);
         dupEmail.setEmail("dup@uit.edu.vn");
@@ -453,7 +472,7 @@ class UserServiceImplTest {
     @DisplayName("Cấp lại mật khẩu mặc định thành công")
     void resetPassword_Success() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(sampleUser));
-        when(passwordEncoder.encode(UserServiceImpl.DEFAULT_PASSWORD)).thenReturn("new_hash");
+        when(passwordEncoder.encode(TEST_DEFAULT_CREDENTIAL)).thenReturn("new_hash");
 
         userService.resetPassword(1L);
 
@@ -488,11 +507,11 @@ class UserServiceImplTest {
         when(medicalStaffRepository.findById(99L)).thenReturn(Optional.of(existingStaff));
         when(medicalStaffRepository.save(any(MedicalStaff.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        // Cập nhật không truyền email/phone/staffCode/title/specialty -> tự gán mặc định BAC_SI / DA_KHOA khi đang rỗng
-        UpdateUserRequest minimalUpdate = new UpdateUserRequest("BS 99 Mới", Role.NHAN_VIEN_Y_TE);
+        // Cập nhật không truyền email/phone/staffCode/title/specialty -> tự gán mặc định CHUYEN_GIA_TAM_LY / TAM_LY khi đang rỗng
+        UpdateUserRequest minimalUpdate = new UpdateUserRequest("Chuyên gia 99 Mới", Role.NHAN_VIEN_Y_TE);
         UserResponse resp = userService.updateUser(99L, minimalUpdate, null);
-        assertThat(resp.getTitle()).isEqualTo("BAC_SI");
-        assertThat(resp.getSpecialty()).isEqualTo("DA_KHOA");
+        assertThat(resp.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
+        assertThat(resp.getSpecialty()).isEqualTo("TAM_LY");
 
         // Chấp nhận custom title / specialty hợp lệ <= 30 ký tự
         UpdateUserRequest customStaff = new UpdateUserRequest("BS Chuyên Khoa", Role.NHAN_VIEN_Y_TE);
