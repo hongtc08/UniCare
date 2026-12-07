@@ -33,3 +33,5 @@ app:
     api-key: ${UNICARE_AI_API_KEY:}
     model: ${UNICARE_AI_MODEL:gemini-2.5-flash}
     api-url: ${UNICARE_AI_API_URL:}
+  user:
+    default-initial-credential: ${USER_DEFAULT_PASSWORD:UniCare@123}

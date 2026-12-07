@@ -21,6 +21,7 @@ import com.unicare.domain.repository.MedicalStaffRepository;
 import com.unicare.domain.repository.StudentRepository;
 import com.unicare.domain.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,17 +31,14 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
 public class UserServiceImpl implements UserService {
 
-    public static final String DEFAULT_PASSWORD = "UniCare@123";
     public static final String DEFAULT_STAFF_TITLE = "CHUYEN_GIA_TAM_LY";
     public static final String DEFAULT_STAFF_SPECIALTY = "TAM_LY";
 
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Set<String> DOCTOR_TITLES = Set.of("BAC_SI", "BÁC SĨ");
     private static final Set<String> PSYCHOLOGIST_TITLES = Set.of("CHUYEN_GIA_TAM_LY", "CHUYÊN GIA TÂM LÝ");
     private static final Set<String> NURSE_TITLES = Set.of("DIEU_DUONG", "ĐIỀU DƯỠNG");
@@ -53,9 +51,29 @@ public class UserServiceImpl implements UserService {
     private final MedicalStaffRepository medicalStaffRepository;
     private final ManagementStaffRepository managementStaffRepository;
     private final AcademicClassRepository academicClassRepository;
+    private final String defaultInitialCredential;
 
     public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
-        this(userRepository, passwordEncoder, null, null, null, null);
+        this(userRepository, passwordEncoder, null, null, null, null, "");
+    }
+
+    public UserServiceImpl(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            StudentRepository studentRepository,
+            MedicalStaffRepository medicalStaffRepository,
+            ManagementStaffRepository managementStaffRepository,
+            AcademicClassRepository academicClassRepository
+    ) {
+        this(
+                userRepository,
+                passwordEncoder,
+                studentRepository,
+                medicalStaffRepository,
+                managementStaffRepository,
+                academicClassRepository,
+                ""
+        );
     }
 
     @Autowired
@@ -65,7 +83,8 @@ public class UserServiceImpl implements UserService {
             StudentRepository studentRepository,
             MedicalStaffRepository medicalStaffRepository,
             ManagementStaffRepository managementStaffRepository,
-            AcademicClassRepository academicClassRepository
+            AcademicClassRepository academicClassRepository,
+            @Value("${app.user.default-initial-credential:${USER_DEFAULT_PASSWORD:}}") String defaultInitialCredential
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -73,6 +92,7 @@ public class UserServiceImpl implements UserService {
         this.medicalStaffRepository = medicalStaffRepository;
         this.managementStaffRepository = managementStaffRepository;
         this.academicClassRepository = academicClassRepository;
+        this.defaultInitialCredential = defaultInitialCredential != null ? defaultInitialCredential.trim() : "";
     }
 
     @Override
@@ -110,7 +130,7 @@ public class UserServiceImpl implements UserService {
 
         String rawPassword = (request.getPassword() != null && !request.getPassword().trim().isEmpty())
                 ? request.getPassword().trim()
-                : DEFAULT_PASSWORD;
+                : resolveDefaultInitialCredential();
 
         User user = new User(
                 cleanUsername,
@@ -200,8 +220,15 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với mã ID: " + id));
 
-        user.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
+        user.setPassword(passwordEncoder.encode(resolveDefaultInitialCredential()));
         userRepository.save(user);
+    }
+
+    private String resolveDefaultInitialCredential() {
+        if (defaultInitialCredential.isEmpty()) {
+            throw new IllegalStateException("Chưa cấu hình mật khẩu mặc định của hệ thống (app.user.default-initial-credential).");
+        }
+        return defaultInitialCredential;
     }
 
     private void syncRoleProfile(
@@ -414,10 +441,25 @@ public class UserServiceImpl implements UserService {
             return null;
         }
         String cleanEmail = rawEmail.trim().toLowerCase(Locale.ROOT);
-        if (cleanEmail.length() > 100 || !EMAIL_PATTERN.matcher(cleanEmail).matches()) {
+        if (cleanEmail.length() > 100 || !isValidEmailFormat(cleanEmail)) {
             throw new BadRequestException("Định dạng email không hợp lệ.");
         }
         return cleanEmail;
+    }
+
+    private boolean isValidEmailFormat(String email) {
+        for (int i = 0; i < email.length(); i++) {
+            if (Character.isWhitespace(email.charAt(i))) {
+                return false;
+            }
+        }
+        int atIndex = email.indexOf('@');
+        if (atIndex <= 0 || atIndex != email.lastIndexOf('@') || atIndex == email.length() - 1) {
+            return false;
+        }
+        String domain = email.substring(atIndex + 1);
+        int dotIndex = domain.indexOf('.');
+        return dotIndex > 0 && dotIndex < domain.length() - 1 && !domain.contains("..");
     }
 
     private String normalizePhoneNumber(String rawPhone) {
