@@ -389,7 +389,7 @@ class BroadcastNotificationServiceImplTest {
                 BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(List.of(0)).build(), "ctsv01"))
                 .isInstanceOf(BadRequestException.class);
 
-        when(facultyRepository.findAllById(any())).thenReturn(null);
+        when(facultyRepository.findAllById(any())).thenReturn(List.of());
         assertThatThrownBy(() -> service.createBroadcast(
                 BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(List.of(1)).build(), "ctsv01"))
                 .isInstanceOf(ResourceNotFoundException.class);

@@ -304,9 +304,10 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
             }
 
             List<Faculty> foundFaculties = facultyRepository.findAllById(uniqueIds);
-            Set<Integer> foundIds = foundFaculties == null
-                    ? Set.of()
-                    : foundFaculties.stream().map(Faculty::getId).filter(Objects::nonNull).collect(Collectors.toSet());
+            Set<Integer> foundIds = foundFaculties.stream()
+                    .map(Faculty::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
             for (Integer id : uniqueIds) {
                 if (!foundIds.contains(id)) {
                     throw new ResourceNotFoundException("Không tìm thấy Khoa với ID: " + id);

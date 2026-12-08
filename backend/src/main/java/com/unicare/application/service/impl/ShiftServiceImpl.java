@@ -252,8 +252,7 @@ public class ShiftServiceImpl implements ShiftService {
         }
 
         List<Shift> savedShifts = shiftRepository.saveAll(shiftsToSave);
-        List<Shift> effectiveSaved = savedShifts != null ? savedShifts : shiftsToSave;
-        return effectiveSaved.stream()
+        return savedShifts.stream()
                 .map(ShiftResponse::fromEntity)
                 .toList();
     }

@@ -285,7 +285,6 @@ class ShiftServiceImplTest {
         assertThat(morningCreated.get(0).getServiceType()).isEqualTo(ServiceType.TU_VAN_TAM_LY);
 
         // 2. CUSTOM_SLOTS buổi Chiều: khử trùng lặp, chuẩn hóa dấu gạch/giây và sắp xếp tăng dần; room = null không check trùng phòng
-        when(shiftRepository.saveAll(anyList())).thenReturn(null);
         BulkShiftRequest afternoonCustom = new BulkShiftRequest(
                 10L,
                 sampleDate,
