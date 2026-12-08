@@ -1,21 +1,11 @@
 import axiosClient from "../api/axiosClient";
 
 /**
- * Service gọi API quản lý ca khám (/api/shifts)
+ * Service gọi API quản lý ca tư vấn 30 phút (/api/shifts)
  */
 export const shiftService = {
   /**
-   * Lấy danh sách ca khám theo bộ lọc
-   * @param {Object} filters
-   * @param {string} [filters.date] YYYY-MM-DD
-   * @param {string} [filters.fromDate] YYYY-MM-DD (Đầu tuần)
-   * @param {string} [filters.toDate] YYYY-MM-DD (Cuối tuần)
-   * @param {number|string} [filters.doctorId] ID của Bác sĩ / Nhân viên y tế (staff_id)
-   * @param {number|string} [filters.staffId] Alias chuẩn theo DB (staff_id)
-   * @param {string} [filters.serviceType] KHAM_DA_KHOA | TU_VAN_TAM_LY (shift_type)
-   * @param {string} [filters.shiftType] KHAM_DA_KHOA | TU_VAN_TAM_LY
-   * @param {string} [filters.status] OPEN | FULL | ENDED (hoặc alias cũ CON_TRONG | DA_DAY | DA_HUY)
-   * @param {string} [filters.room] Tên phòng khám
+   * Lấy danh sách ca tư vấn theo bộ lọc
    */
   getShifts: (filters = {}) => {
     const params = {};
@@ -33,7 +23,7 @@ export const shiftService = {
   },
 
   /**
-   * Lấy danh sách Bác sĩ / Nhân viên y tế hoạt động cho Dropdown
+   * Lấy danh sách Chuyên gia tâm lý hoạt động cho Dropdown
    * GET /api/shifts/doctors
    */
   getDoctors: () => {
@@ -41,7 +31,7 @@ export const shiftService = {
   },
 
   /**
-   * Xem thông tin chi tiết một ca khám
+   * Xem thông tin chi tiết một khung tư vấn
    * @param {number|string} id
    */
   getShiftById: (id) => {
@@ -49,57 +39,69 @@ export const shiftService = {
   },
 
   /**
-   * Mở ca khám mới
-   * Chuẩn hóa payload hỗ trợ cả schema DB mới (staff_id/staffId, shift_type/shiftType, max_slots/maxSlots, room, status)
-   * và các alias tương thích ngược (doctorId, serviceType, maxQuantity).
+   * Mở hàng loạt khung tư vấn 30 phút theo buổi (Contract B: POST /api/shifts/bulk)
    * @param {Object} data
+   * @param {number|string} data.doctorId
    * @param {string} data.shiftDate YYYY-MM-DD
-   * @param {string} data.startTime HH:mm
-   * @param {string} data.endTime HH:mm
-   * @param {number|string} [data.staffId]
-   * @param {number|string} [data.doctorId]
-   * @param {string} [data.shiftType] KHAM_DA_KHOA | TU_VAN_TAM_LY
-   * @param {string} [data.serviceType]
-   * @param {string} [data.room]
-   * @param {number} [data.maxSlots]
-   * @param {number} [data.maxQuantity]
-   * @param {string} [data.status] OPEN | FULL | ENDED
+   * @param {"MORNING" | "AFTERNOON"} data.session
+   * @param {"FULL_SESSION" | "CUSTOM_SLOTS"} data.mode
+   * @param {string[]} [data.selectedSlots]
+   * @param {string|null} [data.room]
+   * @param {number} [data.maxQuantity=1]
+   */
+  createBulkShifts: (data) => {
+    const payload = {
+      doctorId: Number(data.doctorId),
+      shiftDate: data.shiftDate,
+      session: data.session,
+      mode: data.mode,
+      selectedSlots:
+        data.mode === "CUSTOM_SLOTS" && Array.isArray(data.selectedSlots)
+          ? data.selectedSlots
+          : undefined,
+      room: data.room && String(data.room).trim() ? String(data.room).trim() : null,
+      maxQuantity: Number(data.maxQuantity ?? data.maxSlots ?? 1) || 1,
+    };
+    return axiosClient.post("/shifts/bulk", payload);
+  },
+
+  /**
+   * Mở 1 khung tư vấn mới
    */
   createShift: (data) => {
     const payload = {
       ...data,
       staffId: data.staffId ?? data.doctorId,
       doctorId: data.doctorId ?? data.staffId,
-      shiftType: data.shiftType ?? data.serviceType,
-      serviceType: data.serviceType ?? data.shiftType,
-      maxSlots: data.maxSlots ?? data.maxQuantity,
-      maxQuantity: data.maxQuantity ?? data.maxSlots,
+      shiftType: data.shiftType ?? data.serviceType ?? "TU_VAN_TAM_LY",
+      serviceType: data.serviceType ?? data.shiftType ?? "TU_VAN_TAM_LY",
+      room: data.room && String(data.room).trim() ? String(data.room).trim() : null,
+      maxSlots: Number(data.maxSlots ?? data.maxQuantity ?? 1) || 1,
+      maxQuantity: Number(data.maxQuantity ?? data.maxSlots ?? 1) || 1,
       status: data.status || "OPEN",
     };
     return axiosClient.post("/shifts", payload);
   },
 
   /**
-   * Cập nhật ca khám
-   * @param {number|string} id
-   * @param {Object} data
+   * Cập nhật khung tư vấn
    */
   updateShift: (id, data) => {
     const payload = {
       ...data,
       staffId: data.staffId ?? data.doctorId,
       doctorId: data.doctorId ?? data.staffId,
-      shiftType: data.shiftType ?? data.serviceType,
-      serviceType: data.serviceType ?? data.shiftType,
-      maxSlots: data.maxSlots ?? data.maxQuantity,
-      maxQuantity: data.maxQuantity ?? data.maxSlots,
+      shiftType: data.shiftType ?? data.serviceType ?? "TU_VAN_TAM_LY",
+      serviceType: data.serviceType ?? data.shiftType ?? "TU_VAN_TAM_LY",
+      room: data.room && String(data.room).trim() ? String(data.room).trim() : null,
+      maxSlots: Number(data.maxSlots ?? data.maxQuantity ?? 1) || 1,
+      maxQuantity: Number(data.maxQuantity ?? data.maxSlots ?? 1) || 1,
     };
     return axiosClient.put(`/shifts/${id}`, payload);
   },
 
   /**
-   * Xóa ca khám
-   * @param {number|string} id
+   * Xóa khung tư vấn
    */
   deleteShift: (id) => {
     return axiosClient.delete(`/shifts/${id}`);

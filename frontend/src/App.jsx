@@ -21,6 +21,7 @@ import HealthKnowledgePage from "./pages/knowledge/HealthKnowledgePage";
 import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
 import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
 import AdminNotificationsAndHandbooks from "./pages/admin/AdminNotificationsAndHandbooks";
+import AdminAppointmentsPage from "./pages/admin/AdminAppointmentsPage";
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -83,7 +84,7 @@ export default function App() {
               <Route
                 element={<ProtectedRoute allowedRoles={["BAN_QUAN_LY"]} />}
               >
-                <Route path="/admin/appointments" element={<UpcomingFeature />} />
+                <Route path="/admin/appointments" element={<AdminAppointmentsPage />} />
                 <Route path="/admin/reports" element={<AdminReportsDashboard />} />
                 <Route path="/admin/notifications" element={<AdminNotificationsAndHandbooks />} />
                 <Route path="/admin/settings" element={<UpcomingFeature />} />

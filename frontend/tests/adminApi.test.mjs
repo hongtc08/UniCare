@@ -108,3 +108,32 @@ test("delete handles empty 204 response and rejects failure envelope", async () 
   const rejected = await adapter({ success: false, message: "Khoa đang được sử dụng" });
   await assert.rejects(rejected.adminApi.remove("faculties", 2), /đang được sử dụng/);
 });
+
+test("downloadImportTemplate requests /admin/users/import-template as blob", async () => {
+  const blobStub = new Blob(["xlsx-binary"], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const { adminApi, calls } = await adapter(blobStub);
+  const res = await adminApi.downloadImportTemplate();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "get");
+  assert.equal(calls[0].args[0], "/admin/users/import-template");
+  assert.deepEqual(calls[0].args[1], { responseType: "blob" });
+  assert.ok(res instanceof Blob);
+});
+
+test("importStudentsExcel sends FormData with file field to /admin/users/import-excel", async () => {
+  const { adminApi, calls } = await adapter({
+    success: true,
+    data: { totalRows: 3, successCount: 2, errorCount: 1, errors: [{ rowNumber: 2, studentCode: "2024001", reason: "Trùng MSSV" }] },
+  });
+  const fileStub = new Blob(["dummy"], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const res = await adminApi.importStudentsExcel(fileStub);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "post");
+  assert.equal(calls[0].args[0], "/admin/users/import-excel");
+  assert.ok(calls[0].args[1] instanceof FormData);
+  assert.ok(calls[0].args[1].get("file"));
+  assert.equal(res.successCount, 2);
+  assert.equal(res.errorCount, 1);
+});
