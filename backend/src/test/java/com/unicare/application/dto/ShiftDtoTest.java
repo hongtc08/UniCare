@@ -1,5 +1,6 @@
 package com.unicare.application.dto;
 
+import com.unicare.application.dto.request.BulkShiftRequest;
 import com.unicare.application.dto.request.ShiftRequest;
 import com.unicare.application.dto.response.FacilityResponse;
 import com.unicare.application.dto.response.ShiftResponse;
@@ -66,6 +67,28 @@ class ShiftDtoTest {
 
         req.setStatus(ShiftStatus.OPEN);
         assertThat(req.getStatus()).isEqualTo(ShiftStatus.OPEN);
+
+        BulkShiftRequest bulk = new BulkShiftRequest(
+                10L, date, "MORNING", "CUSTOM_SLOTS", java.util.List.of("07:30-08:00"), "P.102", 1
+        );
+        assertThat(bulk.getDoctorId()).isEqualTo(10L);
+        assertThat(bulk.getShiftDate()).isEqualTo(date);
+        assertThat(bulk.getSession()).isEqualTo("MORNING");
+        assertThat(bulk.getMode()).isEqualTo("CUSTOM_SLOTS");
+        assertThat(bulk.getSelectedSlots()).containsExactly("07:30-08:00");
+        assertThat(bulk.getRoom()).isEqualTo("P.102");
+        assertThat(bulk.getMaxQuantity()).isEqualTo(1);
+
+        BulkShiftRequest emptyBulk = new BulkShiftRequest();
+        emptyBulk.setDoctorId(20L);
+        emptyBulk.setShiftDate(date);
+        emptyBulk.setSession("AFTERNOON");
+        emptyBulk.setMode("FULL_SESSION");
+        emptyBulk.setSelectedSlots(null);
+        emptyBulk.setRoom("P.103");
+        emptyBulk.setMaxQuantity(2);
+        assertThat(emptyBulk.getSession()).isEqualTo("AFTERNOON");
+        assertThat(emptyBulk.getMaxQuantity()).isEqualTo(2);
     }
 
     @Test

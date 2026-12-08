@@ -14,6 +14,7 @@ import com.unicare.domain.repository.FacultyRepository;
 import com.unicare.domain.repository.NotificationRecipientRepository;
 import com.unicare.domain.repository.NotificationRepository;
 import com.unicare.domain.repository.UserRepository;
+import com.unicare.infrastructure.notification.EmailNotificationSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -396,5 +397,26 @@ class BroadcastNotificationServiceImplTest {
         assertThatThrownBy(() -> service.createBroadcast(
                 BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("ALL").status("PUBLISHED").build(), "ctsv01"))
                 .isInstanceOf(BadRequestException.class);
+
+        // Kiểm tra tích hợp gửi email bất đồng bộ khi phát SENT
+        EmailNotificationSender emailSender = org.mockito.Mockito.mock(EmailNotificationSender.class);
+        BroadcastNotificationServiceImpl mailWiredSvc = new BroadcastNotificationServiceImpl(
+                notificationRepository, notificationRecipientRepository, userRepository, facultyRepository
+        );
+        mailWiredSvc.setEmailNotificationSender(emailSender);
+
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> {
+            Notification n = inv.getArgument(0);
+            n.setId(77L);
+            return n;
+        });
+        when(userRepository.findByRoleAndStatus(Role.SINH_VIEN, UserStatus.ACTIVE)).thenReturn(List.of(student1));
+        when(notificationRecipientRepository.saveAll(anyList())).thenReturn(List.of());
+
+        mailWiredSvc.createBroadcast(
+                BroadcastNotificationRequest.builder().title("TB Email").content("ND Email").targetScope("ALL").status("SENT").build(),
+                "ctsv01"
+        );
+        verify(emailSender).sendNotificationEmailsAsync(any(Notification.class), anyList());
     }
 }

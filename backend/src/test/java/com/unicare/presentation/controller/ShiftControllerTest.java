@@ -1,5 +1,6 @@
 package com.unicare.presentation.controller;
 
+import com.unicare.application.dto.request.BulkShiftRequest;
 import com.unicare.application.dto.request.ShiftRequest;
 import com.unicare.application.dto.response.DoctorOptionResponse;
 import com.unicare.application.dto.response.ShiftResponse;
@@ -150,17 +151,15 @@ class ShiftControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/shifts - Mở ca khám mới hợp lệ trả về 201 Created")
+    @DisplayName("POST /api/shifts - Mở ca tư vấn mới hợp lệ (không cần gửi serviceType & maxQuantity) trả về 201 Created")
     void createShift_Success() throws Exception {
         String jsonBody = """
                 {
                   "doctorId": 10,
-                  "shiftDate": "2026-10-28",
+                  "shiftDate": "2026-12-15",
                   "startTime": "08:00",
-                  "endTime": "09:00",
-                  "serviceType": "KHAM_DA_KHOA",
-                  "room": "P.101 - Phòng y tế",
-                  "maxQuantity": 10
+                  "endTime": "08:30",
+                  "room": "P.102 - Phòng tư vấn tâm lý"
                 }
                 """;
 
@@ -172,8 +171,40 @@ class ShiftControllerTest {
                         .content(jsonBody))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.id").value(1))
-                .andExpect(jsonPath("$.data.maxQuantity").value(10));
+                .andExpect(jsonPath("$.data.id").value(1));
+    }
+
+    @Test
+    @DisplayName("POST /api/shifts/bulk - Mở hàng loạt khung 30 phút thành công trả về 201 Created")
+    void createBulkShifts_Success_And_Validation() throws Exception {
+        String bulkJson = """
+                {
+                  "doctorId": 10,
+                  "shiftDate": "2026-12-15",
+                  "session": "MORNING",
+                  "mode": "FULL_SESSION",
+                  "room": "P.102 - Phòng tư vấn tâm lý",
+                  "maxQuantity": 1
+                }
+                """;
+
+        when(shiftService.createBulkShifts(any(BulkShiftRequest.class), eq("admin01")))
+                .thenReturn(List.of(sampleResponse));
+
+        mockMvc.perform(post("/api/shifts/bulk")
+                        .principal(() -> "admin01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bulkJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value(1));
+
+        // Thiếu session / shiftDate trả về 400 Bad Request
+        mockMvc.perform(post("/api/shifts/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"doctorId\": 10}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test

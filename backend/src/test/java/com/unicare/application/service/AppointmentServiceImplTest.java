@@ -769,4 +769,64 @@ class AppointmentServiceImplTest {
         AppointmentResponse response = appointmentService.rescheduleAppointment(1L, adjacentReq, "sv001");
         assertThat(response.getShiftId()).isEqualTo(104L);
     }
+
+    @Test
+    @DisplayName("GET /api/admin/appointments: Phòng CTSV lọc đa tiêu chí toàn trường thành công, chặn non-BAN_QUAN_LY")
+    void getAdminAppointments_MultiCriteriaFiltering_And_Security() {
+        when(userRepository.findByUsername("sv001")).thenReturn(Optional.of(studentUser));
+        assertThatThrownBy(() -> appointmentService.getAdminAppointments("sv001", null, null, null, null, null, null))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("Phòng CTSV");
+
+        when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
+
+        // Danh sách rỗng / null
+        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(null);
+        assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, null, null)).isEmpty();
+        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(List.of());
+        assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, null, "ALL")).isEmpty();
+
+        com.unicare.domain.entity.Faculty faculty = new com.unicare.domain.entity.Faculty(1, "CNPM", "Công nghệ Phần mềm");
+        com.unicare.domain.entity.AcademicClass academicClass = new com.unicare.domain.entity.AcademicClass(
+                10, "SE104.O11", "Kỹ thuật phần mềm K19", "K19", faculty
+        );
+        appointment.getStudent().setAcademicClass(academicClass);
+
+        Appointment incompleteAppt = Appointment.builder()
+                .id(2L)
+                .appointmentCode("LH2612990002")
+                .student(null)
+                .shift(null)
+                .status("NO_SHOW")
+                .build();
+
+        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(List.of(appointment, incompleteAppt));
+
+        // 1. Lọc đầy đủ keyword (theo mã lịch, MSSV, họ tên), doctorId, facultyId, date, startTime, status
+        List<AppointmentResponse> byCode = appointmentService.getAdminAppointments(
+                "admin01", "LH26", currentShift.getStaff().getId(), 1, futureDate, currentShift.getStartTime(), "CONFIRMED"
+        );
+        assertThat(byCode).hasSize(1);
+        assertThat(byCode.get(0).getFacultyId()).isEqualTo(1);
+        assertThat(byCode.get(0).getFacultyName()).isEqualTo("Công nghệ Phần mềm");
+        assertThat(byCode.get(0).getClassCode()).isEqualTo("SE104.O11");
+
+        List<AppointmentResponse> byStudentCode = appointmentService.getAdminAppointments(
+                "admin01", "SV20260001", null, null, null, null, "ALL"
+        );
+        assertThat(byStudentCode).hasSize(1);
+
+        List<AppointmentResponse> byFullName = appointmentService.getAdminAppointments(
+                "admin01", studentUser.getFullName(), null, null, null, null, "   "
+        );
+        assertThat(byFullName).hasSize(1);
+
+        // 2. Các bộ lọc không khớp trả về rỗng an toàn (bao phủ nhánh null student/shift/faculty)
+        assertThat(appointmentService.getAdminAppointments("admin01", "KHONG_TON_TAI", null, null, null, null, null)).isEmpty();
+        assertThat(appointmentService.getAdminAppointments("admin01", null, 999L, null, null, null, null)).isEmpty();
+        assertThat(appointmentService.getAdminAppointments("admin01", null, null, 999, null, null, null)).isEmpty();
+        assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, futureDate.plusDays(30), null, null)).isEmpty();
+        assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, LocalTime.of(23, 0), null)).isEmpty();
+        assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, null, "COMPLETED")).isEmpty();
+    }
 }

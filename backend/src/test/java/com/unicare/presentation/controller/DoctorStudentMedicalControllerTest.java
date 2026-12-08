@@ -151,11 +151,11 @@ class DoctorStudentMedicalControllerTest {
     }
 
     @Test
-    @DisplayName("Kiểm tra annotation @PreAuthorize chỉ cho phép NHAN_VIEN_Y_TE truy cập Controller")
-    void controllerRequiresDoctorRole() {
+    @DisplayName("Kiểm tra annotation @PreAuthorize cho phép NHAN_VIEN_Y_TE và BAN_QUAN_LY truy cập Controller")
+    void controllerRequiresDoctorOrManagerRole() {
         PreAuthorize annotation = DoctorStudentMedicalController.class.getAnnotation(PreAuthorize.class);
         assertThat(annotation).isNotNull();
-        assertThat(annotation.value()).isEqualTo("hasRole('NHAN_VIEN_Y_TE')");
+        assertThat(annotation.value()).isEqualTo("hasAnyRole('NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')");
     }
 
     @Test
@@ -240,16 +240,16 @@ class DoctorStudentMedicalControllerTest {
         mockMvc.perform(get("/api/doctor/students/2/mental-health"))
                 .andExpect(status().isOk());
 
-        // Chặn Ban quản lý (403) và Sinh viên khác (403)
+        // Cho phép Phòng CTSV (BAN_QUAN_LY - 200 OK) và chặn Sinh viên khác (403)
         when(doctorMentalHealthService.getStudentMentalHealthHistory("admin", 2L, null, null, null))
-                .thenThrow(new AccessDeniedException("Ban quản lý không được phép truy cập"));
+                .thenReturn(combined);
         mockMvc.perform(get("/api/doctor/students/2/mental-health-history")
                         .principal(() -> "admin"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.success").value(false));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
 
         when(doctorMentalHealthService.getStudentMentalHealthHistory("sv_other", 2L, null, null, null))
-                .thenThrow(new AccessDeniedException("Chỉ Bác sĩ / Chuyên gia tâm lý"));
+                .thenThrow(new AccessDeniedException("Chỉ Chuyên gia tâm lý và Phòng CTSV mới có quyền tra cứu"));
         mockMvc.perform(get("/api/doctor/students/2/mental-health-history")
                         .principal(() -> "sv_other"))
                 .andExpect(status().isForbidden())

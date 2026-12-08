@@ -3,6 +3,7 @@
  */
 package com.unicare.application.service;
 
+import com.unicare.application.dto.request.BulkShiftRequest;
 import com.unicare.application.dto.request.ShiftRequest;
 import com.unicare.application.dto.response.DoctorOptionResponse;
 import com.unicare.application.dto.response.FacilityResponse;
@@ -84,6 +85,8 @@ public interface ShiftService {
     ShiftResponse getShiftById(Long id);
 
     ShiftResponse createShift(ShiftRequest request, String currentUsername);
+
+    List<ShiftResponse> createBulkShifts(BulkShiftRequest request, String currentUsername);
 
     ShiftResponse updateShift(Long id, ShiftRequest request, String currentUsername);
 

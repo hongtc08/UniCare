@@ -1,6 +1,8 @@
 package com.unicare.application.dto.response;
 
+import com.unicare.domain.entity.AcademicClass;
 import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.entity.Faculty;
 import com.unicare.domain.entity.MedicalStaff;
 import com.unicare.domain.entity.Shift;
 import com.unicare.domain.entity.Student;
@@ -32,6 +34,12 @@ public class AppointmentResponse {
     private String studentName;
     private String studentEmail;
     private String studentPhone;
+    private Integer classId;
+    private String classCode;
+    private String className;
+    private Integer facultyId;
+    private String facultyCode;
+    private String facultyName;
 
     // Thông tin ca khám
     private Long shiftId;
@@ -83,6 +91,18 @@ public class AppointmentResponse {
                 builder.studentName(studentUser.getFullName());
                 builder.studentEmail(studentUser.getEmail());
                 builder.studentPhone(studentUser.getPhoneNumber());
+            }
+            AcademicClass academicClass = student.getAcademicClass();
+            if (academicClass != null) {
+                builder.classId(academicClass.getId());
+                builder.classCode(academicClass.getClassCode());
+                builder.className(academicClass.getClassName());
+                Faculty faculty = academicClass.getFaculty();
+                if (faculty != null) {
+                    builder.facultyId(faculty.getId());
+                    builder.facultyCode(faculty.getFacultyCode());
+                    builder.facultyName(faculty.getFacultyName());
+                }
             }
         }
 
