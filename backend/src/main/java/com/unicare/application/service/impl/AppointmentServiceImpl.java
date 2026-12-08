@@ -27,7 +27,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Dùng chung cho STUDENT, DOCTOR và MANAGER (Phòng CTSV)
@@ -352,6 +354,79 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
 
         return AppointmentResponse.fromEntity(appointment);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AppointmentResponse> getAdminAppointments(
+            String currentUsername,
+            String keyword,
+            Long doctorId,
+            Integer facultyId,
+            LocalDate date,
+            LocalTime startTime,
+            String status
+    ) {
+        User currentUser = resolveCurrentUser(currentUsername);
+        if (currentUser.getRole() != Role.BAN_QUAN_LY) {
+            throw new AccessDeniedException(
+                    "Chỉ Phòng CTSV / Ban quản lý mới có quyền giám sát toàn bộ lịch hẹn toàn trường");
+        }
+
+        String cleanKeyword = (keyword != null && !keyword.trim().isEmpty())
+                ? keyword.trim().toLowerCase(Locale.ROOT)
+                : null;
+        String normalizedStatus = (status != null && !status.trim().isEmpty()
+                && !"ALL".equalsIgnoreCase(status.trim()))
+                ? status.trim()
+                : null;
+
+        List<Appointment> allAppointments = appointmentRepository.findAllWithDetailsForAdmin();
+        if (allAppointments == null || allAppointments.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return allAppointments.stream()
+                .filter(a -> matchesAdminKeyword(a, cleanKeyword))
+                .filter(a -> doctorId == null || (a.getShift() != null
+                        && a.getShift().getStaff() != null
+                        && doctorId.equals(a.getShift().getStaff().getId())))
+                .filter(a -> facultyId == null || matchesFaculty(a, facultyId))
+                .filter(a -> date == null || (a.getShift() != null && date.equals(a.getShift().getShiftDate())))
+                .filter(a -> startTime == null || (a.getShift() != null && startTime.equals(a.getShift().getStartTime())))
+                .filter(a -> normalizedStatus == null || normalizedStatus.equalsIgnoreCase(a.getStatus()))
+                .map(AppointmentResponse::fromEntity)
+                .toList();
+    }
+
+    private boolean matchesAdminKeyword(Appointment appointment, String cleanKeyword) {
+        if (cleanKeyword == null) {
+            return true;
+        }
+        if (appointment.getAppointmentCode() != null
+                && appointment.getAppointmentCode().toLowerCase(Locale.ROOT).contains(cleanKeyword)) {
+            return true;
+        }
+        Student student = appointment.getStudent();
+        if (student == null) {
+            return false;
+        }
+        if (student.getStudentCode() != null
+                && student.getStudentCode().toLowerCase(Locale.ROOT).contains(cleanKeyword)) {
+            return true;
+        }
+        User studentUser = student.getUser();
+        return studentUser != null
+                && studentUser.getFullName() != null
+                && studentUser.getFullName().toLowerCase(Locale.ROOT).contains(cleanKeyword);
+    }
+
+    private boolean matchesFaculty(Appointment appointment, Integer facultyId) {
+        Student student = appointment.getStudent();
+        if (student == null || student.getAcademicClass() == null || student.getAcademicClass().getFaculty() == null) {
+            return false;
+        }
+        return facultyId.equals(student.getAcademicClass().getFaculty().getId());
     }
 
     private User resolveCurrentUser(String currentUsername) {

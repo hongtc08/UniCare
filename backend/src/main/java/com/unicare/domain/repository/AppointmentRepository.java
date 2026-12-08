@@ -31,6 +31,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "JOIN FETCH st.user u " +
            "JOIN FETCH a.student std " +
            "JOIN FETCH std.user su " +
+           "LEFT JOIN FETCH std.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
            "WHERE std.id = :studentId " +
            "ORDER BY s.shiftDate DESC, s.startTime DESC, a.id DESC")
     List<Appointment> findByStudentIdWithDetails(@Param("studentId") Long studentId);
@@ -41,6 +43,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "JOIN FETCH st.user u " +
            "JOIN FETCH a.student std " +
            "JOIN FETCH std.user su " +
+           "LEFT JOIN FETCH std.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
            "WHERE std.id = :studentId AND UPPER(a.status) = UPPER(:status) " +
            "ORDER BY s.shiftDate DESC, s.startTime DESC, a.id DESC")
     List<Appointment> findByStudentIdAndStatusWithDetails(
@@ -54,9 +58,22 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "JOIN FETCH st.user u " +
            "JOIN FETCH a.student std " +
            "JOIN FETCH std.user su " +
+           "LEFT JOIN FETCH std.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
            "WHERE st.id = :staffId " +
            "ORDER BY s.shiftDate ASC, s.startTime ASC, a.id ASC")
     List<Appointment> findByStaffIdWithDetails(@Param("staffId") Long staffId);
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.shift s " +
+           "JOIN FETCH s.staff st " +
+           "JOIN FETCH st.user u " +
+           "JOIN FETCH a.student std " +
+           "JOIN FETCH std.user su " +
+           "LEFT JOIN FETCH std.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
+           "ORDER BY s.shiftDate DESC, s.startTime ASC, a.id DESC")
+    List<Appointment> findAllWithDetailsForAdmin();
 
     @Query("SELECT COUNT(a) > 0 FROM Appointment a " +
            "WHERE a.student.id = :studentId AND a.shift.id = :shiftId AND UPPER(a.status) = UPPER(:status)")

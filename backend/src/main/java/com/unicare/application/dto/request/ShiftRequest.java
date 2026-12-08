@@ -33,15 +33,13 @@ public class ShiftRequest {
     @JsonAlias({"gioKetThuc", "end_time"})
     private LocalTime endTime;
 
-    @NotNull(message = "Loại dịch vụ không được để trống (chỉ nhận KHAM_DA_KHOA hoặc TU_VAN_TAM_LY)")
     @JsonAlias({"loaiCaKham", "loaiDichVu", "service_type", "shift_type", "shiftType", "serviceType"})
     private ServiceType serviceType;
 
-    @Size(max = 100, message = "Phòng khám không được vượt quá 100 ký tự")
+    @Size(max = 100, message = "Phòng tư vấn không được vượt quá 100 ký tự")
     @JsonAlias({"phongKham"})
     private String room;
 
-    @NotNull(message = "Số lượng tối đa không được để trống")
     @Min(value = 1, message = "Số lượng tối đa phải từ 1 sinh viên trở lên")
     @Max(value = 500, message = "Số lượng tối đa không được vượt quá 500")
     @JsonAlias({"soLuongToiDa", "max_quantity", "maxQuantity", "max_slots", "maxSlots", "maxCapacity"})

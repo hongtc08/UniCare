@@ -306,8 +306,8 @@ class DoctorMentalHealthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Phân quyền nghiêm ngặt: Chặn tuyệt đối Ban quản lý (BAN_QUAN_LY), các Sinh viên khác và người chưa đăng nhập")
-    void strictAuthorization_BlocksAdminAndStudents() {
+    @DisplayName("Phân quyền v2.2: Cho phép Phòng CTSV (BAN_QUAN_LY) xem Read-only, chặn Sinh viên khác và người chưa đăng nhập")
+    void strictAuthorization_AllowsManager_And_BlocksStudents() {
         // 1. Chưa đăng nhập
         assertThatThrownBy(() -> doctorMentalHealthService.getStudentMentalHealthHistory(null, 2L, null, null, null))
                 .isInstanceOf(AccessDeniedException.class)
@@ -320,27 +320,32 @@ class DoctorMentalHealthServiceImplTest {
         assertThatThrownBy(() -> doctorMentalHealthService.getStudentDass21History("ghost", 2L, null, null))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        // 3. Chặn tuyệt đối Ban quản lý (ADMIN / BAN_QUAN_LY)
-        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
-        assertThatThrownBy(() -> doctorMentalHealthService.getStudentMentalHealthHistory("admin", 2L, null, null, null))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Ban quản lý không được phép truy cập");
-        assertThatThrownBy(() -> doctorMentalHealthService.getStudentDass21History("admin", 2L, null, null))
-                .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> doctorMentalHealthService.getStudentMoodLogsForDoctor("admin", 2L, null, null, null))
-                .isInstanceOf(AccessDeniedException.class);
-
-        // 4. Chặn tuyệt đối các Sinh viên khác (và mọi tài khoản SINH_VIEN gọi vào endpoint của Bác sĩ)
+        // 3. Chặn tuyệt đối các Sinh viên gọi vào endpoint tra cứu của Chuyên gia & CTSV
         when(userRepository.findByUsername("24520999")).thenReturn(Optional.of(otherStudentUser));
         assertThatThrownBy(() -> doctorMentalHealthService.getStudentMentalHealthHistory("24520999", 2L, null, null, null))
                 .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Chỉ Bác sĩ / Chuyên gia tâm lý");
+                .hasMessageContaining("Chỉ Chuyên gia tâm lý và Phòng CTSV");
         assertThatThrownBy(() -> doctorMentalHealthService.getStudentDass21History("24520999", 2L, null, null))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> doctorMentalHealthService.getStudentMoodLogsForDoctor("24520999", 2L, null, null, null))
                 .isInstanceOf(AccessDeniedException.class);
 
         verifyNoInteractions(dass21ResultRepository, moodLogRepository);
+
+        // 4. Phòng CTSV (BAN_QUAN_LY) được phép xem Read-only hồ sơ tâm lý không ẩn danh (UC-13.C)
+        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(studentUser));
+        when(studentRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(studentEntity));
+        when(dass21ResultRepository.findByStudentIdWithStudentOrderByTestDateDesc(2L))
+                .thenReturn(List.of(newerTest));
+        when(moodLogRepository.findByStudentIdAndLogTimeRange(eq(2L), any(), any()))
+                .thenReturn(List.of(logDay1));
+
+        StudentMentalHealthHistoryResponse ctsvView = doctorMentalHealthService.getStudentMentalHealthHistory(
+                "admin", 2L, null, null, null
+        );
+        assertThat(ctsvView.getStudentInfo().getStudentCode()).isEqualTo("24520579");
+        assertThat(ctsvView.getTotalDass21Tests()).isEqualTo(1);
     }
 
     @Test

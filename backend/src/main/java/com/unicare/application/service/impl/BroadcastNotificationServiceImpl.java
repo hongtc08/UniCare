@@ -15,6 +15,7 @@ import com.unicare.domain.repository.FacultyRepository;
 import com.unicare.domain.repository.NotificationRecipientRepository;
 import com.unicare.domain.repository.NotificationRepository;
 import com.unicare.domain.repository.UserRepository;
+import com.unicare.infrastructure.notification.EmailNotificationSender;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,7 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
     private final UserRepository userRepository;
     private final FacultyRepository facultyRepository;
     private final Clock clock;
+    private EmailNotificationSender emailNotificationSender;
 
     @Autowired
     public BroadcastNotificationServiceImpl(
@@ -64,7 +66,8 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
                 notificationRecipientRepository,
                 userRepository,
                 facultyRepository,
-                Clock.system(VIETNAM_ZONE)
+                Clock.system(VIETNAM_ZONE),
+                null
         );
     }
 
@@ -75,11 +78,35 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
             FacultyRepository facultyRepository,
             Clock clock
     ) {
+        this(
+                notificationRepository,
+                notificationRecipientRepository,
+                userRepository,
+                facultyRepository,
+                clock,
+                null
+        );
+    }
+
+    public BroadcastNotificationServiceImpl(
+            NotificationRepository notificationRepository,
+            NotificationRecipientRepository notificationRecipientRepository,
+            UserRepository userRepository,
+            FacultyRepository facultyRepository,
+            Clock clock,
+            EmailNotificationSender emailNotificationSender
+    ) {
         this.notificationRepository = notificationRepository;
         this.notificationRecipientRepository = notificationRecipientRepository;
         this.userRepository = userRepository;
         this.facultyRepository = facultyRepository;
         this.clock = clock != null ? clock : Clock.system(VIETNAM_ZONE);
+        this.emailNotificationSender = emailNotificationSender;
+    }
+
+    @Autowired(required = false)
+    public void setEmailNotificationSender(EmailNotificationSender emailNotificationSender) {
+        this.emailNotificationSender = emailNotificationSender;
     }
 
     @Override
@@ -214,7 +241,13 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
                     .build());
         }
 
-        notificationRecipientRepository.saveAll(recipients);
+        List<NotificationRecipient> savedRecipients = notificationRecipientRepository.saveAll(recipients);
+        if (emailNotificationSender != null) {
+            List<NotificationRecipient> toSend = (savedRecipients != null && !savedRecipients.isEmpty())
+                    ? savedRecipients
+                    : recipients;
+            emailNotificationSender.sendNotificationEmailsAsync(saved, toSend);
+        }
         return recipients.size();
     }
 
@@ -271,9 +304,10 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
             }
 
             List<Faculty> foundFaculties = facultyRepository.findAllById(uniqueIds);
-            Set<Integer> foundIds = foundFaculties == null
-                    ? Set.of()
-                    : foundFaculties.stream().map(Faculty::getId).filter(Objects::nonNull).collect(Collectors.toSet());
+            Set<Integer> foundIds = foundFaculties.stream()
+                    .map(Faculty::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
             for (Integer id : uniqueIds) {
                 if (!foundIds.contains(id)) {
                     throw new ResourceNotFoundException("Không tìm thấy Khoa với ID: " + id);

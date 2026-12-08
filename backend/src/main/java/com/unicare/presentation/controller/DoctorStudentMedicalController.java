@@ -1,7 +1,6 @@
 /**
- * REST Controller cung cấp API tra cứu Hồ sơ Y tế Tổng hợp và Lịch sử Tâm lý (DASS-21 & Nhật ký Tâm trạng)
- * của Sinh viên phục vụ Bác sĩ / Chuyên gia tâm lý trong ca khám / tư vấn (/api/doctor/students).
- * Kiểm soát bảo mật: Chỉ Nhân viên y tế (NHAN_VIEN_Y_TE) mới được phép truy cập; chặn tuyệt đối Ban quản lý (BAN_QUAN_LY) và Sinh viên.
+ * REST Controller cung cấp API tra cứu Hồ sơ Tổng hợp và Lịch sử Tâm lý (DASS-21 & Nhật ký Tâm trạng)
+ * của Sinh viên phục vụ Chuyên gia tâm lý và Phòng CTSV (Read-only, không ẩn danh - UC-08, UC-13.C).
  */
 package com.unicare.presentation.controller;
 
@@ -29,7 +28,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/doctor/students")
-@PreAuthorize("hasRole('NHAN_VIEN_Y_TE')")
+@PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
 public class DoctorStudentMedicalController {
 
     private final HealthProfileService healthProfileService;
@@ -49,7 +48,7 @@ public class DoctorStudentMedicalController {
     }
 
     /**
-     * Tra cứu nhanh danh sách Sinh viên theo MSSV, Họ tên hoặc Mã/Tên lớp phục vụ Tiếp nhận khẩn cấp / cấp cứu.
+     * Tra cứu sinh viên phục vụ xem hồ sơ tư vấn cho Chuyên gia tâm lý & Phòng CTSV (UC-08, UC-13.C).
      * GET /api/doctor/students/search?keyword=...
      */
     @GetMapping("/search")

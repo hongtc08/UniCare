@@ -95,6 +95,12 @@ public class Shift {
         if (this.bookedSlots == null) {
             this.bookedSlots = 0;
         }
+        if (this.maxSlots == null) {
+            this.maxSlots = 1;
+        }
+        if (this.shiftType == null) {
+            this.shiftType = ServiceType.TU_VAN_TAM_LY;
+        }
         if (this.status == null) {
             this.status = ShiftStatus.OPEN;
         }

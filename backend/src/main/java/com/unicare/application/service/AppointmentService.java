@@ -7,6 +7,7 @@ import com.unicare.application.dto.response.AppointmentResponse;
 import com.unicare.domain.enums.ServiceType;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -77,4 +78,17 @@ public interface AppointmentService {
      * @return Thông tin chi tiết lịch hẹn
      */
     AppointmentResponse getAppointmentById(Long appointmentId, String currentUsername);
+
+    /**
+     * Phòng CTSV / Ban quản lý giám sát toàn bộ lịch hẹn toàn trường với bộ lọc đa tiêu chí (UC-13.A).
+     */
+    List<AppointmentResponse> getAdminAppointments(
+            String currentUsername,
+            String keyword,
+            Long doctorId,
+            Integer facultyId,
+            LocalDate date,
+            LocalTime startTime,
+            String status
+    );
 }

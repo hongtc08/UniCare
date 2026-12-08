@@ -162,14 +162,9 @@ public class DoctorMentalHealthServiceImpl implements DoctorMentalHealthService 
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy tài khoản đang đăng nhập: " + currentUsername));
 
-        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
+        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE && currentUser.getRole() != Role.BAN_QUAN_LY) {
             throw new AccessDeniedException(
-                    "Ban quản lý không được phép truy cập lịch sử DASS-21 và nhật ký tâm trạng cá nhân của sinh viên");
-        }
-
-        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE) {
-            throw new AccessDeniedException(
-                    "Chỉ Bác sĩ / Chuyên gia tâm lý mới có quyền tra cứu lịch sử DASS-21 và nhật ký tâm trạng của sinh viên");
+                    "Chỉ Chuyên gia tâm lý và Phòng CTSV mới có quyền tra cứu lịch sử DASS-21 và nhật ký tâm trạng của sinh viên");
         }
 
         if (targetStudentId == null) {

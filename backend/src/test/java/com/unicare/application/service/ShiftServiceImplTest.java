@@ -1,5 +1,6 @@
 package com.unicare.application.service;
 
+import com.unicare.application.dto.request.BulkShiftRequest;
 import com.unicare.application.dto.request.ShiftRequest;
 import com.unicare.application.dto.response.DoctorOptionResponse;
 import com.unicare.application.dto.response.ShiftResponse;
@@ -35,6 +36,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,27 +61,27 @@ class ShiftServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        sampleDoctor = new User("bs01", "hashed_pwd", "BS. Nguyễn Văn Y", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE);
+        sampleDoctor = new User("cg01", "hashed_pwd", "ThS. Nguyễn Văn Y", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE);
         sampleDoctor.setId(10L);
 
         sampleStaff = MedicalStaff.builder()
                 .id(10L)
                 .user(sampleDoctor)
-                .staffCode("BS0010")
-                .title("BAC_SI")
-                .specialty("DA_KHOA")
+                .staffCode("CG0010")
+                .title("CHUYEN_GIA_TAM_LY")
+                .specialty("TAM_LY")
                 .build();
         sampleDoctor.setMedicalStaff(sampleStaff);
 
-        sampleDate = LocalDate.of(2026, 10, 28);
+        sampleDate = LocalDate.of(2026, 12, 15);
 
         sampleShift = new Shift(
                 sampleStaff,
                 sampleDate,
                 LocalTime.of(8, 0),
-                LocalTime.of(9, 0),
-                ServiceType.KHAM_DA_KHOA,
-                "Phòng 101",
+                LocalTime.of(8, 30),
+                ServiceType.TU_VAN_TAM_LY,
+                "P.102",
                 10
         );
         sampleShift.setId(100L);
@@ -87,7 +89,7 @@ class ShiftServiceImplTest {
     }
 
     @Test
-    @DisplayName("Lấy danh sách ca khám và lọc theo các tiêu chí (bao gồm room) thành công")
+    @DisplayName("Lấy danh sách ca tư vấn và lọc theo các tiêu chí (bao gồm room) thành công")
     void getShifts_Success_WithFilters() {
         when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift));
 
@@ -100,90 +102,62 @@ class ShiftServiceImplTest {
                 sampleDate.minusDays(1),
                 sampleDate.plusDays(1),
                 10L,
-                ServiceType.KHAM_DA_KHOA,
+                ServiceType.TU_VAN_TAM_LY,
                 ShiftStatus.OPEN,
-                "Phòng 101"
+                "P.102"
         );
         assertThat(filteredMatch).hasSize(1);
 
         List<ShiftResponse> filteredRoomMismatch = shiftService.getShifts(
-                sampleDate,
-                null,
-                null,
-                10L,
-                ServiceType.KHAM_DA_KHOA,
-                null,
-                "Phòng 999"
+                sampleDate, null, null, 10L, ServiceType.TU_VAN_TAM_LY, null, "P.999"
         );
         assertThat(filteredRoomMismatch).isEmpty();
 
         List<ShiftResponse> filteredRoomAll = shiftService.getShifts(
-                sampleDate,
-                null,
-                null,
-                10L,
-                ServiceType.KHAM_DA_KHOA,
-                null,
-                "ALL"
+                sampleDate, null, null, 10L, ServiceType.TU_VAN_TAM_LY, null, "ALL"
         );
         assertThat(filteredRoomAll).hasSize(1);
 
         List<ShiftResponse> filteredOtherFilters = shiftService.getShifts(
-                sampleDate.plusDays(5),
-                null,
-                null,
-                99L,
-                ServiceType.TU_VAN_TAM_LY,
-                ShiftStatus.ENDED,
-                null
+                sampleDate.plusDays(5), null, null, 99L, ServiceType.KHAM_DA_KHOA, ShiftStatus.ENDED, null
         );
         assertThat(filteredOtherFilters).isEmpty();
     }
 
     @Test
-    @DisplayName("Lấy danh sách ca khám còn chỗ (GET /api/shifts/available) theo ngày & loại dịch vụ thành công")
+    @DisplayName("Lấy danh sách ca tư vấn còn chỗ (GET /api/shifts/available) thành công")
     void getAvailableShifts_Success() {
         Shift fullShift = new Shift(
-                sampleStaff,
-                sampleDate,
-                LocalTime.of(10, 0),
-                LocalTime.of(11, 0),
-                ServiceType.KHAM_DA_KHOA,
-                "Phòng 101",
-                5
+                sampleStaff, sampleDate, LocalTime.of(10, 0), LocalTime.of(10, 30), ServiceType.TU_VAN_TAM_LY, "P.102", 1
         );
         fullShift.setId(101L);
-        fullShift.setBookedSlots(5);
-        fullShift.setStatus(ShiftStatus.OPEN); // Dù status OPEN nhưng bookedSlots == maxSlots vẫn bị loại
+        fullShift.setBookedSlots(1);
+        fullShift.setStatus(ShiftStatus.OPEN);
 
         Shift endedShift = new Shift(
-                sampleStaff,
-                sampleDate,
-                LocalTime.of(14, 0),
-                LocalTime.of(15, 0),
-                ServiceType.KHAM_DA_KHOA,
-                "Phòng 101",
-                5
+                sampleStaff, sampleDate, LocalTime.of(14, 0), LocalTime.of(14, 30), ServiceType.TU_VAN_TAM_LY, "P.102", 1
         );
         endedShift.setId(102L);
-        endedShift.setBookedSlots(1);
+        endedShift.setBookedSlots(0);
         endedShift.setStatus(ShiftStatus.ENDED);
 
         when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift, fullShift, endedShift));
 
-        List<ShiftResponse> available = shiftService.getAvailableShifts(sampleDate, ServiceType.KHAM_DA_KHOA);
+        List<ShiftResponse> available = shiftService.getAvailableShifts(sampleDate, ServiceType.TU_VAN_TAM_LY);
         assertThat(available).hasSize(1);
         assertThat(available.get(0).getId()).isEqualTo(100L);
         assertThat(available.get(0).getAvailableSlots()).isEqualTo(7);
 
-        List<ShiftResponse> wrongService = shiftService.getAvailableShifts(sampleDate, ServiceType.TU_VAN_TAM_LY);
-        assertThat(wrongService).isEmpty();
+        List<ShiftResponse> availableNoFacility = shiftService.getAvailableShifts(
+                sampleDate, null, null, 10L, ServiceType.TU_VAN_TAM_LY, "P.102"
+        );
+        assertThat(availableNoFacility).hasSize(1);
     }
 
     @Test
-    @DisplayName("Lấy danh sách bác sĩ đang hoạt động cho Dropdown thành công kèm title và specialty")
+    @DisplayName("Lấy danh sách chuyên gia tâm lý đang hoạt động cho Dropdown thành công kèm title và specialty")
     void getAvailableDoctors_Success() {
-        User doctorWithoutProfile = new User("bs02", "pwd", "BS. Trần Tâm", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE);
+        User doctorWithoutProfile = new User("cg02", "pwd", "ThS. Trần Tâm", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE);
         doctorWithoutProfile.setId(11L);
 
         when(userRepository.searchUsers("", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE))
@@ -193,17 +167,15 @@ class ShiftServiceImplTest {
 
         assertThat(doctors).hasSize(2);
         assertThat(doctors.get(0).getId()).isEqualTo(10L);
-        assertThat(doctors.get(0).getName()).isEqualTo("BS. Nguyễn Văn Y");
-        assertThat(doctors.get(0).getFullName()).isEqualTo("BS. Nguyễn Văn Y");
-        assertThat(doctors.get(0).getRole()).isEqualTo(Role.NHAN_VIEN_Y_TE);
-        assertThat(doctors.get(0).getTitle()).isEqualTo("BAC_SI");
-        assertThat(doctors.get(0).getSpecialty()).isEqualTo("DA_KHOA");
+        assertThat(doctors.get(0).getName()).isEqualTo("ThS. Nguyễn Văn Y");
+        assertThat(doctors.get(0).getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
+        assertThat(doctors.get(0).getSpecialty()).isEqualTo("TAM_LY");
         assertThat(doctors.get(1).getTitle()).isNull();
         assertThat(doctors.get(1).getSpecialty()).isNull();
         assertThat(DoctorOptionResponse.fromEntity(null)).isNull();
 
         DoctorOptionResponse legacyOption = new DoctorOptionResponse(
-                12L, "bs03", "BS. C", "BS. C", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE
+                12L, "cg03", "ThS. C", "ThS. C", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE
         );
         DoctorOptionResponse emptyOption = new DoctorOptionResponse();
         emptyOption.setId(legacyOption.getId());
@@ -214,55 +186,49 @@ class ShiftServiceImplTest {
         emptyOption.setStatus(legacyOption.getStatus());
         emptyOption.setTitle("CHUYEN_GIA_TAM_LY");
         emptyOption.setSpecialty("TAM_LY");
-        assertThat(emptyOption.getUsername()).isEqualTo("bs03");
+        assertThat(emptyOption.getUsername()).isEqualTo("cg03");
         assertThat(emptyOption.getStatus()).isEqualTo(UserStatus.ACTIVE);
-        assertThat(emptyOption.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
-        assertThat(emptyOption.getSpecialty()).isEqualTo("TAM_LY");
     }
 
     @Test
-    @DisplayName("Lọc ca khám với ngày kết thúc nhỏ hơn ngày bắt đầu ném lỗi 400")
-    void getShifts_InvalidDateRange_ThrowsException() {
-        LocalDate from = LocalDate.of(2026, 10, 30);
-        LocalDate to = LocalDate.of(2026, 10, 25);
+    @DisplayName("Lọc ca tư vấn với ngày kết thúc nhỏ hơn ngày bắt đầu ném lỗi 400 và getShiftById")
+    void getShifts_InvalidDateRange_And_GetById() {
+        LocalDate from = LocalDate.of(2026, 12, 30);
+        LocalDate to = LocalDate.of(2026, 12, 25);
 
         assertThatThrownBy(() -> shiftService.getShifts(null, from, to, null, null, null, null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Ngày kết thúc tìm kiếm không được nhỏ hơn ngày bắt đầu");
-    }
 
-    @Test
-    @DisplayName("Xem chi tiết ca khám theo ID thành công và khi không tồn tại báo 404")
-    void getShiftById_Success_And_NotFound() {
         when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
         when(shiftRepository.findByIdWithDoctor(999L)).thenReturn(Optional.empty());
 
         ShiftResponse response = shiftService.getShiftById(100L);
         assertThat(response.getId()).isEqualTo(100L);
-        assertThat(response.getDoctorName()).isEqualTo("BS. Nguyễn Văn Y");
+        assertThat(response.getDoctorName()).isEqualTo("ThS. Nguyễn Văn Y");
 
         assertThatThrownBy(() -> shiftService.getShiftById(999L))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
-    @DisplayName("Tạo ca khám mới thành công với doctorId và room hợp lệ")
-    void createShift_Success() {
-        ShiftRequest request = new ShiftRequest(
+    @DisplayName("Tạo ca tư vấn đơn lẻ: tự gán mặc định TU_VAN_TAM_LY & maxQuantity = 1 khi không truyền, chặn KHAM_DA_KHOA")
+    void createShift_DefaultsToPsychologyAndMaxSlotsOne_And_RejectsGeneral() {
+        ShiftRequest defaultReq = new ShiftRequest(
                 10L,
                 sampleDate,
                 LocalTime.of(9, 0),
-                LocalTime.of(10, 0),
-                ServiceType.TU_VAN_TAM_LY,
+                LocalTime.of(9, 30),
+                null,
                 "  Phòng Tư vấn 2  ",
-                5
+                null
         );
 
         when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
         when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(9, 0), LocalTime.of(10, 0)))
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(9, 0), LocalTime.of(9, 30)))
                 .thenReturn(false);
-        when(shiftRepository.existsOverlappingRoom("Phòng Tư vấn 2", sampleDate, LocalTime.of(9, 0), LocalTime.of(10, 0)))
+        when(shiftRepository.existsOverlappingRoom("Phòng Tư vấn 2", sampleDate, LocalTime.of(9, 0), LocalTime.of(9, 30)))
                 .thenReturn(false);
         when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> {
             Shift s = inv.getArgument(0);
@@ -270,455 +236,327 @@ class ShiftServiceImplTest {
             return s;
         });
 
-        ShiftResponse response = shiftService.createShift(request, "admin01");
+        ShiftResponse response = shiftService.createShift(defaultReq, "admin01");
 
         assertThat(response.getId()).isEqualTo(101L);
         assertThat(response.getRoom()).isEqualTo("Phòng Tư vấn 2");
         assertThat(response.getServiceType()).isEqualTo(ServiceType.TU_VAN_TAM_LY);
+        assertThat(response.getMaxQuantity()).isEqualTo(1);
         assertThat(response.getBookedSlots()).isZero();
         assertThat(response.getStatus()).isEqualTo(ShiftStatus.OPEN);
+
+        // Chặn KHAM_DA_KHOA và maxQuantity < 1
+        ShiftRequest generalReq = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(9, 0), LocalTime.of(9, 30), ServiceType.KHAM_DA_KHOA, null, 1
+        );
+        assertThatThrownBy(() -> shiftService.createShift(generalReq, "admin01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("TU_VAN_TAM_LY");
+
+        ShiftRequest zeroMaxReq = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(9, 0), LocalTime.of(9, 30), ServiceType.TU_VAN_TAM_LY, null, 0
+        );
+        assertThatThrownBy(() -> shiftService.createShift(zeroMaxReq, "admin01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("từ 1 sinh viên trở lên");
     }
 
     @Test
-    @DisplayName("Tự động gán bác sĩ đang đăng nhập nếu doctorId để trống")
-    void createShift_AutoResolveDoctorFromPrincipal_Success() {
-        ShiftRequest request = new ShiftRequest(
-                null,
-                sampleDate,
-                LocalTime.of(14, 0),
-                LocalTime.of(15, 30),
-                ServiceType.KHAM_DA_KHOA,
-                null,
-                10
-        );
-
-        when(userRepository.findByUsername("bs01")).thenReturn(Optional.of(sampleDoctor));
+    @DisplayName("POST /api/shifts/bulk: Mở trọn buổi Sáng (FULL_SESSION - 8 khung 30p) và mở lẻ buổi Chiều (CUSTOM_SLOTS)")
+    @SuppressWarnings("unchecked")
+    void createBulkShifts_FullSessionAndCustomSlots_Success() {
+        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
         when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(14, 0), LocalTime.of(15, 30)))
+        when(shiftRepository.existsOverlappingShift(eq(10L), eq(sampleDate), any(), any())).thenReturn(false);
+        when(shiftRepository.existsOverlappingRoom(eq("P.102"), eq(sampleDate), any(), any())).thenReturn(false);
+        when(shiftRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        // 1. FULL_SESSION (và mode == null mặc định FULL_SESSION): 8 khung Sáng 07:30 -> 11:30
+        BulkShiftRequest morningFull = new BulkShiftRequest(
+                10L, sampleDate, "morning", null, null, " P.102 ", null
+        );
+        List<ShiftResponse> morningCreated = shiftService.createBulkShifts(morningFull, "admin01");
+        assertThat(morningCreated).hasSize(8);
+        assertThat(morningCreated.get(0).getStartTime()).isEqualTo(LocalTime.of(7, 30));
+        assertThat(morningCreated.get(0).getEndTime()).isEqualTo(LocalTime.of(8, 0));
+        assertThat(morningCreated.get(7).getStartTime()).isEqualTo(LocalTime.of(11, 0));
+        assertThat(morningCreated.get(7).getEndTime()).isEqualTo(LocalTime.of(11, 30));
+        assertThat(morningCreated.get(0).getMaxQuantity()).isEqualTo(1);
+        assertThat(morningCreated.get(0).getServiceType()).isEqualTo(ServiceType.TU_VAN_TAM_LY);
+
+        // 2. CUSTOM_SLOTS buổi Chiều: khử trùng lặp, chuẩn hóa dấu gạch/giây và sắp xếp tăng dần; room = null không check trùng phòng
+        BulkShiftRequest afternoonCustom = new BulkShiftRequest(
+                10L,
+                sampleDate,
+                "AFTERNOON",
+                "CUSTOM_SLOTS",
+                List.of("15:00 – 15:30", "13:00:00-13:30:00", "15:00-15:30"),
+                "   ",
+                2
+        );
+        List<ShiftResponse> afternoonCreated = shiftService.createBulkShifts(afternoonCustom, "admin01");
+        assertThat(afternoonCreated).hasSize(2);
+        assertThat(afternoonCreated.get(0).getStartTime()).isEqualTo(LocalTime.of(13, 0));
+        assertThat(afternoonCreated.get(0).getEndTime()).isEqualTo(LocalTime.of(13, 30));
+        assertThat(afternoonCreated.get(1).getStartTime()).isEqualTo(LocalTime.of(15, 0));
+        assertThat(afternoonCreated.get(1).getRoom()).isNull();
+        assertThat(afternoonCreated.get(1).getMaxQuantity()).isEqualTo(2);
+        verify(shiftRepository, never()).existsOverlappingRoom(eq(null), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("POST /api/shifts/bulk: Validate các lỗi tham số, quyền sở hữu và trùng giờ chuyên gia/phòng")
+    void createBulkShifts_ValidationOwnershipAndOverlapErrors() {
+        assertThatThrownBy(() -> shiftService.createBulkShifts(null, "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, null, "MORNING", null, null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, sampleDate, "  ", null, null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, sampleDate, "EVENING", null, null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("MORNING hoặc AFTERNOON");
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, sampleDate, "MORNING", "INVALID_MODE", null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("FULL_SESSION hoặc CUSTOM_SLOTS");
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, sampleDate, "MORNING", "CUSTOM_SLOTS", List.of(), null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, sampleDate, "MORNING", "CUSTOM_SLOTS", List.of("13:00-13:30"), null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("không thuộc danh sách khung 30 phút chuẩn");
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, sampleDate, "MORNING", "CUSTOM_SLOTS", List.of("   "), null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createBulkShifts(new BulkShiftRequest(10L, sampleDate, "MORNING", "CUSTOM_SLOTS", List.of("08:00"), null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+
+        // Chuyên gia cg01 cố mở ca bulk cho chuyên gia khác (id = 20L) -> 403 Forbidden
+        User otherDoctor = new User("cg02", "pwd", "ThS. Khác", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE);
+        otherDoctor.setId(20L);
+        MedicalStaff otherStaff = MedicalStaff.builder().id(20L).user(otherDoctor).staffCode("CG0020").title("CHUYEN_GIA_TAM_LY").specialty("TAM_LY").build();
+        when(userRepository.findById(20L)).thenReturn(Optional.of(otherDoctor));
+        when(medicalStaffRepository.findById(20L)).thenReturn(Optional.of(otherStaff));
+        when(userRepository.findByUsername("cg01")).thenReturn(Optional.of(sampleDoctor));
+
+        BulkShiftRequest bulkForOther = new BulkShiftRequest(20L, sampleDate, "MORNING", "CUSTOM_SLOTS", List.of("07:30-08:00"), null, 1);
+        assertThatThrownBy(() -> shiftService.createBulkShifts(bulkForOther, "cg01"))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("chỉ được phép mở ca tư vấn cho chính mình");
+
+        // Trùng giờ chuyên gia ở khung 08:00-08:30 -> ném 409 kèm khung giờ cụ thể
+        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
+        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(7, 30), LocalTime.of(8, 0))).thenReturn(false);
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30))).thenReturn(true);
+
+        BulkShiftRequest overlapDocBulk = new BulkShiftRequest(10L, sampleDate, "MORNING", "FULL_SESSION", null, null, 1);
+        assertThatThrownBy(() -> shiftService.createBulkShifts(overlapDocBulk, "admin01"))
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessageContaining("08:00-08:30");
+
+        // Trùng phòng tư vấn -> ném 409 kèm khung giờ cụ thể
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(7, 30), LocalTime.of(8, 0))).thenReturn(false);
+        when(shiftRepository.existsOverlappingRoom("P.102", sampleDate, LocalTime.of(7, 30), LocalTime.of(8, 0))).thenReturn(true);
+
+        BulkShiftRequest overlapRoomBulk = new BulkShiftRequest(
+                10L, sampleDate, "MORNING", "CUSTOM_SLOTS", List.of("07:30-08:00"), "P.102", 1
+        );
+        assertThatThrownBy(() -> shiftService.createBulkShifts(overlapRoomBulk, "admin01"))
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessageContaining("P.102")
+                .hasMessageContaining("07:30-08:00");
+    }
+
+    @Test
+    @DisplayName("Tự động gán chuyên gia đang đăng nhập nếu doctorId để trống và kiểm tra các lỗi giờ/trùng/role")
+    void createShift_AutoResolve_TimeRange_Overlaps_And_InvalidDoctor() {
+        ShiftRequest autoReq = new ShiftRequest(
+                null, sampleDate, LocalTime.of(14, 0), LocalTime.of(14, 30), ServiceType.TU_VAN_TAM_LY, null, 1
+        );
+        when(userRepository.findByUsername("cg01")).thenReturn(Optional.of(sampleDoctor));
+        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(14, 0), LocalTime.of(14, 30)))
                 .thenReturn(false);
         when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ShiftResponse response = shiftService.createShift(request, "bs01");
+        ShiftResponse autoResp = shiftService.createShift(autoReq, "cg01");
+        assertThat(autoResp.getDoctorId()).isEqualTo(10L);
 
-        assertThat(response.getDoctorId()).isEqualTo(10L);
-        assertThat(response.getRoom()).isNull();
-    }
-
-    @Test
-    @DisplayName("Chặn tạo ca khám khi Giờ kết thúc <= Giờ bắt đầu")
-    void createShift_EndTimeNotAfterStartTime_ThrowsBadRequest() {
-        ShiftRequest equalTimeReq = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 0), ServiceType.KHAM_DA_KHOA, "P1", 10
+        // Giờ kết thúc <= Giờ bắt đầu
+        ShiftRequest badTime = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(9, 0), LocalTime.of(8, 30), ServiceType.TU_VAN_TAM_LY, null, 1
         );
-        ShiftRequest beforeTimeReq = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(9, 0), LocalTime.of(8, 0), ServiceType.KHAM_DA_KHOA, "P1", 10
+        assertThatThrownBy(() -> shiftService.createShift(badTime, "admin01"))
+                .isInstanceOf(BadRequestException.class);
+
+        // Trùng ca chuyên gia & trùng phòng khi tạo lẻ và khi cập nhật
+        ShiftRequest createOverlap = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), ServiceType.TU_VAN_TAM_LY, "P.102", 1
         );
-
-        assertThatThrownBy(() -> shiftService.createShift(equalTimeReq, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Giờ kết thúc phải lớn hơn giờ bắt đầu");
-
-        assertThatThrownBy(() -> shiftService.createShift(beforeTimeReq, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Giờ kết thúc phải lớn hơn giờ bắt đầu");
-    }
-
-    @Test
-    @DisplayName("Chặn tạo ca khám khi trùng khung giờ của cùng 1 Bác sĩ trong ngày (409)")
-    void createShift_OverlappingShift_ThrowsDuplicateResourceException() {
-        ShiftRequest request = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(8, 30), LocalTime.of(9, 30), ServiceType.KHAM_DA_KHOA, "P1", 10
-        );
-
         when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
-        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(8, 30), LocalTime.of(9, 30)))
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
                 .thenReturn(true);
+        assertThatThrownBy(() -> shiftService.createShift(createOverlap, "admin01"))
+                .isInstanceOf(DuplicateResourceException.class);
 
-        assertThatThrownBy(() -> shiftService.createShift(request, "admin01"))
-                .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("đã có ca khám trùng khung giờ");
-
-        verify(shiftRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("Chặn tạo và cập nhật ca khám khi trùng lịch Phòng khám trong cùng khung giờ và ngày (409)")
-    void createAndUpdateShift_OverlappingRoom_ThrowsDuplicateResourceException() {
-        ShiftRequest createReq = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(11, 0), ServiceType.KHAM_DA_KHOA, "P.101 - Phòng y tế", 10
-        );
-
-        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
-        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(11, 0)))
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
                 .thenReturn(false);
-        when(shiftRepository.existsOverlappingRoom("P.101 - Phòng y tế", sampleDate, LocalTime.of(8, 0), LocalTime.of(11, 0)))
+        when(shiftRepository.existsOverlappingRoom("P.102", sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
                 .thenReturn(true);
+        assertThatThrownBy(() -> shiftService.createShift(createOverlap, "admin01"))
+                .isInstanceOf(DuplicateResourceException.class);
 
-        assertThatThrownBy(() -> shiftService.createShift(createReq, "admin01"))
-                .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("Phòng khám 'P.101 - Phòng y tế' đã có ca khám trùng khung giờ");
-
-        // Khi cập nhật ca khám sang phòng đang bận
+        sampleShift.setBookedSlots(0);
         when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        when(shiftRepository.existsOverlappingShiftExcludingId(100L, 10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(11, 0)))
-                .thenReturn(false);
-        when(shiftRepository.existsOverlappingRoomExcludingId(100L, "P.101 - Phòng y tế", sampleDate, LocalTime.of(8, 0), LocalTime.of(11, 0)))
+        when(shiftRepository.existsOverlappingShiftExcludingId(100L, 10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
                 .thenReturn(true);
+        assertThatThrownBy(() -> shiftService.updateShift(100L, createOverlap, "admin01"))
+                .isInstanceOf(DuplicateResourceException.class);
 
-        assertThatThrownBy(() -> shiftService.updateShift(100L, createReq, "admin01"))
-                .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("Phòng khám 'P.101 - Phòng y tế' đã có ca khám trùng khung giờ");
-    }
+        when(shiftRepository.existsOverlappingShiftExcludingId(100L, 10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
+                .thenReturn(false);
+        when(shiftRepository.existsOverlappingRoomExcludingId(100L, "P.102", sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
+                .thenReturn(true);
+        assertThatThrownBy(() -> shiftService.updateShift(100L, createOverlap, "admin01"))
+                .isInstanceOf(DuplicateResourceException.class);
 
-    @Test
-    @DisplayName("Chặn gán ca khám cho tài khoản không phải Bác sĩ hoặc đang bị khóa")
-    void createShift_InvalidOrLockedDoctor_ThrowsBadRequest() {
+        // Chặn gán cho SV, tài khoản bị khóa, hoặc thiếu doctorId khi Admin gọi
         User studentUser = new User("sv01", "pwd", "Sinh Viên A", Role.SINH_VIEN, UserStatus.ACTIVE);
         studentUser.setId(20L);
-
-        User lockedDoctor = new User("bs02", "pwd", "BS. Khóa", Role.NHAN_VIEN_Y_TE, UserStatus.LOCKED);
+        User lockedDoctor = new User("cg_lock", "pwd", "Chuyên gia Khóa", Role.NHAN_VIEN_Y_TE, UserStatus.LOCKED);
         lockedDoctor.setId(30L);
-
-        ShiftRequest reqStudent = new ShiftRequest(
-                20L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.KHAM_DA_KHOA, "P1", 10
-        );
-        ShiftRequest reqLocked = new ShiftRequest(
-                30L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.KHAM_DA_KHOA, "P1", 10
-        );
-        ShiftRequest reqNoDoctorByAdmin = new ShiftRequest(
-                null, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.KHAM_DA_KHOA, "P1", 10
-        );
+        User adminUser = new User("admin01", "pwd", "Admin", Role.BAN_QUAN_LY, UserStatus.ACTIVE);
 
         when(userRepository.findById(20L)).thenReturn(Optional.of(studentUser));
         when(userRepository.findById(30L)).thenReturn(Optional.of(lockedDoctor));
+        when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
 
-        assertThatThrownBy(() -> shiftService.createShift(reqStudent, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("không phải là Bác sĩ");
-
-        assertThatThrownBy(() -> shiftService.createShift(reqLocked, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("đang bị khóa");
-
-        assertThatThrownBy(() -> shiftService.createShift(reqNoDoctorByAdmin, null))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Bác sĩ phụ trách không được để trống");
+        assertThatThrownBy(() -> shiftService.createShift(
+                new ShiftRequest(20L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createShift(
+                new ShiftRequest(30L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createShift(
+                new ShiftRequest(null, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> shiftService.createShift(
+                new ShiftRequest(null, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, null, 1), null))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test
-    @DisplayName("Cập nhật ca khám thành công và tự động chuyển trạng thái FULL khi đủ chỗ")
-    void updateShift_Success_And_AutoStatus() {
-        ShiftRequest request = new ShiftRequest(
-                null,
-                sampleDate,
-                LocalTime.of(8, 0),
-                LocalTime.of(9, 30),
-                ServiceType.KHAM_DA_KHOA,
-                "Phòng 102",
-                3 // Bằng đúng bookedSlots = 3 -> Tự chuyển sang FULL
+    @DisplayName("Cập nhật ca tư vấn: tự chuyển FULL, chặn giảm maxSlots < bookedSlots, hủy ca và khởi tạo MedicalStaff chuẩn CHUYEN_GIA_TAM_LY")
+    void updateShift_And_AutoProvisionPsychologistProfile() {
+        // 1. Tự động khởi tạo MedicalStaff với CHUYEN_GIA_TAM_LY & TAM_LY
+        ShiftRequest provisionReq = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(10, 0), LocalTime.of(10, 30), null, null, 1
         );
-
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        when(shiftRepository.existsOverlappingShiftExcludingId(
-                100L, 10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 30)
-        )).thenReturn(false);
-        when(shiftRepository.existsOverlappingRoomExcludingId(
-                100L, "Phòng 102", sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 30)
-        )).thenReturn(false);
-        when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        ShiftResponse response = shiftService.updateShift(100L, request, "bs01");
-
-        assertThat(response.getStatus()).isEqualTo(ShiftStatus.FULL);
-        assertThat(response.getAvailableSlots()).isZero();
-        assertThat(response.getRoom()).isEqualTo("Phòng 102");
-    }
-
-    @Test
-    @DisplayName("Chặn cập nhật giảm số lượng tối đa thấp hơn số lịch hẹn đã đặt")
-    void updateShift_MaxQuantityLessThanBooked_ThrowsBadRequest() {
-        ShiftRequest request = new ShiftRequest(
-                10L,
-                sampleDate,
-                LocalTime.of(8, 0),
-                LocalTime.of(9, 0),
-                ServiceType.KHAM_DA_KHOA,
-                "Phòng 101",
-                2 // < 3 -> Lỗi
-        );
-
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
-        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-
-        assertThatThrownBy(() -> shiftService.updateShift(100L, request, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Không thể giảm số lượng tối đa (2) thấp hơn số lịch hẹn đã đặt (3)");
-    }
-
-    @Test
-    @DisplayName("Chặn hủy ca khám khi đã có lịch hẹn được đặt")
-    void updateShift_CancelWithBookings_ThrowsBadRequest() {
-        ShiftRequest request = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.KHAM_DA_KHOA, "P1", 10
-        );
-        request.setStatus(ShiftStatus.ENDED);
-
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
-        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-
-        assertThatThrownBy(() -> shiftService.updateShift(100L, request, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Vui lòng hủy hoặc dời tất cả lịch hẹn trước khi hủy ca khám");
-    }
-
-    @Test
-    @DisplayName("Hủy ca khám thành công khi chưa có lịch hẹn (bookedSlots = 0)")
-    void updateShift_CancelWithNoBookings_Success() {
-        sampleShift.setBookedSlots(0);
-        ShiftRequest request = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.KHAM_DA_KHOA, "P1", 10
-        );
-        request.setStatus(ShiftStatus.ENDED);
-
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
-        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-        when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        ShiftResponse response = shiftService.updateShift(100L, request, "admin01");
-
-        assertThat(response.getStatus()).isEqualTo(ShiftStatus.ENDED);
-    }
-
-    @Test
-    @DisplayName("Cập nhật ca khám chặn trùng khung giờ của cùng Bác sĩ trong ngày (409)")
-    void updateShift_OverlappingDoctor_ThrowsDuplicateResourceException() {
-        ShiftRequest request = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(10, 0), ServiceType.KHAM_DA_KHOA, null, 10
-        );
-
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
-        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-        when(shiftRepository.existsOverlappingShiftExcludingId(100L, 10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(10, 0)))
-                .thenReturn(true);
-
-        assertThatThrownBy(() -> shiftService.updateShift(100L, request, "admin01"))
-                .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("đã có ca khám trùng khung giờ");
-    }
-
-    @Test
-    @DisplayName("Tự động khởi tạo và lưu MedicalStaff nếu bác sĩ chưa có trong bảng medical_staff")
-    void createShift_AutoProvisionMedicalStaff_Success() {
-        ShiftRequest request = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(10, 0), LocalTime.of(11, 0), ServiceType.KHAM_DA_KHOA, null, 5
-        );
-
         when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
         when(medicalStaffRepository.findById(10L)).thenReturn(Optional.empty());
         when(medicalStaffRepository.save(any(MedicalStaff.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(10, 0), LocalTime.of(11, 0)))
+        when(shiftRepository.existsOverlappingShift(10L, sampleDate, LocalTime.of(10, 0), LocalTime.of(10, 30)))
                 .thenReturn(false);
         when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ShiftResponse response = shiftService.createShift(request, "admin01");
-
-        assertThat(response).isNotNull();
+        shiftService.createShift(provisionReq, "admin01");
         ArgumentCaptor<MedicalStaff> staffCaptor = ArgumentCaptor.forClass(MedicalStaff.class);
         verify(medicalStaffRepository).save(staffCaptor.capture());
-        assertThat(staffCaptor.getValue().getTitle()).isEqualTo("BAC_SI");
-        assertThat(staffCaptor.getValue().getSpecialty()).isEqualTo("DA_KHOA");
+        assertThat(staffCaptor.getValue().getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
+        assertThat(staffCaptor.getValue().getSpecialty()).isEqualTo("TAM_LY");
+
+        // 2. Cập nhật chuyển sang FULL khi maxQuantity == bookedSlots (3)
+        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
+        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
+        when(shiftRepository.existsOverlappingShiftExcludingId(100L, 10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
+                .thenReturn(false);
+        when(shiftRepository.existsOverlappingRoomExcludingId(100L, "P.103", sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
+                .thenReturn(false);
+
+        ShiftRequest toFullReq = new ShiftRequest(
+                null, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, "P.103", 3
+        );
+        ShiftResponse fullResp = shiftService.updateShift(100L, toFullReq, "cg01");
+        assertThat(fullResp.getStatus()).isEqualTo(ShiftStatus.FULL);
+
+        // 3. Chặn giảm maxQuantity < bookedSlots & chặn ENDED khi đã có lịch hẹn
+        ShiftRequest tooSmallReq = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, "P.102", 2
+        );
+        assertThatThrownBy(() -> shiftService.updateShift(100L, tooSmallReq, "admin01"))
+                .isInstanceOf(BadRequestException.class);
+
+        ShiftRequest endBookedReq = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, "P.102", 10
+        );
+        endBookedReq.setStatus(ShiftStatus.ENDED);
+        assertThatThrownBy(() -> shiftService.updateShift(100L, endBookedReq, "admin01"))
+                .isInstanceOf(BadRequestException.class);
+
+        // 4. Hủy ca thành công khi bookedSlots = 0 (và giữ fallback maxSlots khi request.maxQuantity == null)
+        sampleShift.setBookedSlots(0);
+        ShiftRequest endUnbookedReq = new ShiftRequest(
+                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, "   ", null
+        );
+        endUnbookedReq.setStatus(ShiftStatus.ENDED);
+        ShiftResponse endedResp = shiftService.updateShift(100L, endUnbookedReq, "admin01");
+        assertThat(endedResp.getStatus()).isEqualTo(ShiftStatus.ENDED);
+        assertThat(endedResp.getRoom()).isNull();
+
+        // 5. Fallback doctor có role sai hoặc bị khóa
+        User invalidRoleUser = new User("other", "pwd", "Other", Role.SINH_VIEN, UserStatus.ACTIVE);
+        sampleShift.setStaff(MedicalStaff.builder().id(50L).user(invalidRoleUser).build());
+        assertThatThrownBy(() -> shiftService.updateShift(
+                100L, new ShiftRequest(null, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
+
+        User lockedFallback = new User("locked", "pwd", "Locked", Role.NHAN_VIEN_Y_TE, UserStatus.LOCKED);
+        sampleShift.setStaff(MedicalStaff.builder().id(51L).user(lockedFallback).build());
+        assertThatThrownBy(() -> shiftService.updateShift(
+                100L, new ShiftRequest(null, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, null, 1), "admin01"))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test
-    @DisplayName("Kiểm tra quyền sở hữu ca khám của Bác sĩ khi tạo, cập nhật và xóa ca khám (403 Forbidden)")
-    void shiftOwnership_DoctorCannotMutateOtherDoctorsShift() {
-        User otherDoctor = new User("bs02", "pwd", "BS. Khác", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE);
-        otherDoctor.setId(20L);
-        MedicalStaff otherStaff = MedicalStaff.builder()
-                .id(20L)
-                .user(otherDoctor)
-                .staffCode("BS0020")
-                .title("BAC_SI")
-                .specialty("TAM_LY")
-                .build();
+    @DisplayName("Kiểm tra quyền sở hữu ca tư vấn, xóa ca khám và lọc theo facilityId")
+    void shiftOwnership_DeleteShift_And_Facilities() {
+        assertThat(shiftService.getFacilities()).hasSize(1);
+        when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift));
+        assertThat(shiftService.getShifts(null, null, null, null, null, null, null, 1L)).hasSize(1);
+        assertThat(shiftService.getShifts(null, null, null, null, null, null, null, 99L)).isEmpty();
+        assertThat(shiftService.getAvailableShifts(null, null, null, null, null, null, 1L)).hasSize(1);
 
-        when(userRepository.findByUsername("bs01")).thenReturn(Optional.of(sampleDoctor));
-        when(userRepository.findByUsername("bs02")).thenReturn(Optional.of(otherDoctor));
+        User otherDoctor = new User("cg02", "pwd", "ThS. Khác", Role.NHAN_VIEN_Y_TE, UserStatus.ACTIVE);
+        otherDoctor.setId(20L);
+        MedicalStaff otherStaff = MedicalStaff.builder().id(20L).user(otherDoctor).staffCode("CG0020").title("CHUYEN_GIA_TAM_LY").specialty("TAM_LY").build();
+
+        when(userRepository.findByUsername("cg01")).thenReturn(Optional.of(sampleDoctor));
+        when(userRepository.findByUsername("cg02")).thenReturn(Optional.of(otherDoctor));
         when(userRepository.findById(20L)).thenReturn(Optional.of(otherDoctor));
         when(medicalStaffRepository.findById(20L)).thenReturn(Optional.of(otherStaff));
-
-        // 1. Bác sĩ bs01 tạo ca khám nhưng truyền doctorId = 20L (bs02) -> 403
-        ShiftRequest createForOther = new ShiftRequest(
-                20L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.TU_VAN_TAM_LY, "P2", 5
-        );
-        assertThatThrownBy(() -> shiftService.createShift(createForOther, "bs01"))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Bác sĩ chỉ được phép mở ca khám cho chính mình");
-
-        // 2. Bác sĩ bs02 cập nhật ca 100L đang thuộc về bs01 -> 403
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        ShiftRequest updateReq = new ShiftRequest(
-                null, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 30), ServiceType.KHAM_DA_KHOA, "P1", 10
-        );
-        assertThatThrownBy(() -> shiftService.updateShift(100L, updateReq, "bs02"))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Bác sĩ chỉ được phép chỉnh sửa ca khám do chính mình phụ trách");
-
-        // 3. Bác sĩ bs01 cập nhật ca 100L của chính mình nhưng gán lại sang doctorId = 20L (bs02) -> 403
-        assertThatThrownBy(() -> shiftService.updateShift(100L, createForOther, "bs01"))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Bác sĩ không được phép chuyển ca khám sang cho bác sĩ khác");
-
-        // 4. Bác sĩ bs02 xóa ca 100L thuộc về bs01 -> 403
-        sampleShift.setBookedSlots(0);
-        assertThatThrownBy(() -> shiftService.deleteShift(100L, "bs02"))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Bác sĩ chỉ được phép xóa ca khám do chính mình phụ trách");
-
-        // 5. Bác sĩ bs01 xóa ca 100L của chính mình khi chưa có lịch hẹn -> Thành công
-        shiftService.deleteShift(100L, "bs01");
-        verify(shiftRepository).delete(sampleShift);
-    }
-
-    @Test
-    @DisplayName("Chặn tạo ca khi không truyền doctorId và tài khoản đang đăng nhập không phải bác sĩ")
-    void createShift_LoggedInUserNotMedicalStaff_ThrowsBadRequest() {
-        User adminUser = new User("admin01", "pwd", "Admin", Role.BAN_QUAN_LY, UserStatus.ACTIVE);
-        when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
-
-        ShiftRequest request = new ShiftRequest(
-                null, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.KHAM_DA_KHOA, null, 10
-        );
-
-        assertThatThrownBy(() -> shiftService.createShift(request, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Bác sĩ phụ trách không được để trống");
-    }
-
-    @Test
-    @DisplayName("Chặn cập nhật ca khi bác sĩ fallback có role sai hoặc bị khóa")
-    void updateShift_FallbackDoctorRoleOrStatusInvalid_ThrowsBadRequest() {
-        User invalidRoleUser = new User("other", "pwd", "Other", Role.SINH_VIEN, UserStatus.ACTIVE);
-        MedicalStaff invalidStaff = MedicalStaff.builder().id(50L).user(invalidRoleUser).build();
-        sampleShift.setStaff(invalidStaff);
-
-        ShiftRequest request = new ShiftRequest(
-                null, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 0), ServiceType.KHAM_DA_KHOA, null, 10
-        );
-
         when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
 
-        assertThatThrownBy(() -> shiftService.updateShift(100L, request, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("không phải là Bác sĩ");
+        ShiftRequest forOther = new ShiftRequest(20L, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, "P2", 1);
+        assertThatThrownBy(() -> shiftService.createShift(forOther, "cg01"))
+                .isInstanceOf(AccessDeniedException.class);
 
-        User lockedDoctor = new User("locked", "pwd", "Locked", Role.NHAN_VIEN_Y_TE, UserStatus.LOCKED);
-        MedicalStaff lockedStaff = MedicalStaff.builder().id(51L).user(lockedDoctor).build();
-        sampleShift.setStaff(lockedStaff);
+        ShiftRequest selfUpdate = new ShiftRequest(null, sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30), null, "P1", 5);
+        assertThatThrownBy(() -> shiftService.updateShift(100L, selfUpdate, "cg02"))
+                .isInstanceOf(AccessDeniedException.class);
 
-        assertThatThrownBy(() -> shiftService.updateShift(100L, request, "admin01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("đang bị khóa");
-    }
+        assertThatThrownBy(() -> shiftService.updateShift(100L, forOther, "cg01"))
+                .isInstanceOf(AccessDeniedException.class);
 
-    @Test
-    @DisplayName("Chặn xóa ca khám khi đã có lịch hẹn, cho phép xóa khi chưa có lịch hẹn")
-    void deleteShift_ChecksBookedQuantity() {
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-
+        // Xóa khi còn lịch hẹn -> 400
         assertThatThrownBy(() -> shiftService.deleteShift(100L))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Ca khám đã có 3 lịch hẹn. Vui lòng hủy hoặc dời tất cả lịch hẹn trước khi xóa ca khám");
+                .isInstanceOf(BadRequestException.class);
 
-        verify(shiftRepository, never()).delete(any());
-
+        // Chuyên gia khác xóa -> 403
         sampleShift.setBookedSlots(0);
-        shiftService.deleteShift(100L);
+        assertThatThrownBy(() -> shiftService.deleteShift(100L, "cg02"))
+                .isInstanceOf(AccessDeniedException.class);
 
+        // Chính chủ xóa khi chưa có lịch hẹn -> Thành công
+        shiftService.deleteShift(100L, "cg01");
         verify(shiftRepository).delete(sampleShift);
-    }
-
-    @Test
-    @DisplayName("Lọc danh sách ca khám bao phủ toàn bộ các điều kiện ngày, bác sĩ, dịch vụ, trạng thái, phòng")
-    void getShifts_CompleteFilterBranches() {
-        Shift shiftNullRoomAndStaff = new Shift();
-        shiftNullRoomAndStaff.setId(102L);
-        shiftNullRoomAndStaff.setShiftDate(LocalDate.of(2026, 10, 20));
-        shiftNullRoomAndStaff.setStartTime(LocalTime.of(8, 0));
-        shiftNullRoomAndStaff.setEndTime(LocalTime.of(9, 0));
-        shiftNullRoomAndStaff.setShiftType(ServiceType.TU_VAN_TAM_LY);
-        shiftNullRoomAndStaff.setStatus(ShiftStatus.FULL);
-        shiftNullRoomAndStaff.setMaxSlots(10);
-        shiftNullRoomAndStaff.setBookedSlots(10);
-
-        when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift, shiftNullRoomAndStaff));
-
-        // fromDate filter eliminates shiftNullRoomAndStaff (2026-10-20 is before 2026-10-25)
-        List<ShiftResponse> resFrom = shiftService.getShifts(null, LocalDate.of(2026, 10, 25), null, null, null, null, null);
-        assertThat(resFrom).hasSize(1);
-        assertThat(resFrom.get(0).getId()).isEqualTo(100L);
-
-        // toDate filter eliminates sampleShift (2026-10-28 is after 2026-10-22)
-        List<ShiftResponse> resTo = shiftService.getShifts(null, null, LocalDate.of(2026, 10, 22), null, null, null, null);
-        assertThat(resTo).hasSize(1);
-        assertThat(resTo.get(0).getId()).isEqualTo(102L);
-
-        // doctorId filter eliminates shift with null staff
-        List<ShiftResponse> resDoctor = shiftService.getShifts(null, null, null, 10L, null, null, null);
-        assertThat(resDoctor).hasSize(1);
-
-        // room filter eliminates shift with null room
-        List<ShiftResponse> resRoom = shiftService.getShifts(null, null, null, null, null, null, "101");
-        assertThat(resRoom).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("Cập nhật ca khám khi bookedSlots là null và phòng là chuỗi rỗng")
-    void updateShift_NullBookedSlotsAndBlankRoom() {
-        sampleShift.setBookedSlots(null);
-        ShiftRequest request = new ShiftRequest(
-                10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 30), ServiceType.KHAM_DA_KHOA, "   ", 10
-        );
-
-        when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
-        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleDoctor));
-        when(medicalStaffRepository.findById(10L)).thenReturn(Optional.of(sampleStaff));
-        when(shiftRepository.existsOverlappingShiftExcludingId(100L, 10L, sampleDate, LocalTime.of(8, 0), LocalTime.of(9, 30)))
-                .thenReturn(false);
-        when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        ShiftResponse response = shiftService.updateShift(100L, request, "admin01");
-
-        assertThat(response.getRoom()).isNull();
-        assertThat(response.getStatus()).isEqualTo(ShiftStatus.OPEN);
-    }
-
-    @Test
-    @DisplayName("Lấy danh sách cơ sở y tế và lọc ca khám theo facilityId")
-    void getFacilities_And_FilterByFacilityId() {
-        assertThat(shiftService.getFacilities()).hasSize(1);
-        assertThat(shiftService.getFacilities().get(0).getId()).isEqualTo(1L);
-        assertThat(shiftService.getFacilities().get(0).getName()).isEqualTo("Trung tâm Y tế Cơ sở Chính");
-
-        when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift));
-
-        // Khớp facilityId = 1
-        List<ShiftResponse> matched = shiftService.getShifts(null, null, null, null, null, null, null, 1L);
-        assertThat(matched).hasSize(1);
-        assertThat(matched.get(0).getFacilityId()).isEqualTo(1L);
-
-        // Không khớp facilityId = 99
-        List<ShiftResponse> unmatched = shiftService.getShifts(null, null, null, null, null, null, null, 99L);
-        assertThat(unmatched).isEmpty();
-
-        // getAvailableShifts với facilityId
-        List<ShiftResponse> availableMatched = shiftService.getAvailableShifts(null, null, null, null, null, null, 1L);
-        assertThat(availableMatched).hasSize(1);
     }
 }

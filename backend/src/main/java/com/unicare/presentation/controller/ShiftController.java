@@ -3,6 +3,7 @@
  */
 package com.unicare.presentation.controller;
 
+import com.unicare.application.dto.request.BulkShiftRequest;
 import com.unicare.application.dto.request.ShiftRequest;
 import com.unicare.application.dto.response.DoctorOptionResponse;
 import com.unicare.application.dto.response.ShiftResponse;
@@ -111,7 +112,23 @@ public class ShiftController {
         String currentUsername = principal != null ? principal.getName() : null;
         ShiftResponse created = shiftService.createShift(request, currentUsername);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Mở ca khám thành công", created));
+                .body(ApiResponse.success("Mở ca tư vấn thành công", created));
+    }
+
+    /**
+     * Mở ca tư vấn 30 phút hàng loạt theo buổi (FULL_SESSION - 8 khung) hoặc theo danh sách khung giờ chọn lẻ (CUSTOM_SLOTS)
+     * POST /api/shifts/bulk
+     */
+    @PostMapping("/bulk")
+    @PreAuthorize("hasAnyRole('BAN_QUAN_LY', 'NHAN_VIEN_Y_TE')")
+    public ResponseEntity<ApiResponse<List<ShiftResponse>>> createBulkShifts(
+            @Valid @RequestBody BulkShiftRequest request,
+            Principal principal
+    ) {
+        String currentUsername = principal != null ? principal.getName() : null;
+        List<ShiftResponse> created = shiftService.createBulkShifts(request, currentUsername);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Mở khung giờ tư vấn hàng loạt thành công", created));
     }
 
     /**

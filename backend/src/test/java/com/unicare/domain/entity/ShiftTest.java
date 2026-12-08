@@ -72,9 +72,13 @@ class ShiftTest {
         assertThat(emptyShift.getDoctor()).isNull();
 
         emptyShift.setBookedSlots(null);
+        emptyShift.setMaxSlots(null);
+        emptyShift.setShiftType(null);
         emptyShift.setStatus(null);
         emptyShift.onCreate();
         assertThat(emptyShift.getBookedSlots()).isZero();
+        assertThat(emptyShift.getMaxSlots()).isEqualTo(1);
+        assertThat(emptyShift.getShiftType()).isEqualTo(ServiceType.TU_VAN_TAM_LY);
         assertThat(emptyShift.getStatus()).isEqualTo(ShiftStatus.OPEN);
 
         // Builder and AllArgs
