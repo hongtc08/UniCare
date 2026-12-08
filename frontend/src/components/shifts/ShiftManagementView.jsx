@@ -5,6 +5,7 @@ import ShiftCalendar from "./ShiftCalendar";
 import ShiftDetailModal from "./ShiftDetailModal";
 import Toast from "../common/Toast";
 import shiftService from "../../services/shiftService";
+import { DEFAULT_MAX_SLOTS, groupShiftsBySession } from "./shiftConfig";
 
 function getMonday(date) {
   const d = new Date(date);
@@ -24,40 +25,40 @@ function formatDateToISO(date) {
  * Hàm map Shift từ API response của Backend về cấu trúc UI Component
  */
 function mapBackendShiftToUI(shift) {
-  const startTime = shift.startTime ? shift.startTime.substring(0, 5) : "08:00";
-  const endTime = shift.endTime ? shift.endTime.substring(0, 5) : "11:00";
+  const startTime = shift.startTime ? shift.startTime.substring(0, 5) : "07:30";
+  const endTime = shift.endTime ? shift.endTime.substring(0, 5) : "08:00";
   const startHour = parseInt(startTime.split(":")[0], 10);
   const shiftSlot = startHour < 12 ? "MORNING" : "AFTERNOON";
 
   return {
     id: shift.id,
     date: shift.shiftDate || shift.date,
-    startTime: startTime,
-    endTime: endTime,
-    shiftSlot: shiftSlot,
+    startTime,
+    endTime,
+    shiftSlot,
     staffId: shift.staffId ?? shift.doctorId,
     doctorId: shift.doctorId ?? shift.staffId,
-    doctorName: shift.doctorName || "Bác sĩ",
+    doctorName: shift.doctorName || "Chuyên gia tâm lý",
     staffCode: shift.staffCode || "",
-    shiftType: shift.shiftType ?? shift.serviceType,
-    serviceType: shift.serviceType ?? shift.shiftType,
-    room: shift.room || "P.101 - Phòng y tế",
+    shiftType: shift.shiftType ?? shift.serviceType ?? "TU_VAN_TAM_LY",
+    serviceType: shift.serviceType ?? shift.shiftType ?? "TU_VAN_TAM_LY",
+    room: shift.room || "",
     bookedSlots: shift.bookedSlots ?? shift.bookedQuantity ?? shift.bookedCount ?? 0,
     bookedCount: shift.bookedSlots ?? shift.bookedQuantity ?? shift.bookedCount ?? 0,
-    maxSlots: shift.maxSlots ?? shift.maxQuantity ?? shift.maxCapacity ?? 10,
-    maxCapacity: shift.maxSlots ?? shift.maxQuantity ?? shift.maxCapacity ?? 10,
+    maxSlots: shift.maxSlots ?? shift.maxQuantity ?? shift.maxCapacity ?? DEFAULT_MAX_SLOTS,
+    maxCapacity:
+      shift.maxSlots ?? shift.maxQuantity ?? shift.maxCapacity ?? DEFAULT_MAX_SLOTS,
     status: shift.status || "OPEN",
   };
 }
 
 /**
- * ShiftManagementView - Quản lý Lịch trực & Mở Ca khám tuần
- * Tích hợp toàn diện API GET / POST / PUT / DELETE shifts và GET /shifts/doctors
+ * ShiftManagementView - Quản lý Lịch trực & Mở Ca tư vấn 30 phút tuần (UC-11)
  */
 export default function ShiftManagementView({
   userRole = "ADMIN",
   currentUserId,
-  currentUserName = "Bác sĩ",
+  currentUserName = "Chuyên gia tâm lý",
   onShiftSelect,
 }) {
   const isAdmin = userRole === "ADMIN" || userRole === "BAN_QUAN_LY";
@@ -69,10 +70,10 @@ export default function ShiftManagementView({
   const [selectedService, setSelectedService] = useState("ALL");
   const [selectedRoom, setSelectedRoom] = useState("ALL");
 
-  // State Danh sách Bác sĩ từ BE
+  // Danh sách Chuyên gia tâm lý từ BE
   const [doctorList, setDoctorList] = useState([]);
 
-  // State Danh sách ca khám & Trạng thái tải
+  // Danh sách ca tư vấn & Trạng thái tải
   const [shifts, setShifts] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [toast, setToast] = useState(null);
@@ -80,13 +81,12 @@ export default function ShiftManagementView({
   // State Modal
   const [modalState, setModalState] = useState({
     isOpen: false,
-    mode: "DETAIL", // 'DETAIL' | 'CREATE' | 'EDIT'
-    selectedShift: null,
+    mode: "CREATE", // 'CREATE' | 'SESSION_DETAIL'
+    selectedSessionKey: null,
     selectedDayForCreate: "",
     selectedSlotForCreate: "MORNING",
   });
 
-  // Tự động tắt Toast sau 4 giây
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type });
     setTimeout(() => {
@@ -94,9 +94,7 @@ export default function ShiftManagementView({
     }, 4000);
   }, []);
 
-  /**
-   * Tải danh sách Bác sĩ từ endpoint mới của BE3: GET /api/shifts/doctors
-   */
+  // Tải danh sách Chuyên gia tâm lý từ GET /api/shifts/doctors
   useEffect(() => {
     let ignore = false;
     const loadDoctors = async () => {
@@ -114,7 +112,7 @@ export default function ShiftManagementView({
           setDoctorList(mapped);
         }
       } catch (err) {
-        console.warn("Không thể tải danh sách bác sĩ từ BE, sử dụng danh sách dự phòng:", err);
+        console.warn("Không thể tải danh sách chuyên gia tâm lý từ BE:", err);
       }
     };
     loadDoctors();
@@ -127,12 +125,11 @@ export default function ShiftManagementView({
     return (
       doctorList.find((d) => String(d.id) === String(currentUserId)) || {
         id: currentUserId,
-        name: currentUserName || "Bác sĩ cá nhân",
+        name: currentUserName || "Chuyên gia tâm lý",
       }
     );
   }, [doctorList, currentUserId, currentUserName]);
 
-  // Tính 7 ngày trong tuần
   const weekDays = useMemo(() => {
     const monday = getMonday(new Date(selectedDate));
     const dayNames = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"];
@@ -162,9 +159,6 @@ export default function ShiftManagementView({
     };
   }, [weekDays]);
 
-  /**
-   * 1. READ: Gọi API lấy danh sách ca khám tuần (truyền cả param room)
-   */
   const fetchShifts = useCallback(async () => {
     if (!weekRange.fromDate || !weekRange.toDate) return;
 
@@ -186,7 +180,6 @@ export default function ShiftManagementView({
         params.serviceType = selectedService;
       }
 
-      // BE3 đã bổ sung param room: truyền trực tiếp lên API
       if (selectedRoom !== "ALL") {
         params.room = selectedRoom;
       }
@@ -195,15 +188,23 @@ export default function ShiftManagementView({
       const rawList = res?.data || res || [];
 
       if (Array.isArray(rawList)) {
-        const mapped = rawList.map(mapBackendShiftToUI);
-        setShifts(mapped);
+        setShifts(rawList.map(mapBackendShiftToUI));
       }
     } catch (err) {
-      console.warn("Backend API chưa khả dụng hoặc trả về lỗi, duy trì dữ liệu fallback:", err);
+      console.warn("Không thể tải dữ liệu ca tư vấn từ BE:", err);
     } finally {
       setIsLoading(false);
     }
-  }, [weekRange.fromDate, weekRange.toDate, isDoctor, currentUserId, isAdmin, selectedDoctor, selectedService, selectedRoom]);
+  }, [
+    weekRange.fromDate,
+    weekRange.toDate,
+    isDoctor,
+    currentUserId,
+    isAdmin,
+    selectedDoctor,
+    selectedService,
+    selectedRoom,
+  ]);
 
   const fetchShiftsRef = useRef(fetchShifts);
   useEffect(() => {
@@ -223,22 +224,29 @@ export default function ShiftManagementView({
     };
   }, [selectedDate, selectedDoctor, selectedService, selectedRoom]);
 
-  // Bộ lọc phụ ở Client (đảm bảo tính nhất quán nếu BE offline)
   const filteredShifts = useMemo(() => {
     return shifts.filter((shift) => {
       if (isDoctor && currentUserId && !isNaN(Number(currentUserId))) {
-        if (String(shift.doctorId) !== String(currentUserId) && String(shift.staffId) !== String(currentUserId)) {
+        if (
+          String(shift.doctorId) !== String(currentUserId) &&
+          String(shift.staffId) !== String(currentUserId)
+        ) {
           return false;
         }
       }
-      if (selectedRoom !== "ALL") {
-        if (shift.room !== selectedRoom) return false;
+      if (selectedRoom !== "ALL" && shift.room !== selectedRoom) {
+        return false;
       }
       return true;
     });
   }, [shifts, isDoctor, currentUserId, selectedRoom]);
 
-  // Điều hướng Tuần
+  const activeSessionGroup = useMemo(() => {
+    if (!modalState.selectedSessionKey) return null;
+    const groups = groupShiftsBySession(filteredShifts);
+    return groups.find((g) => g.key === modalState.selectedSessionKey) || null;
+  }, [filteredShifts, modalState.selectedSessionKey]);
+
   const handlePrevWeek = () => {
     const d = new Date(selectedDate);
     d.setDate(d.getDate() - 7);
@@ -261,23 +269,22 @@ export default function ShiftManagementView({
     setSelectedRoom("ALL");
   };
 
-  // Mở modal
-  const handleShiftClick = (shift) => {
+  const handleSessionClick = (group) => {
     setModalState({
       isOpen: true,
-      mode: "DETAIL",
-      selectedShift: shift,
-      selectedDayForCreate: "",
-      selectedSlotForCreate: "MORNING",
+      mode: "SESSION_DETAIL",
+      selectedSessionKey: group.key,
+      selectedDayForCreate: group.date,
+      selectedSlotForCreate: group.session,
     });
-    if (onShiftSelect) onShiftSelect(shift);
+    if (onShiftSelect) onShiftSelect(group);
   };
 
   const handleOpenCreateModal = () => {
     setModalState({
       isOpen: true,
       mode: "CREATE",
-      selectedShift: null,
+      selectedSessionKey: null,
       selectedDayForCreate: selectedDate,
       selectedSlotForCreate: "MORNING",
     });
@@ -287,65 +294,62 @@ export default function ShiftManagementView({
     setModalState({
       isOpen: true,
       mode: "CREATE",
-      selectedShift: null,
+      selectedSessionKey: null,
       selectedDayForCreate: dateStr,
       selectedSlotForCreate: slotKey,
     });
   };
 
-  /**
-   * 2. CREATE: Gọi API tạo mới ca khám
-   */
-  const handleCreateShift = async (payload) => {
+  const handleCreateBulkShifts = async (payload) => {
     try {
-      const res = await shiftService.createShift(payload);
+      const res = await shiftService.createBulkShifts(payload);
       const createdData = res?.data || res;
-      showToast("Mở ca khám tuần thành công!", "success");
+      const count = Array.isArray(createdData) ? createdData.length : "";
+      showToast(
+        count
+          ? `Đã mở thành công ${count} khung giờ tư vấn 30 phút!`
+          : "Mở khung giờ tư vấn thành công!",
+        "success"
+      );
       await fetchShifts();
       return createdData;
     } catch (err) {
       const beMsg =
         err.response?.data?.message ||
         err.response?.data?.error ||
-        "Mở ca khám thất bại.";
+        "Mở khung giờ tư vấn thất bại.";
       showToast(beMsg, "error");
       throw err;
     }
   };
 
-  /**
-   * 3. UPDATE: Gọi API cập nhật ca khám
-   */
   const handleUpdateShift = async (id, payload) => {
     try {
       const res = await shiftService.updateShift(id, payload);
       const updatedData = res?.data || res;
-      showToast("Cập nhật thông tin ca khám thành công!", "success");
+      showToast("Cập nhật khung giờ tư vấn thành công!", "success");
       await fetchShifts();
       return updatedData;
     } catch (err) {
       const beMsg =
         err.response?.data?.message ||
         err.response?.data?.error ||
-        "Cập nhật ca khám thất bại.";
+        "Cập nhật khung giờ tư vấn thất bại.";
       showToast(beMsg, "error");
       throw err;
     }
   };
 
-  /**
-   * 4. DELETE: Gọi API xóa ca khám
-   */
   const handleDeleteShift = async (id) => {
     try {
       await shiftService.deleteShift(id);
-      showToast("Đã xóa ca khám thành công!", "success");
+      showToast("Đã xóa khung giờ tư vấn thành công!", "success");
       await fetchShifts();
     } catch (err) {
       const beMsg =
         err.response?.data?.message ||
         err.response?.data?.error ||
-        "Xóa ca khám thất bại.";
+        "Xóa khung giờ tư vấn thất bại.";
       showToast(beMsg, "error");
       throw err;
     }
@@ -353,14 +357,13 @@ export default function ShiftManagementView({
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 relative">
-      {/* Toast Notification */}
       <Toast toast={toast} onClose={() => setToast(null)} />
 
-      {/* 1. Header: Tiêu đề chính + Action Button */}
+      {/* 1. Header */}
       <div className="flex items-center justify-between gap-4 mb-5">
         <div className="flex items-center gap-3">
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Quản lý Lịch trực & Mở Ca khám tuần
+            Quản lý Lịch trực & Mở Ca tư vấn tuần
           </h1>
           {isLoading && (
             <div className="flex items-center gap-1.5 text-xs text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full animate-pulse">
@@ -388,13 +391,13 @@ export default function ShiftManagementView({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-xs transition-colors shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>Mở Ca Khám</span>
+              <span>Mở Ca Tư Vấn</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 2. Bộ lọc ShiftFilters */}
+      {/* 2. Bộ lọc */}
       <ShiftFilters
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
@@ -415,26 +418,36 @@ export default function ShiftManagementView({
         weekRangeLabel={weekRange.label}
       />
 
-      {/* 3. Lịch Time-Grid View */}
+      {/* 3. Lịch gom nhóm theo Buổi */}
       <ShiftCalendar
         weekDays={weekDays}
         shifts={filteredShifts}
-        onShiftClick={handleShiftClick}
+        onSessionClick={handleSessionClick}
         onAddShiftClick={handleAddShiftAtCell}
         isAdmin={isAdmin}
         canCreateShift={isAdmin || isDoctor}
       />
 
-      {/* 4. Modal Thêm / Sửa / Xem chi tiết */}
+      {/* 4. Modal Mở ca 30p / Chi tiết buổi */}
       <ShiftDetailModal
+        key={`${modalState.mode}-${modalState.selectedSessionKey || "new"}-${modalState.selectedDayForCreate}-${modalState.selectedSlotForCreate}`}
         isOpen={modalState.isOpen}
-        onClose={() => setModalState({ ...modalState, isOpen: false })}
-        shift={modalState.selectedShift}
+        onClose={() => setModalState((prev) => ({ ...prev, isOpen: false }))}
         mode={modalState.mode}
+        sessionGroup={activeSessionGroup}
         doctors={doctorList}
-        onCreateShift={handleCreateShift}
+        onCreateBulkShifts={handleCreateBulkShifts}
         onUpdateShift={handleUpdateShift}
         onDeleteShift={handleDeleteShift}
+        onSwitchToCreate={(dateStr, slotKey) =>
+          setModalState({
+            isOpen: true,
+            mode: "CREATE",
+            selectedSessionKey: null,
+            selectedDayForCreate: dateStr,
+            selectedSlotForCreate: slotKey,
+          })
+        }
         selectedDayForCreate={modalState.selectedDayForCreate}
         selectedSlotForCreate={modalState.selectedSlotForCreate}
         userRole={userRole}
