@@ -1,6 +1,7 @@
 import { normalizeSearch } from "../../utils/search";
 import { useState } from "react";
 import {
+  FileSpreadsheet,
   KeyRound,
   LockKeyhole,
   LockKeyholeOpen,
@@ -14,6 +15,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useResource } from "../../hooks/useResource";
 import { adminApi } from "../../api/adminApi";
 import { ROLE_LABELS, roleOptions } from "../../config/roles";
+import ImportStudentsModal from "../../components/admin/ImportStudentsModal";
 import {
   ConfirmAction,
   DataTable,
@@ -24,12 +26,9 @@ import {
 } from "../../components/admin/AdminUI";
 
 const staffTitles = [
-  { value: "BAC_SI", label: "Bác sĩ" },
   { value: "CHUYEN_GIA_TAM_LY", label: "Chuyên gia tâm lý" },
-  { value: "DIEU_DUONG", label: "Điều dưỡng" },
 ];
 const staffSpecialties = [
-  { value: "DA_KHOA", label: "Đa khoa" },
   { value: "TAM_LY", label: "Tâm lý" },
 ];
 
@@ -49,6 +48,7 @@ export default function Accounts() {
   const [editing, setEditing] = useState(null);
   const classes = useResource("classes", Boolean(editing));
   const [action, setAction] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [message, setMessage] = useState("");
 
   const filtered = records.filter(
@@ -220,20 +220,30 @@ export default function Accounts() {
         title="Quản lý tài khoản"
         description="Quản lý người dùng và quyền truy cập hệ thống UniCare."
         action={
-          <button
-            className="button primary"
-            onClick={() =>
-              setEditing({
-                username: "",
-                fullName: "",
-                role: "SINH_VIEN",
-                status: "ACTIVE",
-              })
-            }
-          >
-            <Plus size={18} />
-            Thêm tài khoản
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => setImportOpen(true)}
+            >
+              <FileSpreadsheet size={18} />
+              Import Excel SV
+            </button>
+            <button
+              className="button primary"
+              onClick={() =>
+                setEditing({
+                  username: "",
+                  fullName: "",
+                  role: "SINH_VIEN",
+                  status: "ACTIVE",
+                })
+              }
+            >
+              <Plus size={18} />
+              Thêm tài khoản
+            </button>
+          </div>
         }
       />
       <div className="stats-grid">
@@ -380,6 +390,14 @@ export default function Accounts() {
           onClose={() => setAction(null)}
         />
       )}
+      <ImportStudentsModal
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(res) => {
+          setMessage(`Đã import thành công ${res.successCount} tài khoản sinh viên.`);
+          reload();
+        }}
+      />
     </div>
   );
 }

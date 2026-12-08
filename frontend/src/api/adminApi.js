@@ -65,6 +65,24 @@ export const adminApi = {
       `${endpoint(resource)}/${encodeURIComponent(id)}`,
     ));
   },
+  async downloadImportTemplate() {
+    const result = await axiosClient.get("/admin/users/import-template", {
+      responseType: "blob",
+    });
+    if (result instanceof Blob) return result;
+    if (result?.data instanceof Blob) return result.data;
+    return new Blob([result], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+  },
+  async importStudentsExcel(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await axiosClient.post("/admin/users/import-excel", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return unwrap(response);
+  },
 };
 
 export function errorMessage(error) {
