@@ -371,9 +371,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                 .build();
 
         Notification savedNotification = notificationRepository.save(notification);
-        if (savedNotification == null) {
-            savedNotification = notification;
-        }
 
         NotificationRecipient recipient = NotificationRecipient.builder()
                 .notification(savedNotification)
@@ -383,9 +380,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                 .build();
 
         NotificationRecipient savedRecipient = notificationRecipientRepository.save(recipient);
-        if (savedRecipient == null) {
-            savedRecipient = recipient;
-        }
 
         if (emailNotificationSender != null) {
             try {

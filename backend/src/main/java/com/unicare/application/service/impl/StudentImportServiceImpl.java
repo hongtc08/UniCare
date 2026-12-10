@@ -71,7 +71,6 @@ public class StudentImportServiceImpl implements StudentImportService {
     private static final int MAX_GENDER_LENGTH = 10;
     private static final int COLUMN_COUNT = 7;
 
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s");
 
     private static final List<DateTimeFormatter> DOB_FORMATTERS = List.of(
@@ -331,9 +330,6 @@ public class StudentImportServiceImpl implements StudentImportService {
         newUser.setPhoneNumber(phoneNumber);
 
         User savedUser = userRepository.save(newUser);
-        if (savedUser == null) {
-            savedUser = newUser;
-        }
 
         Student student = Student.builder()
                 .id(savedUser.getId())
@@ -406,10 +402,23 @@ public class StudentImportServiceImpl implements StudentImportService {
             return null;
         }
         String normalized = rawEmail.toLowerCase(Locale.ROOT);
-        if (normalized.length() > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.matcher(normalized).matches()) {
+        if (normalized.length() > MAX_EMAIL_LENGTH || !isValidEmail(normalized)) {
             throw new BadRequestException("Email không đúng định dạng hoặc vượt quá " + MAX_EMAIL_LENGTH + " ký tự");
         }
         return normalized;
+    }
+
+    private boolean isValidEmail(String email) {
+        if (WHITESPACE_PATTERN.matcher(email).find()) {
+            return false;
+        }
+        int atIndex = email.indexOf('@');
+        if (atIndex <= 0 || atIndex != email.lastIndexOf('@') || atIndex == email.length() - 1) {
+            return false;
+        }
+        String domain = email.substring(atIndex + 1);
+        int dotIndex = domain.indexOf('.');
+        return dotIndex > 0 && dotIndex < domain.length() - 1 && !domain.contains("..");
     }
 
     private String validatePhoneNumber(String rawPhone) {
