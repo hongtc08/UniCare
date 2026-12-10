@@ -1,5 +1,6 @@
 package com.unicare.infrastructure.scheduler;
 
+import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.domain.entity.Appointment;
 import com.unicare.domain.entity.MedicalStaff;
 import com.unicare.domain.entity.Shift;
@@ -46,6 +47,9 @@ class AppointmentSchedulerTest {
     @Mock
     private MedicalCheckupRepository medicalCheckupRepository;
 
+    @Mock
+    private NotificationDispatchService notificationDispatchService;
+
     private Student student;
     private MedicalStaff staff;
 
@@ -82,7 +86,13 @@ class AppointmentSchedulerTest {
 
     private AppointmentScheduler createSchedulerAt(LocalDateTime fixedNow) {
         Clock fixedClock = Clock.fixed(fixedNow.atZone(VN_ZONE).toInstant(), VN_ZONE);
-        return new AppointmentScheduler(appointmentRepository, shiftRepository, medicalCheckupRepository, fixedClock);
+        return new AppointmentScheduler(
+                appointmentRepository,
+                shiftRepository,
+                medicalCheckupRepository,
+                notificationDispatchService,
+                fixedClock
+        );
     }
 
     private Shift buildShift(Long id, LocalDate date, LocalTime start, LocalTime end, ShiftStatus status) {
@@ -196,9 +206,19 @@ class AppointmentSchedulerTest {
 
         assertThat(due).extracting(Appointment::getId).containsExactly(201L, 202L);
         assertThat(scheduler.processUpcomingReminders()).isEqualTo(2);
-        // Phase 1 chưa set isReminded = true vì chưa nối NotificationDispatchService
-        assertThat(appt119m.getIsReminded()).isFalse();
-        verify(appointmentRepository, never()).save(any());
+        assertThat(appt119m.getIsReminded()).isTrue();
+        assertThat(appt120m.getIsReminded()).isTrue();
+        assertThat(pastAppt.getIsReminded()).isFalse();
+        assertThat(appt121m.getIsReminded()).isFalse();
+
+        verify(notificationDispatchService).notifyAppointmentReminder2Hours(appt119m);
+        verify(notificationDispatchService).notifyAppointmentReminder2Hours(appt120m);
+        verify(notificationDispatchService, never()).notifyAppointmentReminder2Hours(pastAppt);
+        verify(notificationDispatchService, never()).notifyAppointmentReminder2Hours(appt121m);
+        verify(appointmentRepository).save(appt119m);
+        verify(appointmentRepository).save(appt120m);
+        verify(appointmentRepository, never()).save(pastAppt);
+        verify(appointmentRepository, never()).save(appt121m);
     }
 
     @Test

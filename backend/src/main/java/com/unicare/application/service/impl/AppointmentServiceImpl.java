@@ -5,6 +5,7 @@ import com.unicare.application.dto.request.CreateAppointmentRequest;
 import com.unicare.application.dto.request.RescheduleAppointmentRequest;
 import com.unicare.application.dto.response.AppointmentResponse;
 import com.unicare.application.service.AppointmentService;
+import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
@@ -18,6 +19,7 @@ import com.unicare.domain.enums.ShiftStatus;
 import com.unicare.domain.repository.AppointmentRepository;
 import com.unicare.domain.repository.ShiftRepository;
 import com.unicare.domain.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
@@ -42,20 +45,32 @@ public class AppointmentServiceImpl implements AppointmentService {
     private static final String ACTOR_STUDENT = "STUDENT";
     private static final String ACTOR_DOCTOR = "DOCTOR";
     private static final String ACTOR_MANAGER = "MANAGER";
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter CODE_DATE_FORMAT = DateTimeFormatter.ofPattern("yyMMdd");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final AppointmentRepository appointmentRepository;
     private final ShiftRepository shiftRepository;
     private final UserRepository userRepository;
+    private final NotificationDispatchService notificationDispatchService;
 
     public AppointmentServiceImpl(
             AppointmentRepository appointmentRepository,
             ShiftRepository shiftRepository,
             UserRepository userRepository) {
+        this(appointmentRepository, shiftRepository, userRepository, null);
+    }
+
+    @Autowired
+    public AppointmentServiceImpl(
+            AppointmentRepository appointmentRepository,
+            ShiftRepository shiftRepository,
+            UserRepository userRepository,
+            NotificationDispatchService notificationDispatchService) {
         this.appointmentRepository = appointmentRepository;
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
+        this.notificationDispatchService = notificationDispatchService;
     }
 
     @Override
@@ -129,6 +144,9 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .build();
 
         Appointment savedAppointment = appointmentRepository.save(appointment);
+        if (notificationDispatchService != null) {
+            notificationDispatchService.notifyAppointmentBooked(savedAppointment);
+        }
         return AppointmentResponse.fromEntity(savedAppointment);
     }
 
@@ -171,11 +189,15 @@ public class AppointmentServiceImpl implements AppointmentService {
         shiftRepository.save(shift);
 
         // Cập nhật trạng thái lịch hẹn
+        String cleanReason = request.getReason().trim();
         appointment.setStatus(STATUS_CANCELED);
-        appointment.setCancelRescheduleReason(request.getReason().trim());
+        appointment.setCancelRescheduleReason(cleanReason);
         appointment.setCanceledBy(actor);
 
         Appointment savedAppointment = appointmentRepository.save(appointment);
+        if (notificationDispatchService != null) {
+            notificationDispatchService.notifyAppointmentCanceled(savedAppointment, actor, cleanReason);
+        }
         return AppointmentResponse.fromEntity(savedAppointment);
     }
 
@@ -275,12 +297,16 @@ public class AppointmentServiceImpl implements AppointmentService {
         shiftRepository.save(newShift);
 
         // 3. Cập nhật lịch hẹn sang ca mới
+        String cleanReason = request.getReason().trim();
         appointment.setShift(newShift);
-        appointment.setCancelRescheduleReason(request.getReason().trim());
+        appointment.setCancelRescheduleReason(cleanReason);
         appointment.setCanceledBy(actor);
         appointment.setIsReminded(false);
 
         Appointment savedAppointment = appointmentRepository.save(appointment);
+        if (notificationDispatchService != null) {
+            notificationDispatchService.notifyAppointmentRescheduled(savedAppointment, oldShift, actor, cleanReason);
+        }
         return AppointmentResponse.fromEntity(savedAppointment);
     }
 
@@ -486,8 +512,8 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new BadRequestException("Không thể " + actionName + " lịch hẹn của ca khám đã kết thúc");
         }
 
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
+        LocalDate today = LocalDate.now(VIETNAM_ZONE);
+        LocalTime now = LocalTime.now(VIETNAM_ZONE);
 
         if (shift.getShiftDate().isBefore(today) ||
                 (shift.getShiftDate().isEqual(today) && shift.getEndTime().isBefore(now))) {

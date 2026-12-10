@@ -4,6 +4,7 @@ import com.unicare.application.dto.request.CancelAppointmentRequest;
 import com.unicare.application.dto.request.CreateAppointmentRequest;
 import com.unicare.application.dto.request.RescheduleAppointmentRequest;
 import com.unicare.application.dto.response.AppointmentResponse;
+import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.application.service.impl.AppointmentServiceImpl;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.DuplicateResourceException;
@@ -51,6 +52,9 @@ class AppointmentServiceImplTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private NotificationDispatchService notificationDispatchService;
 
     @InjectMocks
     private AppointmentServiceImpl appointmentService;
@@ -200,6 +204,7 @@ class AppointmentServiceImplTest {
         verify(shiftRepository).findByIdForUpdate(102L);
         verify(shiftRepository).save(targetShift);
         verify(appointmentRepository).save(any(Appointment.class));
+        verify(notificationDispatchService).notifyAppointmentBooked(any(Appointment.class));
     }
 
     @Test
@@ -331,6 +336,7 @@ class AppointmentServiceImplTest {
         assertThat(currentShift.getStatus()).isEqualTo(ShiftStatus.OPEN);
         verify(shiftRepository).save(currentShift);
         verify(appointmentRepository).save(appointment);
+        verify(notificationDispatchService).notifyAppointmentCanceled(appointment, "STUDENT", "Em có lịch thi đột xuất");
     }
 
     @Test
@@ -347,6 +353,8 @@ class AppointmentServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getStatus()).isEqualTo("CANCELED");
         assertThat(response.getCanceledBy()).isEqualTo("DOCTOR");
+        verify(notificationDispatchService).notifyAppointmentCanceled(
+                appointment, "DOCTOR", "Bác sĩ có ca phẫu thuật khẩn cấp");
     }
 
     @Test
@@ -368,6 +376,8 @@ class AppointmentServiceImplTest {
         assertThat(currentShift.getStatus()).isEqualTo(ShiftStatus.OPEN);
         verify(shiftRepository).save(currentShift);
         verify(appointmentRepository).save(appointment);
+        verify(notificationDispatchService).notifyAppointmentCanceled(
+                appointment, "MANAGER", "Phòng CTSV điều chỉnh lịch");
     }
 
     @Test
@@ -474,6 +484,8 @@ class AppointmentServiceImplTest {
 
         verify(shiftRepository).save(currentShift);
         verify(shiftRepository).save(targetShift);
+        verify(notificationDispatchService).notifyAppointmentRescheduled(
+                appointment, currentShift, "STUDENT", "Dời sang buổi chiều cho tiện việc học");
     }
 
     @Test
@@ -495,6 +507,8 @@ class AppointmentServiceImplTest {
         assertThat(response.getCanceledBy()).isEqualTo("DOCTOR");
         assertThat(targetShift.getBookedSlots()).isEqualTo(3);
         assertThat(targetShift.getStatus()).isEqualTo(ShiftStatus.OPEN);
+        verify(notificationDispatchService).notifyAppointmentRescheduled(
+                appointment, currentShift, "DOCTOR", "Bác sĩ đổi lịch");
     }
 
     @Test
@@ -714,6 +728,8 @@ class AppointmentServiceImplTest {
         verify(shiftRepository).save(currentShift);
         verify(shiftRepository).save(targetShift);
         verify(appointmentRepository).save(appointment);
+        verify(notificationDispatchService).notifyAppointmentRescheduled(
+                appointment, currentShift, "MANAGER", "Phòng CTSV dời lịch");
     }
 
     @Test
