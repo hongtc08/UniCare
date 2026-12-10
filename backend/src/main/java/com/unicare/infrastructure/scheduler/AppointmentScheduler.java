@@ -1,5 +1,6 @@
 package com.unicare.infrastructure.scheduler;
 
+import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.domain.entity.Appointment;
 import com.unicare.domain.entity.Shift;
 import com.unicare.domain.enums.ShiftStatus;
@@ -35,18 +36,21 @@ public class AppointmentScheduler {
     private final AppointmentRepository appointmentRepository;
     private final ShiftRepository shiftRepository;
     private final MedicalCheckupRepository medicalCheckupRepository;
+    private final NotificationDispatchService notificationDispatchService;
     private final Clock clock;
 
     @Autowired
     public AppointmentScheduler(
             AppointmentRepository appointmentRepository,
             ShiftRepository shiftRepository,
-            MedicalCheckupRepository medicalCheckupRepository
+            MedicalCheckupRepository medicalCheckupRepository,
+            NotificationDispatchService notificationDispatchService
     ) {
         this(
                 appointmentRepository,
                 shiftRepository,
                 medicalCheckupRepository,
+                notificationDispatchService,
                 Clock.system(VIETNAM_ZONE)
         );
     }
@@ -55,11 +59,13 @@ public class AppointmentScheduler {
             AppointmentRepository appointmentRepository,
             ShiftRepository shiftRepository,
             MedicalCheckupRepository medicalCheckupRepository,
+            NotificationDispatchService notificationDispatchService,
             Clock clock
     ) {
         this.appointmentRepository = appointmentRepository;
         this.shiftRepository = shiftRepository;
         this.medicalCheckupRepository = medicalCheckupRepository;
+        this.notificationDispatchService = notificationDispatchService;
         this.clock = clock;
     }
 
@@ -131,19 +137,22 @@ public class AppointmentScheduler {
     }
 
     /**
-     * Xử lý nhắc lịch hẹn trước 2 giờ.
-     * Lưu ý Phase 1: Chưa cập nhật isReminded = true do chờ BE1 hoàn thiện NotificationDispatchService.
+     * Xử lý nhắc lịch hẹn trước 2 giờ: gửi thông báo cho sinh viên và đánh dấu đã nhắc.
      */
     @Scheduled(fixedDelay = 300000)
     @Transactional
     public int processUpcomingReminders() {
         List<Appointment> dueAppointments = findDueAppointmentsForReminder();
+        for (Appointment appointment : dueAppointments) {
+            if (notificationDispatchService != null) {
+                notificationDispatchService.notifyAppointmentReminder2Hours(appointment);
+            }
+            appointment.setIsReminded(true);
+            appointmentRepository.save(appointment);
+        }
+
         if (!dueAppointments.isEmpty()) {
-            // TODO (Sprint 8 - Phase 2 sau khi BE1 merge NotificationDispatchService):
-            // Duyệt từng appointment -> notificationDispatchService.notifyAppointmentReminder2Hours(appointment)
-            // -> appointment.setIsReminded(true); appointmentRepository.save(appointment);
-            log.debug("Phát hiện {} lịch hẹn đến hạn nhắc trước 2 giờ (đang chờ nối NotificationDispatchService).",
-                    dueAppointments.size());
+            log.info("Đã gửi thông báo nhắc lịch trước 2 giờ cho {} lịch hẹn.", dueAppointments.size());
         }
         return dueAppointments.size();
     }
