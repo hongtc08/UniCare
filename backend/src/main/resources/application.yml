@@ -5,6 +5,11 @@ spring:
   application:
     name: unicare-backend
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
   config:
     # Tự động nạp biến môi trường từ file .env (dù chạy từ thư mục gốc hay thư mục backend)
     import: optional:file:.env[.properties],optional:file:../.env[.properties]

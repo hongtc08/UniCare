@@ -252,10 +252,6 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     public MedicalCheckupDetailResponse getCheckupByAppointment(Long appointmentId, String currentUsername) {
         User currentUser = resolveCurrentUser(currentUsername);
 
-        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
-            throw new AccessDeniedException("Ban quản lý chưa được cấp quyền truy cập chi tiết phiếu tư vấn tâm lý ở phiên bản này");
-        }
-
         MedicalCheckup checkup = medicalCheckupRepository.findByAppointmentIdWithDetails(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý cho lịch hẹn với ID: " + appointmentId));
 
@@ -276,10 +272,6 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
 
-        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
-            throw new AccessDeniedException("Ban quản lý chưa được cấp quyền truy cập chi tiết phiếu tư vấn tâm lý ở phiên bản này");
-        }
-
         if (currentUser.getRole() == Role.SINH_VIEN) {
             if (checkup.getStudent() == null || !checkup.getStudent().getId().equals(currentUser.getId())) {
                 throw new AccessDeniedException("Sinh viên chỉ được phép xem thông tin phiếu tư vấn tâm lý của chính mình");
@@ -294,16 +286,23 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     public List<MedicalCheckupDetailResponse> getStudentMedicalHistory(String currentUsername, Long requestedStudentId) {
         User currentUser = resolveCurrentUser(currentUsername);
 
-        if (currentUser.getRole() != Role.SINH_VIEN) {
-            throw new AccessDeniedException("Chỉ tài khoản sinh viên mới có quyền xem lịch sử tư vấn tâm lý cá nhân");
-        }
-
-        if (requestedStudentId != null && !requestedStudentId.equals(currentUser.getId())) {
-            throw new AccessDeniedException("Sinh viên tuyệt đối không được phép xem lịch sử tư vấn của sinh viên khác");
+        Long targetStudentId;
+        if (currentUser.getRole() == Role.SINH_VIEN) {
+            if (requestedStudentId != null && !requestedStudentId.equals(currentUser.getId())) {
+                throw new AccessDeniedException("Sinh viên tuyệt đối không được phép xem lịch sử tư vấn của sinh viên khác");
+            }
+            targetStudentId = currentUser.getId();
+        } else if (currentUser.getRole() == Role.BAN_QUAN_LY) {
+            if (requestedStudentId == null) {
+                throw new BadRequestException("Phòng CTSV vui lòng truyền mã ID sinh viên (studentId) để xem lịch sử tư vấn tâm lý");
+            }
+            targetStudentId = requestedStudentId;
+        } else {
+            throw new AccessDeniedException("Chỉ tài khoản sinh viên hoặc Phòng CTSV mới có quyền xem lịch sử tư vấn tâm lý");
         }
 
         List<MedicalCheckup> checkups = medicalCheckupRepository
-                .findCompletedTimelineByStudentIdWithDetails(currentUser.getId());
+                .findCompletedTimelineByStudentIdWithDetails(targetStudentId);
         if (checkups == null || checkups.isEmpty()) {
             return Collections.emptyList();
         }
@@ -311,7 +310,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         return checkups.stream()
                 .filter(mc -> mc.isCompleted()
                         && mc.getStudent() != null
-                        && currentUser.getId().equals(mc.getStudent().getId()))
+                        && targetStudentId.equals(mc.getStudent().getId()))
                 .sorted(TIMELINE_COMPARATOR)
                 .map(MedicalCheckupDetailResponse::fromEntity)
                 .toList();
@@ -405,10 +404,6 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     @Transactional(readOnly = true)
     public TransferReferralPrintResponse getTransferReferralPaper(Long checkupId, String currentUsername) {
         User currentUser = resolveCurrentUser(currentUsername);
-
-        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
-            throw new AccessDeniedException("Ban quản lý chưa được cấp quyền truy cập phiếu đề xuất khám chuyên sâu ở phiên bản này");
-        }
 
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));

@@ -94,12 +94,8 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         User currentUser = userRepository.findByUsername(currentUsername.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản đang đăng nhập: " + currentUsername));
 
-        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
-            throw new AccessDeniedException("Ban quản lý không được phép truy cập dữ liệu bệnh án cá nhân của sinh viên");
-        }
-
-        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE) {
-            throw new AccessDeniedException("Chỉ Nhân viên y tế (Bác sĩ) mới có quyền tra cứu sinh viên phục vụ tiếp nhận khám bệnh");
+        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE && currentUser.getRole() != Role.BAN_QUAN_LY) {
+            throw new AccessDeniedException("Chỉ Chuyên gia tâm lý hoặc Phòng CTSV mới có quyền tra cứu danh sách sinh viên");
         }
 
         String cleanKeyword = keyword != null ? keyword.trim() : "";
@@ -124,16 +120,12 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         User currentUser = userRepository.findByUsername(currentUsername.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản đang đăng nhập: " + currentUsername));
 
-        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
-            throw new AccessDeniedException("Ban quản lý không được phép truy cập dữ liệu bệnh án cá nhân của sinh viên");
-        }
-
-        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE) {
-            throw new AccessDeniedException("Chỉ Nhân viên y tế (Bác sĩ) mới có quyền tra cứu hồ sơ y tế tổng hợp của sinh viên");
+        if (currentUser.getRole() != Role.NHAN_VIEN_Y_TE && currentUser.getRole() != Role.BAN_QUAN_LY) {
+            throw new AccessDeniedException("Chỉ Chuyên gia tâm lý hoặc Phòng CTSV mới có quyền tra cứu hồ sơ tổng hợp của sinh viên");
         }
 
         if (targetStudentId == null) {
-            throw new BadRequestException("Bác sĩ vui lòng truyền mã ID sinh viên (studentId) để tra cứu hồ sơ y tế tổng hợp");
+            throw new BadRequestException("Vui lòng truyền mã ID sinh viên (studentId) để tra cứu hồ sơ tổng hợp");
         }
 
         User targetStudent = userRepository.findById(targetStudentId)
@@ -181,7 +173,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional(readOnly = true)
     public HealthProfileResponse getHealthProfile(String currentUsername, Long targetStudentId) {
-        User targetStudent = resolveAndAuthorizeTargetStudent(currentUsername, targetStudentId);
+        User targetStudent = resolveAndAuthorizeTargetStudent(currentUsername, targetStudentId, true);
 
         return healthRecordRepository.findByStudentId(targetStudent.getId())
                 .map(HealthProfileResponse::fromEntity)
@@ -199,7 +191,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         }
 
         Long effectiveStudentId = targetStudentId != null ? targetStudentId : request.getStudentId();
-        User targetStudent = resolveAndAuthorizeTargetStudent(currentUsername, effectiveStudentId);
+        User targetStudent = resolveAndAuthorizeTargetStudent(currentUsername, effectiveStudentId, false);
 
         validatePhysicalMetrics(request.getHeight(), request.getWeight());
         String normalizedBloodType = normalizeAndValidateBloodType(request.getBloodType());
@@ -237,7 +229,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional(readOnly = true)
     public StudentPersonalInfoResponse getStudentPersonalInfo(String currentUsername, Long targetStudentId) {
-        User targetUser = resolveAndAuthorizeTargetStudent(currentUsername, targetStudentId);
+        User targetUser = resolveAndAuthorizeTargetStudent(currentUsername, targetStudentId, true);
         Student student = studentRepository.findByIdWithDetails(targetUser.getId())
                 .or(() -> studentRepository.findById(targetUser.getId()))
                 .orElse(null);
@@ -255,7 +247,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
             throw new BadRequestException("Dữ liệu thông tin cá nhân không được để trống");
         }
 
-        User targetUser = resolveAndAuthorizeTargetStudent(currentUsername, targetStudentId);
+        User targetUser = resolveAndAuthorizeTargetStudent(currentUsername, targetStudentId, false);
         Student student = studentRepository.findByIdWithDetails(targetUser.getId())
                 .orElseGet(() -> resolveOrCreateStudent(targetUser));
 
@@ -373,7 +365,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 });
     }
 
-    private User resolveAndAuthorizeTargetStudent(String currentUsername, Long targetStudentId) {
+    private User resolveAndAuthorizeTargetStudent(String currentUsername, Long targetStudentId, boolean allowManagerReadOnly) {
         if (currentUsername == null || currentUsername.isBlank()) {
             throw new AccessDeniedException("Yêu cầu đăng nhập để thực hiện thao tác này");
         }
@@ -390,18 +382,32 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
         if (currentUser.getRole() == Role.NHAN_VIEN_Y_TE) {
             if (targetStudentId == null) {
-                throw new BadRequestException("Bác sĩ vui lòng truyền mã ID sinh viên (studentId) để xem hoặc cập nhật hồ sơ sức khỏe");
+                throw new BadRequestException("Chuyên gia tâm lý vui lòng truyền mã ID sinh viên (studentId) để xem hoặc cập nhật hồ sơ sức khỏe");
             }
-            User targetStudent = userRepository.findById(targetStudentId)
-                    .or(() -> userRepository.findByUsername(String.valueOf(targetStudentId)))
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sinh viên với mã ID/MSSV: " + targetStudentId));
-            if (targetStudent.getRole() != Role.SINH_VIEN) {
-                throw new BadRequestException("Tài khoản mục tiêu (ID: " + targetStudentId + ") không phải là sinh viên");
-            }
-            return targetStudent;
+            return resolveStudentUserByIdOrCode(targetStudentId);
         }
 
-        throw new AccessDeniedException("Chỉ chính sinh viên đó và Bác sĩ mới được phép xem hoặc cập nhật hồ sơ sức khỏe");
+        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
+            if (!allowManagerReadOnly) {
+                throw new AccessDeniedException("Phòng CTSV / Ban quản lý chỉ có quyền xem, không được phép chỉnh sửa hồ sơ sức khỏe của sinh viên");
+            }
+            if (targetStudentId == null) {
+                throw new BadRequestException("Phòng CTSV vui lòng truyền mã ID sinh viên (studentId) để xem hồ sơ");
+            }
+            return resolveStudentUserByIdOrCode(targetStudentId);
+        }
+
+        throw new AccessDeniedException("Bạn không có quyền truy cập hồ sơ sức khỏe của sinh viên");
+    }
+
+    private User resolveStudentUserByIdOrCode(Long targetStudentId) {
+        User targetStudent = userRepository.findById(targetStudentId)
+                .or(() -> userRepository.findByUsername(String.valueOf(targetStudentId)))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sinh viên với mã ID/MSSV: " + targetStudentId));
+        if (targetStudent.getRole() != Role.SINH_VIEN) {
+            throw new BadRequestException("Tài khoản mục tiêu (ID: " + targetStudentId + ") không phải là sinh viên");
+        }
+        return targetStudent;
     }
 
     private boolean isMatchingStudentIdentity(User student, Long targetStudentId) {

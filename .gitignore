@@ -53,3 +53,7 @@ frontend/.vite/
 
 # Local design inspection artifacts and screenshots
 .taste-skill/
+
+# Documentation folders (local working docs)
+docs/
+doc/

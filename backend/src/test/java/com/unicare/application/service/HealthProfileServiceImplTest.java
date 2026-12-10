@@ -421,13 +421,29 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
-    @DisplayName("Chặn Ban quản lý (BAN_QUAN_LY) xem hoặc cập nhật hồ sơ sức khỏe cá nhân (403 Forbidden)")
-    void adminAccessProfile_ThrowsAccessDenied() {
+    @DisplayName("Phòng CTSV (BAN_QUAN_LY) được xem Read-only hồ sơ sức khỏe & thông tin cá nhân, nhưng bị chặn PUT (403 Forbidden)")
+    void adminAccessProfile_ReadOnlyAllowed_WriteBlocked() {
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(studentUser));
+        when(healthRecordRepository.findByStudentId(2L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> healthProfileService.getHealthProfile("admin", 2L))
+        assertThat(healthProfileService.getHealthProfile("admin", 2L)).isNull();
+        assertThat(healthProfileService.getStudentPersonalInfo("admin", 2L).getStudentCode()).isEqualTo("24520579");
+
+        assertThatThrownBy(() -> healthProfileService.getHealthProfile("admin", null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("studentId");
+
+        HealthProfileRequest updateReq = new HealthProfileRequest(170.0, 65.0, "O", null, null, null);
+        assertThatThrownBy(() -> healthProfileService.upsertHealthProfile("admin", 2L, updateReq))
                 .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Chỉ chính sinh viên đó và Bác sĩ");
+                .hasMessageContaining("chỉ có quyền xem");
+
+        StudentPersonalInfoRequest personalReq = new StudentPersonalInfoRequest();
+        personalReq.setFullName("Sửa Tên");
+        assertThatThrownBy(() -> healthProfileService.updateStudentPersonalInfo("admin", 2L, personalReq))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("chỉ có quyền xem");
     }
 
     @Test
@@ -626,7 +642,7 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
-    @DisplayName("Kiểm soát bảo mật getStudentMedicalOverview: Chặn BAN_QUAN_LY, chặn SINH_VIEN và kiểm tra lỗi đầu vào")
+    @DisplayName("Kiểm soát bảo mật getStudentMedicalOverview: Cho phép BAN_QUAN_LY xem Read-only, chặn SINH_VIEN và kiểm tra lỗi đầu vào")
     void getStudentMedicalOverview_SecurityAndValidationChecks() {
         // 1. Chưa đăng nhập
         assertThatThrownBy(() -> healthProfileService.getStudentMedicalOverview(null, 2L))
@@ -639,17 +655,22 @@ class HealthProfileServiceImplTest {
         assertThatThrownBy(() -> healthProfileService.getStudentMedicalOverview("ghost", 2L))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        // 3. Chặn Ban quản lý (BAN_QUAN_LY) truy cập bệnh án cá nhân
+        // 3. Phòng CTSV (BAN_QUAN_LY) được xem tổng quan hồ sơ Read-only
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
-        assertThatThrownBy(() -> healthProfileService.getStudentMedicalOverview("admin", 2L))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Ban quản lý không được phép truy cập dữ liệu bệnh án cá nhân");
+        when(userRepository.findById(2L)).thenReturn(Optional.of(studentUser));
+        when(healthRecordRepository.findByStudentId(2L)).thenReturn(Optional.empty());
+        when(healthInsuranceRepository.findByStudentIdWithDetails(2L)).thenReturn(Optional.empty());
+        when(healthInsuranceRepository.findByStudentId(2L)).thenReturn(Optional.empty());
+        when(medicalCheckupRepository.findByStudentIdWithDetailsOrderByCreatedAtDesc(2L)).thenReturn(List.of());
 
-        // 4. Chặn Sinh viên (SINH_VIEN) gọi API dành riêng cho Bác sĩ
+        StudentMedicalOverviewResponse adminOverview = healthProfileService.getStudentMedicalOverview("admin", 2L);
+        assertThat(adminOverview.getStudentInfo().getStudentCode()).isEqualTo("24520579");
+
+        // 4. Chặn Sinh viên (SINH_VIEN) gọi API dành cho Chuyên gia / CTSV
         when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
         assertThatThrownBy(() -> healthProfileService.getStudentMedicalOverview("24520579", 2L))
                 .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Chỉ Nhân viên y tế (Bác sĩ)");
+                .hasMessageContaining("Chuyên gia tâm lý");
 
         // 5. Bác sĩ không truyền studentId
         when(userRepository.findByUsername("NV001")).thenReturn(Optional.of(doctorUser));
@@ -723,13 +744,13 @@ class HealthProfileServiceImplTest {
                 .isInstanceOf(AccessDeniedException.class);
 
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
-        assertThatThrownBy(() -> healthProfileService.searchStudentsForDoctor("admin", "2452"))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Ban quản lý không được phép truy cập");
+        List<StudentPersonalInfoResponse> adminSearchResults = healthProfileService.searchStudentsForDoctor("admin", "24520579");
+        assertThat(adminSearchResults).hasSize(1);
+        assertThat(adminSearchResults.get(0).getStudentCode()).isEqualTo("24520579");
 
         when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
         assertThatThrownBy(() -> healthProfileService.searchStudentsForDoctor("24520579", "2452"))
                 .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Chỉ Nhân viên y tế (Bác sĩ)");
+                .hasMessageContaining("Chuyên gia tâm lý");
     }
 }

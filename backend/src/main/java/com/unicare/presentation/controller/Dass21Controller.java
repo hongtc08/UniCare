@@ -41,7 +41,7 @@ public class Dass21Controller {
      * GET /api/mental-health/dass21 (hoặc /api/mental-health/dass21/questions)
      */
     @GetMapping({"", "/questions"})
-    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<Dass21QuestionnaireResponse>> getQuestionnaire(Principal principal) {
         String currentUsername = principal != null ? principal.getName() : null;
         Dass21QuestionnaireResponse response = dass21Service.getQuestionnaire(currentUsername);
@@ -65,11 +65,11 @@ public class Dass21Controller {
     }
 
     /**
-     * Lấy lịch sử kết quả DASS-21 của chính sinh viên đang đăng nhập.
+     * Lấy lịch sử kết quả DASS-21 (Sinh viên xem của chính mình; Chuyên gia / Phòng CTSV truyền studentId để xem Read-only).
      * GET /api/mental-health/dass21/history (hoặc /results, /my-results)
      */
     @GetMapping({"/history", "/results", "/my-results"})
-    @PreAuthorize("hasRole('SINH_VIEN')")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<Dass21HistoryResponse>> getMyHistory(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
@@ -91,11 +91,32 @@ public class Dass21Controller {
     }
 
     /**
-     * Lấy chi tiết một kết quả DASS-21 theo mã ID của chính sinh viên đang đăng nhập.
+     * Lấy lịch sử kết quả DASS-21 của một sinh viên theo ID (Read-only cho Chuyên gia tâm lý & Phòng CTSV).
+     * GET /api/mental-health/dass21/students/{studentId}
+     */
+    @GetMapping("/students/{studentId:\\d+}")
+    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
+    public ResponseEntity<ApiResponse<Dass21HistoryResponse>> getStudentHistory(
+            @PathVariable Long studentId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            Principal principal) {
+        String currentUsername = principal != null ? principal.getName() : null;
+        Dass21HistoryResponse response = dass21Service.getMyHistory(
+                currentUsername,
+                studentId,
+                fromDate,
+                toDate
+        );
+        return ResponseEntity.ok(ApiResponse.success("Lấy lịch sử đánh giá DASS-21 của sinh viên thành công", response));
+    }
+
+    /**
+     * Lấy chi tiết một kết quả DASS-21 theo mã ID (Sinh viên xem của mình; Chuyên gia / Phòng CTSV xem Read-only).
      * GET /api/mental-health/dass21/{id} (hoặc /results/{id})
      */
     @GetMapping({"/{id:\\d+}", "/results/{id:\\d+}"})
-    @PreAuthorize("hasRole('SINH_VIEN')")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<Dass21ResultResponse>> getMyResultById(
             @PathVariable Long id,
             Principal principal) {

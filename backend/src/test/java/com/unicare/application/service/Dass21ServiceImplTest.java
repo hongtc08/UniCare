@@ -129,7 +129,7 @@ class Dass21ServiceImplTest {
     }
 
     @Test
-    @DisplayName("GET bộ câu hỏi DASS-21 - Trả đúng 21 câu hỏi chuẩn, 4 lựa chọn 0-3, chặn BAN_QUAN_LY")
+    @DisplayName("GET bộ câu hỏi DASS-21 - Trả đúng 21 câu hỏi chuẩn, 4 lựa chọn 0-3 cho cả 3 vai trò")
     void getQuestionnaire_SuccessAndRbac() {
         when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
         Dass21QuestionnaireResponse res = dass21Service.getQuestionnaire("24520579");
@@ -163,9 +163,7 @@ class Dass21ServiceImplTest {
         assertThat(dass21Service.getQuestionnaire("CG001").getQuestions()).hasSize(21);
 
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
-        assertThatThrownBy(() -> dass21Service.getQuestionnaire("admin"))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Ban quản lý");
+        assertThat(dass21Service.getQuestionnaire("admin").getQuestions()).hasSize(21);
 
         assertThatThrownBy(() -> dass21Service.getQuestionnaire(null))
                 .isInstanceOf(AccessDeniedException.class);
@@ -461,6 +459,20 @@ class Dass21ServiceImplTest {
         Dass21ResultResponse detail = dass21Service.getMyResultById(101L, "24520579");
         assertThat(detail.getId()).isEqualTo(101L);
         assertThat(detail.getOverallLevel()).isEqualTo("Vừa");
+
+        // Phòng CTSV (BAN_QUAN_LY) xem lịch sử và chi tiết DASS-21 Read-only (bắt buộc studentId khi xem lịch sử)
+        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(studentUser));
+        assertThatThrownBy(() -> dass21Service.getMyHistory("admin", null, null, null))
+                .isInstanceOf(BadRequestException.class);
+        Dass21HistoryResponse adminHistory = dass21Service.getMyHistory("admin", 2L, null, null);
+        assertThat(adminHistory.getTotalTests()).isEqualTo(2);
+        assertThat(dass21Service.getMyResultById(101L, "admin").getId()).isEqualTo(101L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(adminUser));
+        assertThatThrownBy(() -> dass21Service.getMyHistory("admin", 1L, null, null))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> dass21Service.reanalyzeResult(101L, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
 
         assertThatThrownBy(() -> dass21Service.getMyResultById(null, "24520579"))
                 .isInstanceOf(BadRequestException.class);
