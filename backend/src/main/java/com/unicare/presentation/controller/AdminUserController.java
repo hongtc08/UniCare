@@ -3,17 +3,25 @@ package com.unicare.presentation.controller;
 import com.unicare.application.dto.request.CreateUserRequest;
 import com.unicare.application.dto.request.UpdateUserRequest;
 import com.unicare.application.dto.request.UpdateUserStatusRequest;
+import com.unicare.application.dto.response.ImportStudentsResultResponse;
 import com.unicare.application.dto.response.UserResponse;
+import com.unicare.application.service.StudentImportService;
 import com.unicare.application.service.UserService;
 import com.unicare.common.response.ApiResponse;
 import com.unicare.domain.enums.Role;
 import com.unicare.domain.enums.UserStatus;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
 
@@ -22,10 +30,21 @@ import java.util.List;
 @PreAuthorize("hasRole('BAN_QUAN_LY')")
 public class AdminUserController {
 
+    private static final MediaType EXCEL_MEDIA_TYPE = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+
     private final UserService userService;
+    private final StudentImportService studentImportService;
 
     public AdminUserController(UserService userService) {
+        this(userService, null);
+    }
+
+    @Autowired
+    public AdminUserController(UserService userService, StudentImportService studentImportService) {
         this.userService = userService;
+        this.studentImportService = studentImportService;
     }
 
     /**
@@ -104,5 +123,38 @@ public class AdminUserController {
     public ResponseEntity<ApiResponse<Void>> resetPassword(@PathVariable Long id) {
         userService.resetPassword(id);
         return ResponseEntity.ok(ApiResponse.success("Đã cấp lại mật khẩu mặc định thành công", null));
+    }
+
+    /**
+     * Import danh sách sinh viên đầu khóa từ file Excel (.xlsx)
+     * POST /api/admin/users/import-excel
+     */
+    @PostMapping(value = "/import-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<ImportStudentsResultResponse>> importStudentsFromExcel(
+            @RequestParam("file") MultipartFile file
+    ) {
+        ImportStudentsResultResponse result = studentImportService.importStudentsFromExcel(file);
+        String message = String.format(
+                "Import hoàn tất: %d/%d dòng thành công, %d dòng lỗi",
+                result.getSuccessCount(), result.getTotalRows(), result.getErrorCount()
+        );
+        return ResponseEntity.ok(ApiResponse.success(message, result));
+    }
+
+    /**
+     * Tải xuống file Excel mẫu (.xlsx) chuẩn 7 cột để import danh sách sinh viên
+     * GET /api/admin/users/import-template
+     */
+    @GetMapping("/import-template")
+    public ResponseEntity<byte[]> downloadImportTemplate() {
+        byte[] bytes = studentImportService.generateImportTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(EXCEL_MEDIA_TYPE);
+        headers.setContentDisposition(
+                ContentDisposition.attachment()
+                        .filename("UniCare_Mau_Import_SinhVien.xlsx", StandardCharsets.UTF_8)
+                        .build()
+        );
+        return ResponseEntity.ok().headers(headers).body(bytes);
     }
 }

@@ -101,7 +101,7 @@ public class MedicalCheckupController {
      * GET /api/medical-records/by-appointment/{appointmentId}
      */
     @GetMapping("/by-appointment/{appointmentId}")
-    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<MedicalCheckupDetailResponse>> getCheckupByAppointment(
             @PathVariable Long appointmentId,
             Principal principal) {
@@ -115,7 +115,7 @@ public class MedicalCheckupController {
      * GET /api/medical-records/{id}
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<MedicalCheckupDetailResponse>> getCheckupDetail(
             @PathVariable Long id,
             Principal principal) {
@@ -147,7 +147,7 @@ public class MedicalCheckupController {
      * GET /api/medical-records/{id}/transfer (và /transfer/print, /transfer/referral-paper)
      */
     @GetMapping({"/{id}/transfer", "/{id}/transfer/print", "/{id}/transfer/referral-paper"})
-    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<TransferReferralPrintResponse>> getTransferReferralPaper(
             @PathVariable Long id,
             Principal principal) {

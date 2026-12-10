@@ -18,7 +18,6 @@ import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/health-profile")
-@PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
 public class HealthProfileController {
 
     private final HealthProfileService healthProfileService;
@@ -32,6 +31,7 @@ public class HealthProfileController {
      * GET /api/health-profile/personal-info (hoặc /api/health-profile/student-info)
      */
     @GetMapping({"/personal-info", "/student-info"})
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<StudentPersonalInfoResponse>> getStudentPersonalInfo(
             @RequestParam(name = "studentId", required = false) Long studentId,
             @RequestParam(name = "student_id", required = false) Long studentIdSnake,
@@ -49,6 +49,7 @@ public class HealthProfileController {
      * GET /api/health-profile/personal-info/{studentId}
      */
     @GetMapping({"/personal-info/{studentId}", "/student-info/{studentId}"})
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<StudentPersonalInfoResponse>> getStudentPersonalInfoByStudentId(
             @PathVariable Long studentId,
             Principal principal
@@ -63,6 +64,7 @@ public class HealthProfileController {
      * PUT /api/health-profile/personal-info (hoặc /api/health-profile/student-info)
      */
     @PutMapping({"/personal-info", "/student-info"})
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
     public ResponseEntity<ApiResponse<StudentPersonalInfoResponse>> updateStudentPersonalInfo(
             @RequestParam(name = "studentId", required = false) Long studentId,
             @RequestParam(name = "student_id", required = false) Long studentIdSnake,
@@ -82,6 +84,7 @@ public class HealthProfileController {
      * PUT /api/health-profile/personal-info/{studentId}
      */
     @PutMapping({"/personal-info/{studentId}", "/student-info/{studentId}"})
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
     public ResponseEntity<ApiResponse<StudentPersonalInfoResponse>> updateStudentPersonalInfoByStudentId(
             @PathVariable Long studentId,
             @Valid @RequestBody StudentPersonalInfoRequest request,
@@ -98,6 +101,7 @@ public class HealthProfileController {
      * GET /api/health-profile (SV tự xem của mình, hoặc Bác sĩ truyền ?studentId={id})
      */
     @GetMapping
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<HealthProfileResponse>> getHealthProfile(
             @RequestParam(name = "studentId", required = false) Long studentId,
             @RequestParam(name = "student_id", required = false) Long studentIdSnake,
@@ -118,6 +122,7 @@ public class HealthProfileController {
      * GET /api/health-profile/{studentId}
      */
     @GetMapping("/{studentId}")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')")
     public ResponseEntity<ApiResponse<HealthProfileResponse>> getHealthProfileByStudentId(
             @PathVariable Long studentId,
             Principal principal
@@ -135,6 +140,7 @@ public class HealthProfileController {
      * PUT /api/health-profile (SV tự cập nhật, hoặc Bác sĩ truyền ?studentId={id})
      */
     @PutMapping
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
     public ResponseEntity<ApiResponse<HealthProfileResponse>> updateHealthProfile(
             @RequestParam(name = "studentId", required = false) Long studentId,
             @RequestParam(name = "student_id", required = false) Long studentIdSnake,
@@ -153,6 +159,7 @@ public class HealthProfileController {
      * PUT /api/health-profile/{studentId}
      */
     @PutMapping("/{studentId}")
+    @PreAuthorize("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')")
     public ResponseEntity<ApiResponse<HealthProfileResponse>> updateHealthProfileByStudentId(
             @PathVariable Long studentId,
             @Valid @RequestBody HealthProfileRequest request,

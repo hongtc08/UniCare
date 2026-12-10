@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.unicare.application.dto.request.CreateUserRequest;
 import com.unicare.application.dto.request.UpdateUserRequest;
 import com.unicare.application.dto.request.UpdateUserStatusRequest;
+import com.unicare.application.dto.response.ImportStudentsResultResponse;
 import com.unicare.application.dto.response.UserResponse;
+import com.unicare.application.service.StudentImportService;
 import com.unicare.application.service.UserService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.DuplicateResourceException;
@@ -20,9 +22,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.List;
 
@@ -31,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +48,9 @@ class AdminUserControllerTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private StudentImportService studentImportService;
 
     @InjectMocks
     private AdminUserController adminUserController;
@@ -214,5 +222,62 @@ class AdminUserControllerTest {
 
         var nullMsgResp = exceptionHandler.handleAccessDeniedException(new AccessDeniedException(null));
         assertThat(nullMsgResp.getBody().getMessage()).isEqualTo("Bạn không có quyền thực hiện thao tác này");
+    }
+
+    @Test
+    @DisplayName("POST /api/admin/users/import-excel & GET /import-template - Import Excel và tải file mẫu thành công")
+    void importExcelAndTemplate_Success() throws Exception {
+        ImportStudentsResultResponse importResult = ImportStudentsResultResponse.builder()
+                .totalRows(2)
+                .successCount(1)
+                .errorCount(1)
+                .errors(List.of(ImportStudentsResultResponse.RowError.builder()
+                        .rowNumber(3)
+                        .studentCode("24520999")
+                        .reason("MSSV đã tồn tại")
+                        .build()))
+                .build();
+
+        when(studentImportService.importStudentsFromExcel(any())).thenReturn(importResult);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "students.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                new byte[]{1, 2, 3}
+        );
+
+        mockMvc.perform(multipart("/api/admin/users/import-excel").file(file))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.totalRows").value(2))
+                .andExpect(jsonPath("$.data.successCount").value(1))
+                .andExpect(jsonPath("$.data.errorCount").value(1))
+                .andExpect(jsonPath("$.data.errors[0].rowNumber").value(3))
+                .andExpect(jsonPath("$.data.errors[0].studentCode").value("24520999"));
+
+        // Thiếu file part -> 400 Bad Request
+        mockMvc.perform(multipart("/api/admin/users/import-excel"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Download template
+        byte[] sampleBytes = new byte[]{80, 75, 3, 4};
+        when(studentImportService.generateImportTemplate()).thenReturn(sampleBytes);
+
+        mockMvc.perform(get("/api/admin/users/import-template"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("UniCare_Mau_Import_SinhVien.xlsx")));
+
+        // MaxUploadSizeExceededException -> 400 Bad Request
+        var maxSizeResp = exceptionHandler.handleMaxUploadSizeExceededException(
+                new MaxUploadSizeExceededException(10_485_760L)
+        );
+        assertThat(maxSizeResp.getStatusCode().value()).isEqualTo(400);
+        assertThat(maxSizeResp.getBody()).isNotNull();
+        assertThat(maxSizeResp.getBody().getMessage()).contains("10MB");
     }
 }

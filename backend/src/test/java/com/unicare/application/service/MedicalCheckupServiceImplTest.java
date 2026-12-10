@@ -390,8 +390,10 @@ class MedicalCheckupServiceImplTest {
                 .isInstanceOf(AccessDeniedException.class);
 
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
-        assertThatThrownBy(() -> medicalCheckupService.getCheckupDetail(2L, "admin"))
-                .isInstanceOf(AccessDeniedException.class);
+        assertThat(medicalCheckupService.getCheckupDetail(2L, "admin").getCheckupCode()).isEqualTo("PK2611040002");
+        assertThat(medicalCheckupService.getStudentMedicalHistory("admin", 10L)).hasSize(1);
+        assertThatThrownBy(() -> medicalCheckupService.getStudentMedicalHistory("admin", null))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test
@@ -659,13 +661,12 @@ class MedicalCheckupServiceImplTest {
         when(userRepository.findByUsername("sv002")).thenReturn(Optional.of(otherStudentUser));
         when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
 
-        // getCheckupByAppointment: admin 403, not found 404, wrong student 403, counselor 200
-        assertThatThrownBy(() -> medicalCheckupService.getCheckupByAppointment(100L, "admin"))
-                .isInstanceOf(AccessDeniedException.class);
+        // getCheckupByAppointment: admin 200 (Read-only), not found 404, wrong student 403, counselor 200
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(100L)).thenReturn(Optional.of(completedCheckup));
+        assertThat(medicalCheckupService.getCheckupByAppointment(100L, "admin").getId()).isEqualTo(2L);
         when(medicalCheckupRepository.findByAppointmentIdWithDetails(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> medicalCheckupService.getCheckupByAppointment(999L, "cg001"))
                 .isInstanceOf(ResourceNotFoundException.class);
-        when(medicalCheckupRepository.findByAppointmentIdWithDetails(100L)).thenReturn(Optional.of(completedCheckup));
         assertThatThrownBy(() -> medicalCheckupService.getCheckupByAppointment(100L, "sv002"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(medicalCheckupService.getCheckupByAppointment(100L, "cg001").getId()).isEqualTo(2L);
@@ -721,9 +722,7 @@ class MedicalCheckupServiceImplTest {
         assertThat(trSaved.getSymptoms()).isEqualTo("Tình trạng");
         assertThat(trSaved.getDiagnosisNotes()).isEqualTo("Lý do");
 
-        // getTransferReferralPaper: admin 403, other student 403, missing transfer 404, fallback repo + HealthInsurance
-        assertThatThrownBy(() -> medicalCheckupService.getTransferReferralPaper(7L, "admin"))
-                .isInstanceOf(AccessDeniedException.class);
+        // getTransferReferralPaper: other student 403, missing transfer 404, fallback repo + HealthInsurance + admin 200 (Read-only)
         when(medicalCheckupRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(completedCheckup));
         assertThatThrownBy(() -> medicalCheckupService.getTransferReferralPaper(2L, "sv002"))
                 .isInstanceOf(AccessDeniedException.class);
@@ -748,5 +747,18 @@ class MedicalCheckupServiceImplTest {
         TransferReferralPrintResponse svPaper = medicalCheckupService.getTransferReferralPaper(2L, "sv001");
         assertThat(svPaper.getInsuranceCardNumber()).isEqualTo("SV1234567890");
         assertThat(svPaper.getRecordCode()).isEqualTo("CV090");
+
+        TransferReferralPrintResponse adminPaper = medicalCheckupService.getTransferReferralPaper(2L, "admin");
+        assertThat(adminPaper.getRecordCode()).isEqualTo("CV090");
+
+        // Chặn admin thực hiện các thao tác ghi/xóa/hoàn tất phiếu tư vấn
+        assertThatThrownBy(() -> medicalCheckupService.updateCheckup(1L, new UpdateMedicalCheckupRequest(), "admin"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> medicalCheckupService.deleteCheckup(1L, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(1L, validTr, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

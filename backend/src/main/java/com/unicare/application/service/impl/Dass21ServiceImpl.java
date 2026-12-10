@@ -149,11 +149,9 @@ public class Dass21ServiceImpl implements Dass21Service {
     @Transactional(readOnly = true)
     public Dass21QuestionnaireResponse getQuestionnaire(String currentUsername) {
         User currentUser = resolveAuthenticatedUser(currentUsername);
-        if (currentUser.getRole() == Role.BAN_QUAN_LY) {
-            throw new AccessDeniedException(
-                    "Ban quản lý không được phép truy cập bài đánh giá tâm lý cá nhân DASS-21");
-        }
-        if (currentUser.getRole() != Role.SINH_VIEN && currentUser.getRole() != Role.NHAN_VIEN_Y_TE) {
+        if (currentUser.getRole() != Role.SINH_VIEN
+                && currentUser.getRole() != Role.NHAN_VIEN_Y_TE
+                && currentUser.getRole() != Role.BAN_QUAN_LY) {
             throw new AccessDeniedException("Bạn không có quyền truy cập bộ câu hỏi DASS-21");
         }
 
@@ -230,15 +228,35 @@ public class Dass21ServiceImpl implements Dass21Service {
             LocalDate fromDate,
             LocalDate toDate
     ) {
-        User currentUser = resolveCurrentStudentUser(currentUsername);
-        if (requestedStudentId != null && !requestedStudentId.equals(currentUser.getId())) {
-            throw new AccessDeniedException("Sinh viên chỉ được phép xem kết quả DASS-21 của chính mình");
+        User currentUser = resolveAuthenticatedUser(currentUsername);
+        Long targetStudentId;
+        if (currentUser.getRole() == Role.SINH_VIEN) {
+            if (requestedStudentId != null && !requestedStudentId.equals(currentUser.getId())) {
+                throw new AccessDeniedException("Sinh viên chỉ được phép xem kết quả DASS-21 của chính mình");
+            }
+            targetStudentId = currentUser.getId();
+        } else if (currentUser.getRole() == Role.NHAN_VIEN_Y_TE || currentUser.getRole() == Role.BAN_QUAN_LY) {
+            if (requestedStudentId == null) {
+                throw new BadRequestException("Vui lòng truyền mã ID sinh viên (studentId) để xem lịch sử DASS-21");
+            }
+            User targetStudent = userRepository.findById(requestedStudentId)
+                    .or(() -> userRepository.findByUsername(String.valueOf(requestedStudentId)))
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Không tìm thấy sinh viên với mã ID/MSSV: " + requestedStudentId));
+            if (targetStudent.getRole() != Role.SINH_VIEN) {
+                throw new BadRequestException(
+                        "Tài khoản mục tiêu (ID: " + requestedStudentId + ") không phải là sinh viên");
+            }
+            targetStudentId = targetStudent.getId();
+        } else {
+            throw new AccessDeniedException("Bạn không có quyền xem lịch sử đánh giá DASS-21");
         }
+
         if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
             throw new BadRequestException("Ngày kết thúc (toDate) không được nhỏ hơn ngày bắt đầu (fromDate)");
         }
 
-        List<Dass21Result> entities = queryStudentResults(currentUser.getId(), fromDate, toDate);
+        List<Dass21Result> entities = queryStudentResults(targetStudentId, fromDate, toDate);
         List<Dass21ResultResponse> resultsDesc = entities.stream()
                 .map(Dass21ResultResponse::fromEntity)
                 .toList();
@@ -262,11 +280,18 @@ public class Dass21ServiceImpl implements Dass21Service {
         if (id == null) {
             throw new BadRequestException("Vui lòng cung cấp mã kết quả DASS-21 hợp lệ");
         }
-        User currentUser = resolveCurrentStudentUser(currentUsername);
+        User currentUser = resolveAuthenticatedUser(currentUsername);
+        if (currentUser.getRole() != Role.SINH_VIEN
+                && currentUser.getRole() != Role.NHAN_VIEN_Y_TE
+                && currentUser.getRole() != Role.BAN_QUAN_LY) {
+            throw new AccessDeniedException("Bạn không có quyền xem chi tiết kết quả DASS-21");
+        }
+
         Dass21Result result = dass21ResultRepository.findByIdWithStudent(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kết quả DASS-21 với mã ID: " + id));
 
-        if (result.getStudent() == null || !currentUser.getId().equals(result.getStudent().getId())) {
+        if (currentUser.getRole() == Role.SINH_VIEN
+                && (result.getStudent() == null || !currentUser.getId().equals(result.getStudent().getId()))) {
             throw new AccessDeniedException("Sinh viên chỉ được phép xem kết quả DASS-21 của chính mình");
         }
 

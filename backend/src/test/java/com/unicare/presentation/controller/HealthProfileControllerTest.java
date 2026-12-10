@@ -19,9 +19,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.lang.reflect.Method;
+import java.security.Principal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -276,5 +279,57 @@ class HealthProfileControllerTest {
                         .principal(() -> "24520579"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    @DisplayName("GET /api/health-profile/{studentId} - Phòng CTSV (BAN_QUAN_LY) xem hồ sơ Read-only thành công và phân tách @PreAuthorize cấp method")
+    void managerReadOnlyAccessAndPreAuthorizeAnnotations() throws Exception {
+        HealthProfileResponse response = new HealthProfileResponse();
+        response.setId(1L);
+        response.setStudentId(2L);
+        response.setHeight(170.0);
+        response.setWeight(65.0);
+        response.setBmi(22.5);
+        when(healthProfileService.getHealthProfile("admin", 2L)).thenReturn(response);
+
+        mockMvc.perform(get("/api/health-profile/2")
+                        .principal(() -> "admin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.studentId").value(2));
+
+        // Đảm bảo đã gỡ @PreAuthorize cấp Class và tách xuống từng method
+        assertThat(HealthProfileController.class.getAnnotation(PreAuthorize.class)).isNull();
+
+        String readOnlyExpr = "hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')";
+        String writeExpr = "hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')";
+
+        Method getPersonal = HealthProfileController.class.getMethod(
+                "getStudentPersonalInfo", Long.class, Long.class, Long.class, Principal.class);
+        Method getPersonalById = HealthProfileController.class.getMethod(
+                "getStudentPersonalInfoByStudentId", Long.class, Principal.class);
+        Method getProfile = HealthProfileController.class.getMethod(
+                "getHealthProfile", Long.class, Long.class, Long.class, Principal.class);
+        Method getProfileById = HealthProfileController.class.getMethod(
+                "getHealthProfileByStudentId", Long.class, Principal.class);
+
+        assertThat(getPersonal.getAnnotation(PreAuthorize.class).value()).isEqualTo(readOnlyExpr);
+        assertThat(getPersonalById.getAnnotation(PreAuthorize.class).value()).isEqualTo(readOnlyExpr);
+        assertThat(getProfile.getAnnotation(PreAuthorize.class).value()).isEqualTo(readOnlyExpr);
+        assertThat(getProfileById.getAnnotation(PreAuthorize.class).value()).isEqualTo(readOnlyExpr);
+
+        Method updatePersonal = HealthProfileController.class.getMethod(
+                "updateStudentPersonalInfo", Long.class, Long.class, Long.class, StudentPersonalInfoRequest.class, Principal.class);
+        Method updatePersonalById = HealthProfileController.class.getMethod(
+                "updateStudentPersonalInfoByStudentId", Long.class, StudentPersonalInfoRequest.class, Principal.class);
+        Method updateProfile = HealthProfileController.class.getMethod(
+                "updateHealthProfile", Long.class, Long.class, Long.class, HealthProfileRequest.class, Principal.class);
+        Method updateProfileById = HealthProfileController.class.getMethod(
+                "updateHealthProfileByStudentId", Long.class, HealthProfileRequest.class, Principal.class);
+
+        assertThat(updatePersonal.getAnnotation(PreAuthorize.class).value()).isEqualTo(writeExpr);
+        assertThat(updatePersonalById.getAnnotation(PreAuthorize.class).value()).isEqualTo(writeExpr);
+        assertThat(updateProfile.getAnnotation(PreAuthorize.class).value()).isEqualTo(writeExpr);
+        assertThat(updateProfileById.getAnnotation(PreAuthorize.class).value()).isEqualTo(writeExpr);
     }
 }

@@ -22,9 +22,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.lang.reflect.Method;
 import java.security.Principal;
 import java.time.OffsetDateTime;
 
@@ -424,5 +426,32 @@ class MedicalCheckupControllerTest {
         assertThat(createCaptor.getValue().getDiagnosisNotes()).isEqualTo("Căng thẳng học đường mức nhẹ");
         assertThat(createCaptor.getValue().getTreatmentSuggestions()).isEqualTo("Thực hành thở 4-7-8, nghỉ ngơi hợp lý");
         assertThat(createCaptor.getValue().getStatus()).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @DisplayName("Kiểm tra @PreAuthorize: GET mở cho BAN_QUAN_LY (Read-only), POST/PUT/DELETE chỉ cho NHAN_VIEN_Y_TE")
+    void verifyPreAuthorizeAnnotations() throws NoSuchMethodException {
+        String readExpr = "hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')";
+        String doctorWriteExpr = "hasRole('NHAN_VIEN_Y_TE')";
+
+        Method getByAppt = MedicalCheckupController.class.getMethod("getCheckupByAppointment", Long.class, Principal.class);
+        Method getDetail = MedicalCheckupController.class.getMethod("getCheckupDetail", Long.class, Principal.class);
+        Method getTransfer = MedicalCheckupController.class.getMethod("getTransferReferralPaper", Long.class, Principal.class);
+
+        assertThat(getByAppt.getAnnotation(PreAuthorize.class).value()).isEqualTo(readExpr);
+        assertThat(getDetail.getAnnotation(PreAuthorize.class).value()).isEqualTo(readExpr);
+        assertThat(getTransfer.getAnnotation(PreAuthorize.class).value()).isEqualTo(readExpr);
+
+        Method create = MedicalCheckupController.class.getMethod("createCheckup", CreateMedicalCheckupRequest.class, Principal.class);
+        Method update = MedicalCheckupController.class.getMethod("updateCheckup", Long.class, UpdateMedicalCheckupRequest.class, Principal.class);
+        Method complete = MedicalCheckupController.class.getMethod("completeCheckup", Long.class, Principal.class);
+        Method delete = MedicalCheckupController.class.getMethod("deleteCheckup", Long.class, Principal.class);
+        Method createTransfer = MedicalCheckupController.class.getMethod("createTransferRecord", Long.class, CreateTransferRecordRequest.class, Principal.class);
+
+        assertThat(create.getAnnotation(PreAuthorize.class).value()).isEqualTo(doctorWriteExpr);
+        assertThat(update.getAnnotation(PreAuthorize.class).value()).isEqualTo(doctorWriteExpr);
+        assertThat(complete.getAnnotation(PreAuthorize.class).value()).isEqualTo(doctorWriteExpr);
+        assertThat(delete.getAnnotation(PreAuthorize.class).value()).isEqualTo(doctorWriteExpr);
+        assertThat(createTransfer.getAnnotation(PreAuthorize.class).value()).isEqualTo(doctorWriteExpr);
     }
 }

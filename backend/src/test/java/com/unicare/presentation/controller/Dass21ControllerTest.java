@@ -107,7 +107,7 @@ class Dass21ControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/mental-health/dass21 & /questions - Lấy bộ câu hỏi thành công (200) và chặn ADMIN (403)")
+    @DisplayName("GET /api/mental-health/dass21 & /questions - Lấy bộ câu hỏi thành công (200) cho cả 3 vai trò")
     void getQuestionnaire_Responses() throws Exception {
         when(dass21Service.getQuestionnaire("24520579")).thenReturn(sampleQuestionnaire);
 
@@ -125,13 +125,12 @@ class Dass21ControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.code").value("DASS-21"));
 
-        when(dass21Service.getQuestionnaire("admin"))
-                .thenThrow(new AccessDeniedException("Ban quản lý không được phép truy cập bài đánh giá tâm lý cá nhân DASS-21"));
+        when(dass21Service.getQuestionnaire("admin")).thenReturn(sampleQuestionnaire);
         mockMvc.perform(get("/api/mental-health/dass21")
                         .principal(() -> "admin"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.message").value("Ban quản lý không được phép truy cập bài đánh giá tâm lý cá nhân DASS-21"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.code").value("DASS-21"));
     }
 
     @Test
@@ -222,6 +221,14 @@ class Dass21ControllerTest {
                         .principal(studentPrincipal))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false));
+
+        // Phòng CTSV xem lịch sử DASS-21 của sinh viên theo studentId
+        when(dass21Service.getMyHistory("admin", 2L, null, null)).thenReturn(history);
+        mockMvc.perform(get("/api/mental-health/dass21/students/2")
+                        .principal(() -> "admin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.totalTests").value(1));
     }
 
     @Test
@@ -229,7 +236,7 @@ class Dass21ControllerTest {
     void verifyPreAuthorizeAnnotations() throws NoSuchMethodException {
         Method getQuestions = Dass21Controller.class.getMethod("getQuestionnaire", Principal.class);
         assertThat(getQuestions.getAnnotation(PreAuthorize.class).value())
-                .isEqualTo("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE')");
+                .isEqualTo("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')");
 
         Method submit = Dass21Controller.class.getMethod("submitAssessment", SubmitDass21Request.class, Principal.class);
         assertThat(submit.getAnnotation(PreAuthorize.class).value())
@@ -238,11 +245,16 @@ class Dass21ControllerTest {
         Method history = Dass21Controller.class.getMethod(
                 "getMyHistory", LocalDate.class, LocalDate.class, Long.class, Long.class, Principal.class);
         assertThat(history.getAnnotation(PreAuthorize.class).value())
-                .isEqualTo("hasRole('SINH_VIEN')");
+                .isEqualTo("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')");
+
+        Method studentHistory = Dass21Controller.class.getMethod(
+                "getStudentHistory", Long.class, LocalDate.class, LocalDate.class, Principal.class);
+        assertThat(studentHistory.getAnnotation(PreAuthorize.class).value())
+                .isEqualTo("hasAnyRole('NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')");
 
         Method detail = Dass21Controller.class.getMethod("getMyResultById", Long.class, Principal.class);
         assertThat(detail.getAnnotation(PreAuthorize.class).value())
-                .isEqualTo("hasRole('SINH_VIEN')");
+                .isEqualTo("hasAnyRole('SINH_VIEN', 'NHAN_VIEN_Y_TE', 'BAN_QUAN_LY')");
 
         Method reanalyze = Dass21Controller.class.getMethod("reanalyzeResult", Long.class, Principal.class);
         assertThat(reanalyze.getAnnotation(PreAuthorize.class).value())
