@@ -5,7 +5,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import MainLayout from "./components/layout/MainLayout";
 import { ROLE_HOME } from "./config/roles";
 import Login from "./pages/Login";
-import Dashboard, { AdminReportsDashboard } from "./pages/Dashboard";
+import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import MedicalList from "./pages/MedicalList";
 import Unauthorized from "./pages/Unauthorized";
@@ -22,6 +22,7 @@ import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
 import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
 import AdminNotificationsAndHandbooks from "./pages/admin/AdminNotificationsAndHandbooks";
 import AdminAppointmentsPage from "./pages/admin/AdminAppointmentsPage";
+import AdminReportsPage from "./pages/admin/AdminReportsPage";
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -85,7 +86,7 @@ export default function App() {
                 element={<ProtectedRoute allowedRoles={["BAN_QUAN_LY"]} />}
               >
                 <Route path="/admin/appointments" element={<AdminAppointmentsPage />} />
-                <Route path="/admin/reports" element={<AdminReportsDashboard />} />
+                <Route path="/admin/reports" element={<AdminReportsPage />} />
                 <Route path="/admin/notifications" element={<AdminNotificationsAndHandbooks />} />
                 <Route path="/admin/settings" element={<UpcomingFeature />} />
                 <Route path="/admin/accounts" element={<Accounts />} />
