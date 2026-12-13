@@ -49,6 +49,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -260,14 +261,72 @@ class StudentImportServiceImplTest {
                 .hasMessageContaining("không phải định dạng Excel");
     }
 
+    @Test
+    @DisplayName("importStudentsFromExcel: Từ chối khi thiếu dòng tiêu đề hoặc sai cấu trúc cột mẫu")
+    void importStudentsFromExcel_InvalidHeaderRow_ThrowsBadRequest() throws Exception {
+        byte[] missingHeaderBytes = buildWorkbookWithCustomHeaders(null, List.<Object[]>of(
+                new Object[]{"24520001", "Nguyễn Văn An", "an@uit.edu.vn", "0901112223", "SE104.O11", "2006-01-15", "Nam"}
+        ));
+        MockMultipartFile missingHeaderFile = new MockMultipartFile(
+                "file", "missing-header.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                missingHeaderBytes
+        );
+        assertThatThrownBy(() -> studentImportService.importStudentsFromExcel(missingHeaderFile))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("tiêu đề chuẩn");
+
+        String[] swappedHeaders = {"Họ tên", "MSSV", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính"};
+        byte[] wrongColumnBytes = buildWorkbookWithCustomHeaders(swappedHeaders, List.<Object[]>of(
+                new Object[]{"Nguyễn Văn An", "24520001", "an@uit.edu.vn", "0901112223", "SE104.O11", "2006-01-15", "Nam"}
+        ));
+        MockMultipartFile wrongColumnFile = new MockMultipartFile(
+                "file", "wrong-columns.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                wrongColumnBytes
+        );
+        assertThatThrownBy(() -> studentImportService.importStudentsFromExcel(wrongColumnFile))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("sai cấu trúc cột mẫu");
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("importStudentsFromExcel: Chấp nhận dòng tiêu đề đúng nhưng khác hoa/thường hoặc dư khoảng trắng")
+    void importStudentsFromExcel_FlexibleHeaderWhitespaceAndCase_Succeeds() throws Exception {
+        String[] flexibleHeaders = {" mssv ", "Họ   tên", "EMAIL", "sđt", "mã lớp", "Ngày  sinh", "giới tính"};
+        byte[] bytes = buildWorkbookWithCustomHeaders(flexibleHeaders, List.<Object[]>of(
+                new Object[]{"24520099", "Nguyễn Minh Khôi", "khoi@uit.edu.vn", "0909888777", "SE104.O11", "2006-05-20", "Nam"}
+        ));
+        when(academicClassRepository.findByClassCodeIgnoreCase("SE104.O11")).thenReturn(Optional.of(academicClass));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "flexible-headers.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                bytes
+        );
+
+        ImportStudentsResultResponse result = studentImportService.importStudentsFromExcel(file);
+        assertThat(result.getTotalRows()).isEqualTo(1);
+        assertThat(result.getSuccessCount()).isEqualTo(1);
+        assertThat(result.getErrorCount()).isEqualTo(0);
+    }
+
     private byte[] buildWorkbookBytes(List<Object[]> rows) throws Exception {
+        String[] headers = {"MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính"};
+        return buildWorkbookWithCustomHeaders(headers, rows);
+    }
+
+    private byte[] buildWorkbookWithCustomHeaders(String[] headers, List<Object[]> rows) throws Exception {
         try (XSSFWorkbook wb = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = wb.createSheet("Import");
-            Row header = sheet.createRow(0);
-            String[] headers = {"MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính"};
-            for (int i = 0; i < headers.length; i++) {
-                header.createCell(i).setCellValue(headers[i]);
+            if (headers != null) {
+                Row header = sheet.createRow(0);
+                for (int i = 0; i < headers.length; i++) {
+                    header.createCell(i).setCellValue(headers[i]);
+                }
             }
 
             CreationHelper helper = wb.getCreationHelper();

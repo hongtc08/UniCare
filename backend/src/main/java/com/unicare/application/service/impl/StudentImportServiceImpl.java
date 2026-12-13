@@ -185,6 +185,8 @@ public class StudentImportServiceImpl implements StudentImportService {
                 throw new BadRequestException("File Excel không có dữ liệu");
             }
 
+            validateHeaderRow(sheet.getRow(0), formatter);
+
             int lastRowNum = sheet.getLastRowNum();
             for (int rowIdx = 1; rowIdx <= lastRowNum; rowIdx++) {
                 Row row = sheet.getRow(rowIdx);
@@ -290,6 +292,33 @@ public class StudentImportServiceImpl implements StudentImportService {
                 && !originalFilename.trim().toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
             throw new BadRequestException("Chỉ hỗ trợ định dạng file Excel (.xlsx)");
         }
+    }
+
+    private void validateHeaderRow(Row headerRow, DataFormatter formatter) {
+        if (headerRow == null || isRowCompletelyBlank(headerRow, formatter)) {
+            throw new BadRequestException(
+                    "File Excel thiếu dòng tiêu đề chuẩn (" + String.join(", ", TEMPLATE_HEADERS) + ")"
+            );
+        }
+
+        Locale viLocale = Locale.forLanguageTag("vi");
+        for (int i = 0; i < TEMPLATE_HEADERS.length; i++) {
+            String expected = TEMPLATE_HEADERS[i];
+            String actual = normalizeHeader(readCellText(headerRow.getCell(i), formatter));
+            if (!expected.toLowerCase(viLocale).equals(actual.toLowerCase(viLocale))) {
+                throw new BadRequestException(
+                        "File Excel sai cấu trúc cột mẫu ở cột " + (i + 1)
+                                + " (yêu cầu '" + expected + "', thực tế '" + actual + "')"
+                );
+            }
+        }
+    }
+
+    private String normalizeHeader(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        return raw.trim().replaceAll("\\s+", " ");
     }
 
     private ImportedRowIdentity processSingleRow(
