@@ -46,5 +46,12 @@ public interface HealthInsuranceRepository extends JpaRepository<HealthInsurance
            "JOIN FETCH s.user u " +
            "WHERE s.id = :studentId")
     Optional<HealthInsurance> findByStudentIdWithDetails(@Param("studentId") Long studentId);
+
+    @Query("SELECT h FROM HealthInsurance h " +
+           "JOIN FETCH h.student s " +
+           "LEFT JOIN FETCH s.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
+           "WHERE (:facultyId IS NULL OR f.id = :facultyId)")
+    List<HealthInsurance> findForDashboardReport(@Param("facultyId") Integer facultyId);
 }
 
