@@ -16,6 +16,7 @@ import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.Dass21Result;
 import com.unicare.domain.entity.Student;
 import com.unicare.domain.entity.User;
+import com.unicare.domain.enums.Dass21QuestionCatalog;
 import com.unicare.domain.enums.Dass21Severity;
 import com.unicare.domain.enums.Dass21Subscale;
 import com.unicare.domain.enums.Role;
@@ -63,29 +64,9 @@ public class Dass21ServiceImpl implements Dass21Service {
             new Dass21OptionResponse(3, "Hoàn toàn đúng với tôi, hoặc hầu hết thời gian là đúng")
     );
 
-    private static final List<Dass21QuestionResponse> STANDARD_QUESTIONS = List.of(
-            question(1, "Tôi thấy khó mà thoải mái được.", Dass21Subscale.STRESS),
-            question(2, "Tôi bị khô miệng.", Dass21Subscale.ANXIETY),
-            question(3, "Tôi dường như không thấy có chút cảm xúc tích cực nào.", Dass21Subscale.DEPRESSION),
-            question(4, "Tôi bị rối loạn nhịp thở (thở gấp, khó thở dù chẳng làm việc gì nặng).", Dass21Subscale.ANXIETY),
-            question(5, "Tôi thấy khó bắt tay vào công việc.", Dass21Subscale.DEPRESSION),
-            question(6, "Tôi có xu hướng phản ứng thái quá với các tình huống.", Dass21Subscale.STRESS),
-            question(7, "Tôi bị run (ví dụ: tay chân run).", Dass21Subscale.ANXIETY),
-            question(8, "Tôi thấy mình đang tiêu tốn quá nhiều năng lượng cho sự căng thẳng thần kinh.", Dass21Subscale.STRESS),
-            question(9, "Tôi lo lắng về những tình huống có thể khiến mình hoảng sợ và tự làm mình lố bịch.", Dass21Subscale.ANXIETY),
-            question(10, "Tôi thấy mình chẳng có gì để mong đợi cả.", Dass21Subscale.DEPRESSION),
-            question(11, "Tôi thấy bản thân dễ bị kích động.", Dass21Subscale.STRESS),
-            question(12, "Tôi thấy khó thư giãn được.", Dass21Subscale.STRESS),
-            question(13, "Tôi cảm thấy chán nản và buồn bã.", Dass21Subscale.DEPRESSION),
-            question(14, "Tôi không chấp nhận được bất cứ việc gì cản trở tôi tiếp tục công việc đang làm.", Dass21Subscale.STRESS),
-            question(15, "Tôi thấy mình gần như hoảng loạn.", Dass21Subscale.ANXIETY),
-            question(16, "Tôi không thể hào hứng với bất kỳ việc gì.", Dass21Subscale.DEPRESSION),
-            question(17, "Tôi cảm thấy mình chẳng đáng làm người / giá trị bản thân rất thấp.", Dass21Subscale.DEPRESSION),
-            question(18, "Tôi thấy mình khá dễ phật ý, tự ái.", Dass21Subscale.STRESS),
-            question(19, "Tôi nghe thấy rõ tiếng nhịp tim mình dù chẳng làm việc gì nặng (ví dụ: cảm giác nhịp tim tăng, tim đập hẫng).", Dass21Subscale.ANXIETY),
-            question(20, "Tôi cảm thấy sợ hãi vô cớ.", Dass21Subscale.ANXIETY),
-            question(21, "Tôi cảm thấy cuộc sống vô nghĩa.", Dass21Subscale.DEPRESSION)
-    );
+    private static final List<Dass21QuestionResponse> STANDARD_QUESTIONS = Dass21QuestionCatalog.all().stream()
+            .map(q -> question(q.questionNumber(), q.content(), q.subscale()))
+            .toList();
 
     private final Dass21ResultRepository dass21ResultRepository;
     private final StudentRepository studentRepository;
@@ -256,9 +237,10 @@ public class Dass21ServiceImpl implements Dass21Service {
             throw new BadRequestException("Ngày kết thúc (toDate) không được nhỏ hơn ngày bắt đầu (fromDate)");
         }
 
+        boolean includeExpertView = isExpertOrManager(currentUser);
         List<Dass21Result> entities = queryStudentResults(targetStudentId, fromDate, toDate);
         List<Dass21ResultResponse> resultsDesc = entities.stream()
-                .map(Dass21ResultResponse::fromEntity)
+                .map(entity -> Dass21ResultResponse.fromEntity(entity, includeExpertView))
                 .toList();
         Dass21ResultResponse latestResult = resultsDesc.isEmpty() ? null : resultsDesc.get(0);
         List<Dass21ScorePointResponse> scoreTrendAsc = entities.stream()
@@ -295,7 +277,11 @@ public class Dass21ServiceImpl implements Dass21Service {
             throw new AccessDeniedException("Sinh viên chỉ được phép xem kết quả DASS-21 của chính mình");
         }
 
-        return Dass21ResultResponse.fromEntity(result);
+        return Dass21ResultResponse.fromEntity(result, isExpertOrManager(currentUser));
+    }
+
+    private boolean isExpertOrManager(User user) {
+        return user != null && (user.getRole() == Role.NHAN_VIEN_Y_TE || user.getRole() == Role.BAN_QUAN_LY);
     }
 
     @Override

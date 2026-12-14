@@ -54,6 +54,10 @@ public class Dass21ResultResponse {
     }
 
     public static Dass21ResultResponse fromEntity(Dass21Result entity) {
+        return fromEntity(entity, false);
+    }
+
+    public static Dass21ResultResponse fromEntity(Dass21Result entity, boolean includeExpertView) {
         if (entity == null) {
             return null;
         }
@@ -95,7 +99,7 @@ public class Dass21ResultResponse {
         response.setRecommendedActionPath(overallSeverity.getActionPath());
         response.setRecommendedServiceType(overallSeverity.getRecommendedServiceType());
         response.setDisclaimer(DISCLAIMER_TEXT);
-        response.setAiAnalysis(Dass21AiAnalysisResponse.fromEntity(entity.getAiAnalysis()));
+        response.setAiAnalysis(Dass21AiAnalysisResponse.fromEntity(entity.getAiAnalysis(), includeExpertView));
 
         Student student = entity.getStudent();
         if (student != null) {

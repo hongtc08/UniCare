@@ -175,8 +175,19 @@ class AiAnalysisServiceImplTest {
         assertThat(result.getOverview()).contains("Nặng");
         assertThat(result.getDisclaimer()).contains("sàng lọc");
         assertThat(result.getAnalyzedAt()).isEqualTo(OffsetDateTime.now(fixedClock));
+        // Mặc định analyzeAndSave trả góc nhìn Sinh viên (ẩn 3 trường của Chuyên gia)
+        assertThat(result.getExpertBrief()).isNull();
+        assertThat(result.getRiskFlags()).isNull();
+        assertThat(result.getSuggestedQuestions()).isNull();
 
-        // Kiểm tra payload gửi ra ngoài qua HttpClient không chứa bất kỳ PII nào và API key nằm ở header (không lộ trên URL)
+        ArgumentCaptor<Dass21AiAnalysis> savedCaptor = ArgumentCaptor.forClass(Dass21AiAnalysis.class);
+        verify(dass21AiAnalysisRepository).save(savedCaptor.capture());
+        Dass21AiAnalysis savedEntity = savedCaptor.getValue();
+        Dass21AiAnalysisResponse expertView = Dass21AiAnalysisResponse.fromEntity(savedEntity, true);
+        assertThat(expertView.getExpertBrief()).isNotEmpty();
+        assertThat(expertView.getSuggestedQuestions()).isNotEmpty();
+
+        // Kiểm tra payload gửi ra ngoài qua HttpClient không chứa bất kỳ PII nào và có chi tiết câu mức 2-3
         ArgumentCaptor<HttpRequest> reqCaptor = ArgumentCaptor.forClass(HttpRequest.class);
         verify(mockHttpClient).send(reqCaptor.capture(), any());
         HttpRequest sentRequest = reqCaptor.getValue();
@@ -189,6 +200,7 @@ class AiAnalysisServiceImplTest {
         assertThat(bodyContent).doesNotContain("0909888777");
         assertThat(bodyContent).doesNotContain("@gm.uit.edu.vn");
         assertThat(bodyContent).contains("22");
+        assertThat(bodyContent).contains("Câu 21");
     }
 
     @Test
@@ -657,6 +669,139 @@ class AiAnalysisServiceImplTest {
         Dass21AiAnalysisResponse interruptedRes = geminiService.analyzeAndSave(10L);
         assertThat(interruptedRes.getIsFallback()).isTrue();
         assertThat(Thread.interrupted()).isTrue(); // kiểm tra cờ interrupt đã được khôi phục và dọn sạch cờ
+    }
+
+    @Test
+    @DisplayName("Rule cứng cờ rủi ro (Câu 10/21 = 3, mức Rất nặng, tăng vọt >= 10 điểm) & Fallback đủ Pre-session Brief")
+    void deterministicRiskRules_AndFallbackExpertView() {
+        AiAnalysisServiceImpl fallbackService = new AiAnalysisServiceImpl(
+                dass21ResultRepository,
+                dass21AiAnalysisRepository,
+                moodLogRepository,
+                null,
+                mockHttpClient,
+                JsonMapper.builder().build(),
+                fixedClock,
+                "",
+                "gemini-2.5-flash",
+                ""
+        );
+
+        List<Integer> riskyAnswers = new java.util.ArrayList<>(Collections.nCopies(21, 0));
+        riskyAnswers.set(9, 3);  // Câu 10 = 3
+        riskyAnswers.set(20, 3); // Câu 21 = 3
+        riskyAnswers.set(3, 2);  // Câu 4 = 2
+
+        Dass21Result spikeAndFlagResult = Dass21Result.builder()
+                .id(55L)
+                .student(studentWithPii)
+                .testDate(OffsetDateTime.of(2026, 12, 6, 10, 0, 0, 0, VN_OFFSET))
+                .answers(riskyAnswers)
+                .depressionScore(12) // Nhẹ nhưng có câu 10=3, 21=3
+                .anxietyScore(22)    // Rất nặng & tăng +12 so với previousResult (10)
+                .stressScore(10)
+                .depressionLevel("Nhẹ")
+                .anxietyLevel("Rất nặng")
+                .stressLevel("Bình thường")
+                .build();
+
+        when(dass21ResultRepository.findById(55L)).thenReturn(Optional.of(spikeAndFlagResult));
+        when(dass21ResultRepository.findByStudentIdOrderByTestDateDesc(2L))
+                .thenReturn(List.of(spikeAndFlagResult, previousResult));
+        when(moodLogRepository.findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(
+                eq(2L), eq(spikeAndFlagResult.getTestDate()))).thenReturn(List.of(moodWithPii));
+        when(dass21AiAnalysisRepository.findByDass21ResultId(55L)).thenReturn(Optional.empty());
+        when(dass21AiAnalysisRepository.save(any(Dass21AiAnalysis.class))).thenAnswer(inv -> {
+            Dass21AiAnalysis e = inv.getArgument(0);
+            e.setId(99L);
+            return e;
+        });
+
+        Dass21AiAnalysisResponse studentView = fallbackService.analyzeAndSave(55L);
+        assertThat(studentView.getIsFallback()).isTrue();
+        assertThat(studentView.getRecommendationLevel()).isEqualTo("URGENT");
+        assertThat(studentView.getExpertBrief()).isNull();
+        assertThat(studentView.getRiskFlags()).isNull();
+        assertThat(studentView.getSuggestedQuestions()).isNull();
+
+        ArgumentCaptor<Dass21AiAnalysis> savedCaptor = ArgumentCaptor.forClass(Dass21AiAnalysis.class);
+        verify(dass21AiAnalysisRepository).save(savedCaptor.capture());
+        Dass21AiAnalysisResponse expertView = Dass21AiAnalysisResponse.fromEntity(savedCaptor.getValue(), true);
+
+        assertThat(expertView.getExpertBrief()).isNotEmpty();
+        assertThat(expertView.getSuggestedQuestions()).hasSizeBetween(2, 3);
+        assertThat(expertView.getRiskFlags())
+                .anyMatch(flag -> flag.contains("câu 21"))
+                .anyMatch(flag -> flag.contains("câu 10"))
+                .anyMatch(flag -> flag.contains("Rất nặng"))
+                .anyMatch(flag -> flag.contains("+12"));
+    }
+
+    @Test
+    @DisplayName("LLM trả JSON thành công nhưng vẫn bị rule cứng nâng URGENT và bổ sung riskFlags khi câu 21 = 3")
+    @SuppressWarnings("unchecked")
+    void llmSuccess_StillEnforcesDeterministicRiskFlags() throws Exception {
+        AiAnalysisServiceImpl service = new AiAnalysisServiceImpl(
+                dass21ResultRepository,
+                dass21AiAnalysisRepository,
+                moodLogRepository,
+                null,
+                mockHttpClient,
+                JsonMapper.builder().build(),
+                fixedClock,
+                "test-secret-api-key",
+                "gemini-2.5-flash",
+                ""
+        );
+
+        List<Integer> q21Answers = new java.util.ArrayList<>(Collections.nCopies(21, 0));
+        q21Answers.set(20, 3);
+        Dass21Result q21Result = Dass21Result.builder()
+                .id(56L)
+                .student(studentWithPii)
+                .testDate(OffsetDateTime.of(2026, 12, 6, 10, 0, 0, 0, VN_OFFSET))
+                .answers(q21Answers)
+                .depressionScore(6)
+                .anxietyScore(0)
+                .stressScore(0)
+                .depressionLevel("Bình thường")
+                .anxietyLevel("Bình thường")
+                .stressLevel("Bình thường")
+                .build();
+
+        when(dass21ResultRepository.findById(56L)).thenReturn(Optional.of(q21Result));
+        when(dass21ResultRepository.findByStudentIdOrderByTestDateDesc(2L)).thenReturn(List.of(q21Result));
+        when(moodLogRepository.findTop7ByStudentIdAndLogTimeLessThanEqualOrderByLogTimeDesc(
+                eq(2L), eq(q21Result.getTestDate()))).thenReturn(List.of());
+        when(dass21AiAnalysisRepository.findByDass21ResultId(56L)).thenReturn(Optional.empty());
+        when(dass21AiAnalysisRepository.save(any(Dass21AiAnalysis.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        String geminiJson = """
+                {
+                  "candidates": [{
+                    "content": {
+                      "parts": [{
+                        "text": "{\\"overview\\":\\"Tổng quan.\\",\\"emotionalTrend\\":\\"Ổn định.\\",\\"selfCareAdvice\\":\\"Nghỉ ngơi.\\",\\"recommendationLevel\\":\\"OPTIONAL\\",\\"expertBrief\\":[\\"Tóm tắt 1\\"],\\"riskFlags\\":[],\\"suggestedQuestions\\":[\\"Câu hỏi 1?\\"]}"
+                      }]
+                    }
+                  }]
+                }
+                """;
+        HttpResponse<String> mockResponse = mock(HttpResponse.class);
+        when(mockResponse.statusCode()).thenReturn(200);
+        when(mockResponse.body()).thenReturn(geminiJson);
+        when(mockHttpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(mockResponse);
+
+        Dass21AiAnalysisResponse studentView = service.analyzeAndSave(56L);
+        assertThat(studentView.getRecommendationLevel()).isEqualTo("URGENT");
+        assertThat(studentView.getRiskFlags()).isNull();
+
+        ArgumentCaptor<Dass21AiAnalysis> savedCaptor = ArgumentCaptor.forClass(Dass21AiAnalysis.class);
+        verify(dass21AiAnalysisRepository).save(savedCaptor.capture());
+        Dass21AiAnalysisResponse expertView = Dass21AiAnalysisResponse.fromEntity(savedCaptor.getValue(), true);
+        assertThat(expertView.getExpertBrief()).containsExactly("Tóm tắt 1");
+        assertThat(expertView.getSuggestedQuestions()).containsExactly("Câu hỏi 1?");
+        assertThat(expertView.getRiskFlags()).anyMatch(f -> f.contains("câu 21"));
     }
 
     private String readBody(HttpRequest request) {
