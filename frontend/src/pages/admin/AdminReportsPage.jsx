@@ -223,7 +223,8 @@ export default function AdminReportsPage() {
           <ReportKpis report={data} />
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-            <Dass21RiskReportCard distribution={data?.dass21Distribution} />
+            <Dass21RiskReportCard distribution={data?.dass21Distribution}
+              highRiskStudents={data?.dass21Distribution?.highRiskStudents ?? data?.highRiskStudents} />
             <SpecialistReferralReportCard referrals={data?.specialistReferrals} />
             <AppointmentPerformanceReportCard performance={data?.appointmentPerformance} />
             <InsuranceReportCard
