@@ -6,6 +6,7 @@ import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.Dass21AiAnalysis;
 import com.unicare.domain.entity.Dass21Result;
 import com.unicare.domain.entity.MoodLog;
+import com.unicare.domain.enums.Dass21QuestionCatalog;
 import com.unicare.domain.enums.Dass21Severity;
 import com.unicare.domain.enums.Dass21Subscale;
 import com.unicare.domain.repository.Dass21AiAnalysisRepository;
@@ -31,7 +32,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,6 +67,9 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     private static final String DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
     private static final String GEMINI_URL_TEMPLATE =
             "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
+    private static final int SCORE_SPIKE_THRESHOLD = 10;
+    private static final int HIGH_ITEM_THRESHOLD = 2;
+    private static final int MAX_FALLBACK_HIGH_ITEMS = 3;
 
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
@@ -179,7 +185,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
 
         // Bước 3: Lưu/cập nhật 1-1 vào dass21_ai_analyses trong transaction ngắn riêng biệt
         Dass21AiAnalysis saved = executeWrite(() -> upsertAnalysis(dass21ResultId, payload));
-        return Dass21AiAnalysisResponse.fromEntity(saved);
+        return Dass21AiAnalysisResponse.fromEntity(saved, false);
     }
 
     private AnonymizedContext loadAnonymizedContext(Long dass21ResultId) {
@@ -246,28 +252,26 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     }
 
     private AnalysisPayload callLlmOrFallback(AnonymizedContext context) {
-        if (apiKey.isBlank()) {
-            return buildFallbackPayload(context);
+        if (!apiKey.isBlank()) {
+            try {
+                String prompt = buildAnonymizedPrompt(context);
+                String rawText = invokeLlmEndpoint(prompt);
+                AnalysisPayload parsed = parseLlmPayload(rawText, context);
+                if (parsed != null) {
+                    return applyDeterministicRiskRules(context, parsed);
+                }
+                log.warn("LLM phản hồi không đúng cấu trúc JSON kỳ vọng cho kết quả DASS-21 #{}, chuyển sang Fallback.",
+                        context.current().resultId());
+            } catch (Exception ex) {
+                if (ex instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                log.warn("Gọi LLM phân tích DASS-21 #{} thất bại ({}), chuyển sang Fallback.",
+                        context.current().resultId(), redactSecret(ex.getMessage()));
+            }
         }
 
-        try {
-            String prompt = buildAnonymizedPrompt(context);
-            String rawText = invokeLlmEndpoint(prompt);
-            AnalysisPayload parsed = parseLlmPayload(rawText);
-            if (parsed != null) {
-                return parsed;
-            }
-            log.warn("LLM phản hồi không đúng cấu trúc JSON kỳ vọng cho kết quả DASS-21 #{}, chuyển sang Fallback.",
-                    context.current().resultId());
-        } catch (Exception ex) {
-            if (ex instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            log.warn("Gọi LLM phân tích DASS-21 #{} thất bại ({}), chuyển sang Fallback.",
-                    context.current().resultId(), redactSecret(ex.getMessage()));
-        }
-
-        return buildFallbackPayload(context);
+        return applyDeterministicRiskRules(context, buildFallbackPayload(context));
     }
 
     private String redactSecret(String message) {
@@ -359,7 +363,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         return null;
     }
 
-    private AnalysisPayload parseLlmPayload(String rawText) {
+    private AnalysisPayload parseLlmPayload(String rawText, AnonymizedContext context) {
         if (rawText == null || rawText.isBlank()) {
             return null;
         }
@@ -379,7 +383,44 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             return null;
         }
 
-        return new AnalysisPayload(overview, emotionalTrend, selfCareAdvice, normalizedLevel, false);
+        List<String> expertBrief = stringListValue(node, "expertBrief");
+        List<String> riskFlags = stringListValue(node, "riskFlags");
+        List<String> suggestedQuestions = stringListValue(node, "suggestedQuestions");
+
+        if (expertBrief.isEmpty()) {
+            expertBrief = buildFallbackExpertBrief(context);
+        }
+        if (suggestedQuestions.isEmpty()) {
+            suggestedQuestions = buildFallbackSuggestedQuestions(context);
+        }
+
+        return new AnalysisPayload(
+                overview,
+                emotionalTrend,
+                selfCareAdvice,
+                normalizedLevel,
+                false,
+                expertBrief,
+                riskFlags,
+                suggestedQuestions
+        );
+    }
+
+    private List<String> stringListValue(JsonNode node, String fieldName) {
+        JsonNode child = node.path(fieldName);
+        if (!child.isArray()) {
+            return Collections.emptyList();
+        }
+        List<String> items = new ArrayList<>();
+        for (JsonNode element : child) {
+            if (element != null && element.isString()) {
+                String value = element.asString().trim();
+                if (!value.isEmpty()) {
+                    items.add(value);
+                }
+            }
+        }
+        return List.copyOf(items);
     }
 
     private String stripMarkdownCodeFences(String text) {
@@ -417,7 +458,20 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
           .append("- Lo âu (Anxiety): ").append(cur.anxietyScore()).append(" (").append(cur.anxietyLevel()).append(")\n")
           .append("- Căng thẳng (Stress): ").append(cur.stressScore()).append(" (").append(cur.stressLevel()).append(")\n\n");
 
-        sb.append("2. CÁC LẦN TEST DASS-21 LIỀN TRƯỚC (tối đa 3 lần, sắp mới -> cũ):\n");
+        sb.append("2. CÁC TRIỆU CHỨNG NỔI BẬT SINH VIÊN CHỌN MỨC CAO (2–3 ĐIỂM):\n");
+        List<HighScoreItem> highItems = extractHighScoreItems(cur.answers());
+        if (highItems.isEmpty()) {
+            sb.append("- Không có câu hỏi nào ở mức 2–3 điểm.\n\n");
+        } else {
+            for (HighScoreItem item : highItems) {
+                sb.append("- Câu ").append(item.questionNumber())
+                  .append(" [").append(item.subscaleLabel()).append(", mức ").append(item.score()).append("/3]: ")
+                  .append(item.content()).append('\n');
+            }
+            sb.append('\n');
+        }
+
+        sb.append("3. CÁC LẦN TEST DASS-21 LIỀN TRƯỚC (tối đa 3 lần, sắp mới -> cũ):\n");
         if (context.previousTests().isEmpty()) {
             sb.append("- Chưa có lần test nào trước đó.\n\n");
         } else {
@@ -430,7 +484,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             sb.append('\n');
         }
 
-        sb.append("3. NHẬT KÝ TÂM TRẠNG GẦN ĐÂY (tối đa 7 mục, thang 1-5):\n");
+        sb.append("4. NHẬT KÝ TÂM TRẠNG GẦN ĐÂY (tối đa 7 mục, thang 1-5):\n");
         if (context.recentMoods().isEmpty()) {
             sb.append("- Chưa có nhật ký tâm trạng gần đây.\n\n");
         } else {
@@ -446,14 +500,17 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         }
 
         sb.append("YÊU CẦU ĐẦU RA:\n")
-          .append("Trả về DUY NHẤT một JSON object với đúng 4 khóa sau:\n")
+          .append("Trả về DUY NHẤT một JSON object với đúng 7 khóa sau:\n")
           .append("{\n")
-          .append("  \"overview\": \"Nhận xét tổng quan về 3 chỉ số hiện tại (2-3 câu)\",\n")
-          .append("  \"emotionalTrend\": \"Nhận xét xu hướng so với các lần test trước và nhật ký tâm trạng (2-3 câu)\",\n")
-          .append("  \"selfCareAdvice\": \"Gợi ý tự chăm sóc thực tế, nhẹ nhàng cho sinh viên (2-3 câu)\",\n")
-          .append("  \"recommendationLevel\": \"OPTIONAL | RECOMMENDED | URGENT\"\n")
+          .append("  \"overview\": \"Nhận xét tổng quan về 3 chỉ số hiện tại cho Sinh viên (2-3 câu, đồng cảm, dễ hiểu)\",\n")
+          .append("  \"emotionalTrend\": \"Nhận xét xu hướng so với các lần test trước và nhật ký tâm trạng cho Sinh viên (2-3 câu)\",\n")
+          .append("  \"selfCareAdvice\": \"Gợi ý tự chăm sóc thực tế, nhẹ nhàng cho Sinh viên (2-3 câu)\",\n")
+          .append("  \"recommendationLevel\": \"OPTIONAL | RECOMMENDED | URGENT\",\n")
+          .append("  \"expertBrief\": [\"3-5 gạch đầu dòng súc tích, có trọng tâm lâm sàng giúp Chuyên gia đọc trong 30 giây trước buổi tư vấn\"],\n")
+          .append("  \"riskFlags\": [\"Các cờ cảnh báo rủi ro nếu có (VD: câu 10 hoặc 21 điểm cao, điểm tăng vọt, mức Rất nặng); trả [] nếu không có\"],\n")
+          .append("  \"suggestedQuestions\": [\"2-3 câu hỏi gợi mở giúp Chuyên gia bắt chuyện nhanh trong phiên 30 phút\"]\n")
           .append("}\n")
-          .append("Quy tắc recommendationLevel: dùng URGENT nếu có ít nhất 1 thang đo mức Nặng hoặc Rất nặng; ")
+          .append("Quy tắc recommendationLevel: dùng URGENT nếu có ít nhất 1 thang đo mức Nặng hoặc Rất nặng hoặc có cờ rủi ro cao; ")
           .append("dùng RECOMMENDED nếu mức cao nhất là Vừa; dùng OPTIONAL nếu chỉ ở mức Bình thường hoặc Nhẹ.");
 
         return sb.toString();
@@ -475,8 +532,217 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         String overview = buildFallbackOverview(cur, overall, depSev, anxSev, strSev);
         String emotionalTrend = buildFallbackTrend(context);
         String selfCareAdvice = buildFallbackAdvice(overall);
+        List<String> expertBrief = buildFallbackExpertBrief(context);
+        List<String> suggestedQuestions = buildFallbackSuggestedQuestions(context);
 
-        return new AnalysisPayload(overview, emotionalTrend, selfCareAdvice, recommendationLevel, true);
+        return applyDeterministicRiskRules(
+                context,
+                new AnalysisPayload(
+                        overview,
+                        emotionalTrend,
+                        selfCareAdvice,
+                        recommendationLevel,
+                        true,
+                        expertBrief,
+                        Collections.emptyList(),
+                        suggestedQuestions
+                )
+        );
+    }
+
+    /**
+     * Rule cứng bảo đảm an toàn lâm sàng: luôn chạy kể cả khi LLM thành công hoặc rơi về Fallback.
+     */
+    AnalysisPayload applyDeterministicRiskRules(AnonymizedContext context, AnalysisPayload payload) {
+        TestSnapshot cur = context.current();
+        Set<String> mergedFlags = new LinkedHashSet<>();
+        String effectiveLevel = payload.recommendationLevel();
+
+        int q21Score = scoreAtQuestion(cur.answers(), Dass21QuestionCatalog.QUESTION_LIFE_MEANINGLESS);
+        if (q21Score >= 3) {
+            mergedFlags.add("Cảnh báo câu 21 đạt mức 3/3: Sinh viên chọn 'Hoàn toàn đúng' với cảm giác cuộc sống vô nghĩa.");
+            effectiveLevel = LEVEL_URGENT;
+        }
+
+        int q10Score = scoreAtQuestion(cur.answers(), Dass21QuestionCatalog.QUESTION_NOTHING_TO_LOOK_FORWARD);
+        if (q10Score >= 3) {
+            mergedFlags.add("Cảnh báo câu 10 đạt mức 3/3: Sinh viên cảm thấy không có gì để mong đợi.");
+            effectiveLevel = LEVEL_URGENT;
+        }
+
+        Dass21Severity depSev = resolveSeverity(cur.depressionLevel(), Dass21Subscale.DEPRESSION, cur.depressionScore());
+        Dass21Severity anxSev = resolveSeverity(cur.anxietyLevel(), Dass21Subscale.ANXIETY, cur.anxietyScore());
+        Dass21Severity strSev = resolveSeverity(cur.stressLevel(), Dass21Subscale.STRESS, cur.stressScore());
+
+        List<String> extremelySevereScales = new ArrayList<>();
+        if (depSev == Dass21Severity.EXTREMELY_SEVERE) {
+            extremelySevereScales.add("Trầm cảm (" + cur.depressionScore() + ")");
+        }
+        if (anxSev == Dass21Severity.EXTREMELY_SEVERE) {
+            extremelySevereScales.add("Lo âu (" + cur.anxietyScore() + ")");
+        }
+        if (strSev == Dass21Severity.EXTREMELY_SEVERE) {
+            extremelySevereScales.add("Căng thẳng (" + cur.stressScore() + ")");
+        }
+        if (!extremelySevereScales.isEmpty()) {
+            mergedFlags.add("Thang đo ở mức Rất nặng: " + String.join(", ", extremelySevereScales) + ".");
+            effectiveLevel = LEVEL_URGENT;
+        }
+
+        if (!context.previousTests().isEmpty()) {
+            TestSnapshot prev = context.previousTests().get(0);
+            checkScoreSpike(mergedFlags, "Trầm cảm", cur.depressionScore(), prev.depressionScore());
+            checkScoreSpike(mergedFlags, "Lo âu", cur.anxietyScore(), prev.anxietyScore());
+            checkScoreSpike(mergedFlags, "Căng thẳng", cur.stressScore(), prev.stressScore());
+            if (!mergedFlags.isEmpty() && LEVEL_OPTIONAL.equals(effectiveLevel)) {
+                effectiveLevel = LEVEL_RECOMMENDED;
+            }
+        }
+
+        if (payload.riskFlags() != null) {
+            for (String llmFlag : payload.riskFlags()) {
+                if (llmFlag != null && !llmFlag.isBlank()) {
+                    mergedFlags.add(llmFlag.trim());
+                }
+            }
+        }
+
+        return new AnalysisPayload(
+                payload.overview(),
+                payload.emotionalTrend(),
+                payload.selfCareAdvice(),
+                effectiveLevel,
+                payload.isFallback(),
+                payload.expertBrief(),
+                List.copyOf(mergedFlags),
+                payload.suggestedQuestions()
+        );
+    }
+
+    private void checkScoreSpike(Set<String> flags, String scaleLabel, int currentScore, int previousScore) {
+        int diff = currentScore - previousScore;
+        if (diff >= SCORE_SPIKE_THRESHOLD) {
+            flags.add("Điểm " + scaleLabel + " tăng vọt +" + diff + " điểm so với lần đánh giá gần nhất.");
+        }
+    }
+
+    private List<String> buildFallbackExpertBrief(AnonymizedContext context) {
+        TestSnapshot cur = context.current();
+        Dass21Severity depSev = resolveSeverity(cur.depressionLevel(), Dass21Subscale.DEPRESSION, cur.depressionScore());
+        Dass21Severity anxSev = resolveSeverity(cur.anxietyLevel(), Dass21Subscale.ANXIETY, cur.anxietyScore());
+        Dass21Severity strSev = resolveSeverity(cur.stressLevel(), Dass21Subscale.STRESS, cur.stressScore());
+
+        List<String> bullets = new ArrayList<>();
+        bullets.add(String.format(
+                "Hồ sơ DASS-21 hiện tại: Trầm cảm %d (%s), Lo âu %d (%s), Căng thẳng %d (%s).",
+                cur.depressionScore(), depSev.getLabel(),
+                cur.anxietyScore(), anxSev.getLabel(),
+                cur.stressScore(), strSev.getLabel()
+        ));
+
+        List<HighScoreItem> highItems = extractHighScoreItems(cur.answers());
+        if (!highItems.isEmpty()) {
+            StringBuilder symptomLine = new StringBuilder("Triệu chứng nổi bật mức 2–3 điểm: ");
+            int limit = Math.min(MAX_FALLBACK_HIGH_ITEMS, highItems.size());
+            for (int i = 0; i < limit; i++) {
+                HighScoreItem item = highItems.get(i);
+                if (i > 0) {
+                    symptomLine.append("; ");
+                }
+                symptomLine.append("Câu ").append(item.questionNumber())
+                        .append(" (").append(item.subscaleLabel()).append(", ").append(item.score()).append("/3)");
+            }
+            if (highItems.size() > limit) {
+                symptomLine.append(" và ").append(highItems.size() - limit).append(" câu khác.");
+            } else {
+                symptomLine.append('.');
+            }
+            bullets.add(symptomLine.toString());
+        } else {
+            bullets.add("Không ghi nhận câu hỏi đơn lẻ nào ở mức nặng (2–3 điểm).");
+        }
+
+        if (!context.previousTests().isEmpty()) {
+            TestSnapshot prev = context.previousTests().get(0);
+            int diff = cur.totalScore() - prev.totalScore();
+            String direction = diff > 0 ? "tăng +" + diff : (diff < 0 ? "giảm " + diff : "giữ nguyên");
+            bullets.add(String.format(
+                    "Diễn biến so với lần trước (%s): tổng điểm %s (%d → %d).",
+                    formatDate(prev.testDate()), direction, prev.totalScore(), cur.totalScore()
+            ));
+        }
+
+        if (!context.recentMoods().isEmpty()) {
+            double avgMood = context.recentMoods().stream()
+                    .mapToInt(MoodSnapshot::moodLevel)
+                    .average()
+                    .orElse(0.0);
+            bullets.add(String.format(
+                    Locale.US,
+                    "Nhật ký tâm trạng %d ngày gần nhất: trung bình %.1f/5.",
+                    context.recentMoods().size(), avgMood
+            ));
+        }
+
+        return List.copyOf(bullets);
+    }
+
+    private List<String> buildFallbackSuggestedQuestions(AnonymizedContext context) {
+        TestSnapshot cur = context.current();
+        List<String> questions = new ArrayList<>();
+
+        int q21 = scoreAtQuestion(cur.answers(), Dass21QuestionCatalog.QUESTION_LIFE_MEANINGLESS);
+        int q10 = scoreAtQuestion(cur.answers(), Dass21QuestionCatalog.QUESTION_NOTHING_TO_LOOK_FORWARD);
+        if (q21 >= 3 || q10 >= 3) {
+            questions.add("Khi cảm thấy chán nản hoặc mất động lực nhất trong tuần qua, điều gì giúp bạn giữ an toàn và có ai bên cạnh hỗ trợ không?");
+        }
+
+        Dass21Severity depSev = resolveSeverity(cur.depressionLevel(), Dass21Subscale.DEPRESSION, cur.depressionScore());
+        Dass21Severity anxSev = resolveSeverity(cur.anxietyLevel(), Dass21Subscale.ANXIETY, cur.anxietyScore());
+        Dass21Severity strSev = resolveSeverity(cur.stressLevel(), Dass21Subscale.STRESS, cur.stressScore());
+        Dass21Severity maxSev = Dass21Severity.maxOf(depSev, anxSev, strSev);
+
+        if (anxSev == maxSev && anxSev != Dass21Severity.NORMAL) {
+            questions.add("Trong tuần vừa qua, tình huống nào dễ làm bạn thấy hồi hộp, tim đập nhanh hoặc khó thở nhất?");
+        } else if (depSev == maxSev && depSev != Dass21Severity.NORMAL) {
+            questions.add("Khoảng thời gian gần đây, việc học tập hay sinh hoạt thường ngày nào khiến bạn thấy khó bắt đầu nhất?");
+        } else {
+            questions.add("Áp lực lớn nhất bạn đang phải xoay xở trong học tập hoặc cuộc sống tuần này là gì?");
+        }
+
+        if (questions.size() < 3) {
+            questions.add("Giấc ngủ và nhịp sinh hoạt hằng ngày của bạn gần đây thay đổi như thế nào?");
+        }
+        return List.copyOf(questions);
+    }
+
+    static List<HighScoreItem> extractHighScoreItems(List<Integer> answers) {
+        if (answers == null || answers.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<HighScoreItem> items = new ArrayList<>();
+        int count = Math.min(answers.size(), Dass21QuestionCatalog.all().size());
+        for (int i = 0; i < count; i++) {
+            Integer score = answers.get(i);
+            if (score != null && score >= HIGH_ITEM_THRESHOLD) {
+                Dass21QuestionCatalog.QuestionEntry entry = Dass21QuestionCatalog.byIndex(i);
+                items.add(new HighScoreItem(
+                        entry.questionNumber(),
+                        score,
+                        entry.subscale().getLabel(),
+                        entry.content()
+                ));
+            }
+        }
+        return List.copyOf(items);
+    }
+
+    static int scoreAtQuestion(List<Integer> answers, int questionNumber) {
+        if (answers == null || questionNumber < 1 || questionNumber > answers.size()) {
+            return 0;
+        }
+        Integer score = answers.get(questionNumber - 1);
+        return score != null ? score : 0;
     }
 
     private String buildFallbackOverview(
@@ -576,6 +842,9 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         entity.setRecommendationLevel(payload.recommendationLevel());
         entity.setIsFallback(payload.isFallback());
         entity.setAnalyzedAt(now);
+        entity.setExpertBrief(Dass21AiAnalysisResponse.serializeStringList(payload.expertBrief()));
+        entity.setRiskFlags(Dass21AiAnalysisResponse.serializeStringList(payload.riskFlags()));
+        entity.setSuggestedQuestions(Dass21AiAnalysisResponse.serializeStringList(payload.suggestedQuestions()));
 
         Dass21AiAnalysis saved = dass21AiAnalysisRepository.save(entity);
         resultRef.setAiAnalysis(saved);
@@ -640,7 +909,8 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             int stressScore,
             String depressionLevel,
             String anxietyLevel,
-            String stressLevel
+            String stressLevel,
+            List<Integer> answers
     ) {
         static TestSnapshot from(Dass21Result r) {
             return new TestSnapshot(
@@ -651,13 +921,22 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
                     r.getStressScore() != null ? r.getStressScore() : 0,
                     r.getDepressionLevel(),
                     r.getAnxietyLevel(),
-                    r.getStressLevel()
+                    r.getStressLevel(),
+                    r.getAnswers() != null ? List.copyOf(r.getAnswers()) : Collections.emptyList()
             );
         }
 
         int totalScore() {
             return depressionScore + anxietyScore + stressScore;
         }
+    }
+
+    record HighScoreItem(
+            int questionNumber,
+            int score,
+            String subscaleLabel,
+            String content
+    ) {
     }
 
     record MoodSnapshot(
@@ -679,7 +958,10 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             String emotionalTrend,
             String selfCareAdvice,
             String recommendationLevel,
-            boolean isFallback
+            boolean isFallback,
+            List<String> expertBrief,
+            List<String> riskFlags,
+            List<String> suggestedQuestions
     ) {
     }
 }
