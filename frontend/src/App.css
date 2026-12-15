@@ -148,41 +148,6 @@ textarea::placeholder {
   color: white;
   font-weight: 600;
 }
-.sidebar-footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px;
-  padding: 15px 12px;
-  border-radius: 8px;
-  background: #24344c;
-  font-size: 11px;
-}
-.sidebar-footer svg {
-  flex-shrink: 0;
-  color: #a6c2ff;
-}
-.sidebar-footer strong {
-  color: white;
-  font-size: 12px;
-}
-.sidebar-footer p {
-  margin-top: 5px;
-}
-.sidebar-footer:hover {
-  background: #2c405d;
-}
-.sidebar-footer:focus-visible {
-  outline: 2px solid #86efac;
-  outline-offset: 2px;
-}
-.sidebar-footer .sidebar-emergency-number {
-  display: block;
-  margin-top: 5px;
-  color: #86efac;
-  font-size: 13px;
-  font-weight: 700;
-}
 .app-sidebar.is-collapsed {
   width: 78px;
 }
@@ -194,10 +159,6 @@ textarea::placeholder {
 }
 .is-collapsed .sidebar-link {
   justify-content: center;
-}
-.is-collapsed .sidebar-footer {
-  justify-content: center;
-  padding: 14px 0;
 }
 .app-header {
   position: sticky;
