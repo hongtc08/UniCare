@@ -1,17 +1,13 @@
 import { useState } from "react";
 import {
   X,
-  Calendar,
   Clock,
-  User,
-  Building2,
   AlertTriangle,
   Trash2,
   Edit3,
   Loader2,
-  CheckSquare,
-  Check,
   Plus,
+  Info,
 } from "lucide-react";
 import {
   CLINIC_ROOMS,
@@ -89,9 +85,9 @@ function ShiftDetailModalContent({
   const [createForm, setCreateForm] = useState(() => ({
     shiftDate: selectedDayForCreate || new Date().toISOString().split("T")[0],
     doctorId: initialDoctorId,
-    room: "",
+    room: CLINIC_ROOMS[0] || "",
     session: initialSession,
-    createMode: "FULL_SESSION", // 'FULL_SESSION' | 'CUSTOM_SLOTS'
+    createMode: "FULL_SESSION",
     selectedSlots: SHIFT_SLOTS[initialSession].slots.map((s) => s.key),
     maxQuantity: DEFAULT_MAX_SLOTS,
   }));
@@ -246,47 +242,74 @@ function ShiftDetailModalContent({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="shift-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submittingCreate && !slotActionLoadingId) {
+          onClose();
+        }
+      }}
     >
-      <div className="bg-white rounded-2xl shadow-xl border border-slate-200/90 max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div
+        className={`bg-white rounded-2xl shadow-2xl border border-slate-200/90 ${
+          mode === "CREATE" ? "max-w-md" : "max-w-2xl"
+        } w-full max-h-[92vh] flex flex-col overflow-hidden`}
+      >
         {/* HEADER */}
-        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
+        {mode === "CREATE" ? (
+          <div className="p-5 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
             <div>
-              <h2 id="shift-modal-title" className="text-base font-bold text-slate-800">
-                {mode === "CREATE"
-                  ? "Mở Khung Giờ Tư Vấn Tâm Lý (30 phút)"
-                  : `Chi tiết ${
-                      sessionGroup?.session === "AFTERNOON" ? "Ca Chiều" : "Ca Sáng"
-                    } · ${formatDateDMY(sessionGroup?.date)}`}
+              <h2 id="shift-modal-title" className="text-base font-bold text-slate-900">
+                Mở ca tư vấn mới
               </h2>
-              <p className="text-xs text-slate-500">
-                {mode === "CREATE"
-                  ? "Mỗi khung 30 phút mặc định 1 sinh viên / lượt tư vấn 1–1"
-                  : `${sessionGroup?.doctorName || "Chuyên gia tâm lý"} · ${
-                      sessionGroup?.shifts?.length || 0
-                    } khung giờ đã mở`}
+              <p className="text-xs text-slate-500 mt-0.5">
+                Hệ thống tự động chia thành 8 khung giờ 30 phút.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submittingCreate}
+              className="w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors"
+              aria-label="Đóng"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submittingCreate || Boolean(slotActionLoadingId)}
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-lg transition-colors"
-            aria-label="Đóng"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        ) : (
+          <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 id="shift-modal-title" className="text-base font-bold text-slate-800">
+                  {`Chi tiết ${
+                    sessionGroup?.session === "AFTERNOON" ? "Ca Chiều" : "Ca Sáng"
+                  } · ${formatDateDMY(sessionGroup?.date)}`}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {`${sessionGroup?.doctorName || "Chuyên gia tâm lý"} · ${
+                    sessionGroup?.shifts?.length || 0
+                  } khung giờ đã mở`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={Boolean(slotActionLoadingId)}
+              className="w-9 h-9 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors"
+              aria-label="Đóng"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
-        {/* BODY: CHẾ ĐỘ CREATE */}
+        {/* BODY: CHẾ ĐỘ CREATE — Giống y hệt uxui-proposals-preview.html */}
         {mode === "CREATE" ? (
           <form onSubmit={handleCreateSubmit} className="flex flex-col flex-1 overflow-hidden">
             <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
@@ -297,306 +320,150 @@ function ShiftDetailModalContent({
                 </div>
               )}
 
-              {/* Ngày & Chuyên gia tâm lý */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label
-                    htmlFor="shift-date"
-                    className="block font-bold text-slate-700 uppercase tracking-wider mb-1.5"
-                  >
-                    Ngày tư vấn <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-                    <input
-                      id="shift-date"
-                      type="date"
-                      value={createForm.shiftDate}
-                      onChange={(e) => {
-                        setCreateForm((prev) => ({ ...prev, shiftDate: e.target.value }));
-                        if (createError) setCreateError("");
-                      }}
-                      disabled={submittingCreate}
-                      className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="shift-doctor"
-                    className="block font-bold text-slate-700 uppercase tracking-wider mb-1.5"
-                  >
-                    Chuyên gia tâm lý <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-                    {isDoctor ? (
-                      <input
-                        id="shift-doctor"
-                        type="text"
-                        value={currentUserName}
-                        disabled
-                        className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 bg-slate-100 text-slate-700 rounded-lg cursor-not-allowed font-medium"
-                      />
-                    ) : (
-                      <select
-                        id="shift-doctor"
-                        value={createForm.doctorId}
-                        onChange={(e) => {
-                          setCreateForm((prev) => ({ ...prev, doctorId: e.target.value }));
-                          if (createError) setCreateError("");
-                        }}
-                        disabled={submittingCreate}
-                        className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                      >
-                        <option value="">-- Chọn Chuyên gia tâm lý --</option>
-                        {doctors.map((doc) => (
-                          <option key={doc.id} value={doc.id}>
-                            {doc.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Phòng tư vấn & Sức chứa mặc định */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label
-                    htmlFor="shift-room"
-                    className="block font-bold text-slate-700 uppercase tracking-wider mb-1.5"
-                  >
-                    Phòng tư vấn (tùy chọn)
-                  </label>
-                  <div className="relative">
-                    <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-                    <input
-                      id="shift-room"
-                      type="text"
-                      list="unicare-counseling-rooms"
-                      value={createForm.room}
-                      onChange={(e) =>
-                        setCreateForm((prev) => ({ ...prev, room: e.target.value }))
-                      }
-                      disabled={submittingCreate}
-                      placeholder="Để trống nếu chưa cố định phòng"
-                      className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                    />
-                    <datalist id="unicare-counseling-rooms">
-                      {CLINIC_ROOMS.map((r) => (
-                        <option key={r} value={r} />
-                      ))}
-                    </datalist>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="shift-max-qty"
-                    className="block font-bold text-slate-700 uppercase tracking-wider mb-1.5"
-                  >
-                    Số SV tối đa / khung 30 phút
-                  </label>
-                  <input
-                    id="shift-max-qty"
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={createForm.maxQuantity}
-                    onChange={(e) =>
-                      setCreateForm((prev) => ({ ...prev, maxQuantity: e.target.value }))
-                    }
-                    disabled={submittingCreate}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              {/* Chọn Buổi */}
+              {/* 1. Ngày trực */}
               <div>
-                <span className="block font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Buổi làm việc <span className="text-red-500">*</span>
-                </span>
-                <div className="grid grid-cols-2 gap-3">
-                  {["MORNING", "AFTERNOON"].map((sessionKey) => {
-                    const preset = SHIFT_SLOTS[sessionKey];
-                    const active = createForm.session === sessionKey;
-                    return (
-                      <button
-                        key={sessionKey}
-                        type="button"
-                        onClick={() => handleSessionChange(sessionKey)}
-                        className={`p-3 rounded-xl border text-left transition-all ${
-                          active
-                            ? "border-blue-500 bg-blue-50/70 text-blue-900 ring-2 ring-blue-500/20"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        <div className="font-bold text-sm">{preset.label}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          {preset.slots.length} khung · 30 phút/khung
-                        </div>
-                      </button>
-                    );
-                  })}
+                <label htmlFor="shift-date" className="block font-semibold text-slate-700 mb-1.5">
+                  Ngày trực
+                </label>
+                <input
+                  id="shift-date"
+                  type="date"
+                  value={createForm.shiftDate}
+                  onChange={(e) => {
+                    setCreateForm((prev) => ({ ...prev, shiftDate: e.target.value }));
+                    if (createError) setCreateError("");
+                  }}
+                  disabled={submittingCreate}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600 tabular-nums"
+                />
+              </div>
+
+              {/* Chọn Chuyên gia (chỉ hiện khi là ADMIN) */}
+              {isAdmin && (
+                <div>
+                  <label htmlFor="shift-doctor" className="block font-semibold text-slate-700 mb-1.5">
+                    Chuyên gia phụ trách
+                  </label>
+                  <select
+                    id="shift-doctor"
+                    value={createForm.doctorId}
+                    onChange={(e) => {
+                      setCreateForm((prev) => ({ ...prev, doctorId: e.target.value }));
+                      if (createError) setCreateError("");
+                    }}
+                    disabled={submittingCreate}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600"
+                  >
+                    <option value="">-- Chọn Chuyên gia tâm lý --</option>
+                    {doctors.map((doc) => (
+                      <option key={doc.id} value={doc.id}>
+                        {doc.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* 2. Buổi trực */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  Buổi trực
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSessionChange("MORNING")}
+                    disabled={submittingCreate}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      createForm.session === "MORNING"
+                        ? "border-blue-600 bg-blue-50/70"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="font-semibold text-slate-800">Ca Sáng</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                      07:30 – 11:30
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSessionChange("AFTERNOON")}
+                    disabled={submittingCreate}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      createForm.session === "AFTERNOON"
+                        ? "border-blue-600 bg-blue-50/70"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="font-semibold text-slate-800">Ca Chiều</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                      13:00 – 17:00
+                    </div>
+                  </button>
                 </div>
               </div>
 
-              {/* Chế độ mở ca */}
-              <div className="space-y-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="block font-bold text-slate-700 uppercase tracking-wider">
-                  Chế độ mở khung giờ
+              {/* 3. Phòng tư vấn */}
+              <div>
+                <label htmlFor="shift-room" className="block font-semibold text-slate-700 mb-1.5">
+                  Phòng tư vấn
+                </label>
+                <select
+                  id="shift-room"
+                  value={createForm.room}
+                  onChange={(e) =>
+                    setCreateForm((prev) => ({ ...prev, room: e.target.value }))
+                  }
+                  disabled={submittingCreate}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600"
+                >
+                  {CLINIC_ROOMS.map((room) => (
+                    <option key={room} value={room}>
+                      {room}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 4. Hộp thông tin */}
+              <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-100 text-blue-800 flex items-start gap-2">
+                <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <span>
+                  Chuyên gia phụ trách:{" "}
+                  <strong>
+                    {isDoctor
+                      ? currentUserName
+                      : doctors.find((d) => String(d.id) === String(createForm.doctorId))
+                          ?.name || currentUserName}
+                  </strong>
+                  . Nếu ngày này đã có ca trùng buổi, hệ thống sẽ cảnh báo tránh tạo trùng.
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <label
-                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors ${
-                      createForm.createMode === "FULL_SESSION"
-                        ? "bg-white border-blue-400 shadow-xs"
-                        : "bg-slate-50 border-slate-200"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="createMode"
-                      checked={createForm.createMode === "FULL_SESSION"}
-                      onChange={() =>
-                        setCreateForm((prev) => ({
-                          ...prev,
-                          createMode: "FULL_SESSION",
-                        }))
-                      }
-                      className="mt-0.5 text-blue-600"
-                    />
-                    <div>
-                      <span className="font-bold text-slate-800 block">
-                        Mở trọn buổi (8 khung 30 phút)
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        Tạo đồng loạt toàn bộ 8 khung giờ của buổi đã chọn
-                      </span>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors ${
-                      createForm.createMode === "CUSTOM_SLOTS"
-                        ? "bg-white border-blue-400 shadow-xs"
-                        : "bg-slate-50 border-slate-200"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="createMode"
-                      checked={createForm.createMode === "CUSTOM_SLOTS"}
-                      onChange={() =>
-                        setCreateForm((prev) => ({
-                          ...prev,
-                          createMode: "CUSTOM_SLOTS",
-                        }))
-                      }
-                      className="mt-0.5 text-blue-600"
-                    />
-                    <div>
-                      <span className="font-bold text-slate-800 block">
-                        Mở lẻ từng khung giờ
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        Tự tick chọn các khung 30 phút khả dụng
-                      </span>
-                    </div>
-                  </label>
-                </div>
-
-                {/* Checkbox grid 8 khung khi chọn CUSTOM_SLOTS */}
-                {createForm.createMode === "CUSTOM_SLOTS" && (
-                  <div className="pt-2 space-y-2">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-slate-600 flex items-center gap-1">
-                        <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
-                        Đã chọn {createForm.selectedSlots.length}/{sessionSlotsList.length} khung
-                      </span>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCreateForm((prev) => ({
-                              ...prev,
-                              selectedSlots: sessionSlotsList.map((s) => s.key),
-                            }))
-                          }
-                          className="text-blue-600 font-semibold hover:underline"
-                        >
-                          Chọn tất cả
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCreateForm((prev) => ({ ...prev, selectedSlots: [] }))
-                          }
-                          className="text-slate-500 font-semibold hover:underline"
-                        >
-                          Bỏ chọn
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {sessionSlotsList.map((slot) => {
-                        const checked = createForm.selectedSlots.includes(slot.key);
-                        return (
-                          <button
-                            key={slot.key}
-                            type="button"
-                            onClick={() => toggleSlotKey(slot.key)}
-                            className={`px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center justify-between transition-all ${
-                              checked
-                                ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                                : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
-                            }`}
-                          >
-                            <span>{slot.label}</span>
-                            {checked && <Check className="w-3.5 h-3.5 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
 
             {/* FOOTER CREATE */}
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
+            <div className="p-4 border-t border-slate-200/80 bg-slate-50/60 flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submittingCreate}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 rounded-lg"
+                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors"
               >
                 Hủy bỏ
               </button>
               <button
                 type="submit"
                 disabled={submittingCreate}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50 shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition-colors disabled:opacity-50"
               >
                 {submittingCreate ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang tạo khung giờ...</span>
+                    <span>Đang tạo...</span>
                   </>
                 ) : (
-                  <>
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>
-                      {createForm.createMode === "FULL_SESSION"
-                        ? "Mở trọn 8 khung giờ"
-                        : `Mở ${createForm.selectedSlots.length} khung đã chọn`}
-                    </span>
-                  </>
+                  <span>Xác nhận mở 8 khung giờ</span>
                 )}
               </button>
             </div>

@@ -356,42 +356,48 @@ export default function ShiftManagementView({
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 relative">
+    <div className="w-full max-w-[1440px] mx-auto relative">
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       {/* 1. Header */}
-      <div className="flex items-center justify-between gap-4 mb-5">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Quản lý Lịch trực & Mở Ca tư vấn tuần
-          </h1>
-          {isLoading && (
-            <div className="flex items-center gap-1.5 text-xs text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full animate-pulse">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Đang đồng bộ...</span>
-            </div>
-          )}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Lịch trực tư vấn
+            </h1>
+            {isLoading && (
+              <div className="flex items-center gap-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200/80 px-2.5 py-1 rounded-full">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Đang đồng bộ...</span>
+              </div>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Quản lý lịch trực và mở khung giờ tư vấn tâm lý 30 phút theo tuần.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
             onClick={fetchShifts}
             disabled={isLoading}
-            className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors disabled:opacity-50"
+            className="h-10 px-3.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-xl border border-slate-200/90 shadow-xs transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
             title="Làm mới lịch trực"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-blue-600" : ""}`} />
+            <span>Làm mới</span>
           </button>
 
           {(isAdmin || isDoctor) && (
             <button
               type="button"
               onClick={handleOpenCreateModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-xs transition-colors shrink-0"
+              className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-cta transition-all duration-200 shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>Mở Ca Tư Vấn</span>
+              <span>Mở ca tư vấn</span>
             </button>
           )}
         </div>
@@ -422,6 +428,7 @@ export default function ShiftManagementView({
       <ShiftCalendar
         weekDays={weekDays}
         shifts={filteredShifts}
+        isLoading={isLoading}
         onSessionClick={handleSessionClick}
         onAddShiftClick={handleAddShiftAtCell}
         isAdmin={isAdmin}

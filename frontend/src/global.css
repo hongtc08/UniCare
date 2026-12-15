@@ -3,12 +3,13 @@
 @tailwind utilities;
 
 :root {
-  /* Tông màu chủ đạo UniCare / UniHealth */
-  --primary-navy: #0f1d36;
+  /* Tông màu chủ đạo UniCare — Phương án B */
+  --surface: #ffffff;
+  --primary-navy: #1e2547;
   --primary-blue: #2563eb;
   --primary-blue-hover: #1d4ed8;
   --sidebar-active: #2563eb;
-  --bg-main: #f8fafc;
+  --bg-main: #e9eef5;
   --text-main: #0f172a;
   --text-muted: #64748b;
   --border-light: #e2e8f0;
@@ -33,10 +34,33 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   background-color: var(--bg-main);
   color: var(--text-main);
   -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.unicare-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 16px -4px rgba(30, 41, 59, 0.08);
+}
+
+.unicare-cta-gradient {
+  background-image: linear-gradient(to right, #3b66f5, #4f46e5);
+  box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.28);
+}
+.unicare-cta-gradient:hover {
+  background-image: linear-gradient(to right, #2f57e0, #4338ca);
+}
+
+.unicare-navy-banner {
+  background-image: linear-gradient(135deg, #1e2547 0%, #26346b 52%, #3b5bdb 100%);
 }
 
 /* Scrollbar tùy chỉnh gọn gàng */

@@ -1,12 +1,4 @@
-/* Shared application shell and administration surfaces. Reuses the FE1 theme tokens. */
-:root {
-  --surface: #fff;
-  --bg-main: #f5f7fb;
-  --primary-navy: #15243c;
-  --primary-blue: #3062ee;
-  --primary-blue-hover: #244fd0;
-  --border-light: #dfe5ef;
-}
+/* Shared application shell and administration surfaces. Theme tokens are unified in global.css. */
 
 * {
   box-sizing: border-box;
