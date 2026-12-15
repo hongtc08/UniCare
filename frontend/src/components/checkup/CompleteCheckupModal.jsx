@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { AlertTriangle, Lock, X, CheckCircle2, User } from "lucide-react";
 
 /**
@@ -21,9 +22,9 @@ export default function CompleteCheckupModal({
 
   const { studentName, studentCode } = checkupInfo;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn"
+      className="fixed inset-0 !m-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="complete-modal-title"
@@ -117,6 +118,7 @@ export default function CompleteCheckupModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

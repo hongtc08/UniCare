@@ -59,25 +59,27 @@ export default function DoctorCancelModal({ isOpen, appointment, onClose, onSucc
       aria-modal="true"
       aria-labelledby="cancel-modal-title"
     >
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden border border-slate-100 transition-all">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-rose-50/50">
-          <div className="flex items-center gap-2.5 text-rose-700">
-            <div className="p-2 bg-rose-100 rounded-xl">
-              <AlertTriangle className="w-5 h-5 text-rose-600" />
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200/90 transition-all">
+        {/* Header — Nhấn sắc đỏ cảnh báo rõ ràng */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-red-200/80 bg-gradient-to-r from-red-50 via-rose-50/90 to-white">
+          <div className="flex items-center gap-3 text-red-700">
+            <div className="w-10 h-10 bg-red-600 text-white rounded-xl flex items-center justify-center shadow-sm shadow-red-500/25 shrink-0">
+              <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="cancel-modal-title" className="text-lg font-bold text-slate-800">
-                Xác nhận Hủy Lịch Tư Vấn
+              <h2 id="cancel-modal-title" className="text-base font-bold text-red-900">
+                Xác nhận hủy lịch tư vấn
               </h2>
-              <p className="text-xs text-rose-600 font-medium">Thao tác này sẽ thông báo ngay đến sinh viên</p>
+              <p className="text-xs text-red-600 font-medium mt-0.5">
+                Thao tác này sẽ gửi thông báo hủy ngay đến sinh viên
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleClose}
             disabled={submitting}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+            className="w-9 h-9 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-red-100/60 flex items-center justify-center transition"
             aria-label="Đóng"
           >
             <X className="w-5 h-5" />
@@ -141,28 +143,28 @@ export default function DoctorCancelModal({ isOpen, appointment, onClose, onSucc
             {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
           </div>
 
-          <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+          <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs flex items-start gap-2 leading-relaxed">
             <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <span>
-              Lịch tư vấn sau khi hủy sẽ chuyển sang trạng thái <strong>CANCELED</strong> và ghi nhận người hủy là{" "}
+              Lịch tư vấn sau khi hủy sẽ chuyển sang trạng thái <strong>Đã hủy</strong> và ghi nhận người hủy là{" "}
               <strong>Chuyên gia tâm lý</strong>.
             </span>
           </div>
 
           {/* Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={handleClose}
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition disabled:opacity-50"
+              className="h-10 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-all duration-200 disabled:opacity-50"
             >
-              Hủy bỏ
+              Quay lại
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="px-5 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl transition shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+              disabled={submitting || !reason.trim()}
+              className="h-10 px-5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 rounded-xl transition-all duration-200 shadow-md shadow-red-500/25 disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5"
             >
               {submitting ? "Đang xử lý..." : "Xác nhận hủy lịch"}
             </button>

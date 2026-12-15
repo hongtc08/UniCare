@@ -2,8 +2,7 @@ import {
   Calendar as CalendarIcon, 
   ChevronLeft, 
   ChevronRight, 
-  UserRound, 
-  Stethoscope, 
+  UserRound,
   Building2, 
   RotateCcw,
   UserCheck
@@ -22,8 +21,6 @@ export default function ShiftFilters({
   onDateChange,
   selectedDoctor,
   onDoctorChange,
-  selectedService,
-  onServiceChange,
   selectedRoom,
   onRoomChange,
   doctors = [],
@@ -46,7 +43,7 @@ export default function ShiftFilters({
   );
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 sm:p-4 mb-4 shadow-xs">
+    <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-4 mb-5 shadow-card">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         
         {/* Tuần & Date Picker */}
@@ -121,20 +118,7 @@ export default function ShiftFilters({
             </div>
           )}
 
-          {/* 2. Dropdown Loại dịch vụ */}
-          <div className="relative min-w-[165px] flex-1 sm:flex-initial">
-            <Stethoscope className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
-              value={selectedService}
-              onChange={(e) => onServiceChange(e.target.value)}
-              className="w-full pl-8 pr-7 py-1.5 text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
-            >
-              <option value="ALL">Tất cả Dịch vụ</option>
-              <option value="TU_VAN_TAM_LY">Tư vấn Tâm lý</option>
-            </select>
-          </div>
-
-          {/* 3. Dropdown Phòng tư vấn */}
+          {/* 2. Dropdown Phòng tư vấn */}
           <div className="relative min-w-[195px] flex-1 sm:flex-initial">
             <Building2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select

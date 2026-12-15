@@ -33,7 +33,7 @@ export default function ShiftManagement() {
   const currentUserName = user?.fullName || user?.name || user?.username || "Chuyên gia tâm lý";
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-12">
+    <div className="w-full pb-12">
       <ShiftManagementView
         userRole={userRole}
         currentUserId={currentUserId}

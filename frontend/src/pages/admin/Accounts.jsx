@@ -20,7 +20,6 @@ import {
   ConfirmAction,
   DataTable,
   Feedback,
-  PageHeading,
   RecordForm,
   SearchField,
 } from "../../components/admin/AdminUI";
@@ -106,8 +105,8 @@ export default function Accounts() {
               .join("")}
           </span>
           <div>
-            <strong>{record.fullName}</strong>
-            <span>
+            <strong className="text-sm font-semibold text-slate-900">{record.fullName}</strong>
+            <span className="text-xs text-slate-500 tabular-nums">
               {record.username?.toLowerCase() === user?.username?.toLowerCase()
                 ? "Tài khoản của bạn"
                 : `Mã: ${record.username}`}
@@ -150,26 +149,33 @@ export default function Accounts() {
       render: (record) => {
         const self = record.username?.toLowerCase() === user?.username?.toLowerCase();
         return (
-          <div className="row-actions">
+          <div className="inline-flex items-center gap-1.5">
             <button
-              className="icon-button"
+              type="button"
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center border bg-blue-50/70 border-blue-200/70 text-blue-600 hover:bg-blue-100 transition-colors"
               aria-label={`Sửa ${record.fullName}`}
               title="Sửa tài khoản"
               onClick={() => setEditing(record)}
             >
-              <Pencil size={17} />
+              <Pencil size={15} />
             </button>
             <button
-              className="icon-button"
-              aria-label={`Reset mật khẩu ${record.fullName}`}
-              title={self ? "Đổi mật khẩu qua menu cá nhân" : "Reset mật khẩu"}
+              type="button"
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center border bg-amber-50/70 border-amber-200/70 text-amber-600 hover:bg-amber-100 transition-colors disabled:opacity-40"
+              aria-label={`Đặt lại mật khẩu ${record.fullName}`}
+              title={self ? "Đổi mật khẩu qua menu cá nhân" : "Đặt lại mật khẩu"}
               disabled={self}
               onClick={() => setAction({ type: "reset", record })}
             >
-              <KeyRound size={17} />
+              <KeyRound size={15} />
             </button>
             <button
-              className={`icon-button ${record.status === "ACTIVE" ? "text-danger" : "text-success"}`}
+              type="button"
+              className={`w-8 h-8 rounded-lg inline-flex items-center justify-center border transition-colors disabled:opacity-40 ${
+                record.status === "ACTIVE"
+                  ? "bg-rose-50/70 border-rose-200/70 text-rose-600 hover:bg-rose-100"
+                  : "bg-emerald-50/70 border-emerald-200/70 text-emerald-600 hover:bg-emerald-100"
+              }`}
               aria-label={`${record.status === "ACTIVE" ? "Khóa" : "Mở khóa"} ${record.fullName}`}
               title={
                 self
@@ -182,9 +188,9 @@ export default function Accounts() {
               onClick={() => setAction({ type: "status", record })}
             >
               {record.status === "ACTIVE" ? (
-                <LockKeyhole size={17} />
+                <LockKeyhole size={15} />
               ) : (
-                <LockKeyholeOpen size={17} />
+                <LockKeyholeOpen size={15} />
               )}
             </button>
           </div>
@@ -198,63 +204,79 @@ export default function Accounts() {
       label: "Tổng tài khoản",
       value: records.length,
       icon: Users,
-      color: "blue",
+      cardClass: "border-t-blue-500 bg-gradient-to-br from-white via-white to-blue-50/70",
+      iconClass: "bg-blue-100/80 text-blue-600",
+      valueClass: "text-slate-900",
     },
     {
       label: "Đang hoạt động",
       value: records.filter((record) => record.status === "ACTIVE").length,
       icon: ShieldCheck,
-      color: "green",
+      cardClass: "border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50/70",
+      iconClass: "bg-emerald-100/80 text-emerald-600",
+      valueClass: "text-emerald-700",
     },
     {
       label: "Đã khóa",
       value: records.filter((record) => record.status === "LOCKED").length,
       icon: LockKeyhole,
-      color: "red",
+      cardClass: "border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50/70",
+      iconClass: "bg-rose-100/80 text-rose-600",
+      valueClass: "text-rose-600",
     },
   ];
 
   return (
-    <div className="admin-page">
-      <PageHeading
-        title="Quản lý tài khoản"
-        description="Quản lý người dùng và quyền truy cập hệ thống UniCare."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="button secondary"
-              onClick={() => setImportOpen(true)}
-            >
-              <FileSpreadsheet size={18} />
-              Import Excel SV
-            </button>
-            <button
-              className="button primary"
-              onClick={() =>
-                setEditing({
-                  username: "",
-                  fullName: "",
-                  role: "SINH_VIEN",
-                  status: "ACTIVE",
-                })
-              }
-            >
-              <Plus size={18} />
-              Thêm tài khoản
-            </button>
-          </div>
-        }
-      />
-      <div className="stats-grid">
-        {stats.map(({ label, value, icon: Icon, color }) => (
-          <div className="stat-panel" key={label}>
-            <span className={`stat-icon ${color}`}>
+    <div className="w-full max-w-[1440px] mx-auto space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight m-0">
+            Quản lý tài khoản
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 mb-0">
+            Quản lý người dùng và quyền truy cập hệ thống UniCare.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            className="h-10 px-4 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-700 text-sm font-semibold hover:bg-emerald-100/80 transition-all inline-flex items-center gap-1.5"
+            onClick={() => setImportOpen(true)}
+          >
+            <FileSpreadsheet size={18} />
+            <span>Import Excel SV</span>
+          </button>
+          <button
+            type="button"
+            className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] text-white text-sm font-semibold shadow-md shadow-blue-500/20 hover:opacity-95 transition-all inline-flex items-center gap-1.5"
+            onClick={() =>
+              setEditing({
+                username: "",
+                fullName: "",
+                role: "SINH_VIEN",
+                status: "ACTIVE",
+              })
+            }
+          >
+            <Plus size={18} />
+            <span>Thêm tài khoản</span>
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {stats.map(({ label, value, icon: Icon, cardClass, iconClass, valueClass }) => (
+          <div
+            className={`rounded-2xl border border-slate-200/90 border-t-[3px] p-4 shadow-card hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-center gap-4 ${cardClass}`}
+            key={label}
+          >
+            <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${iconClass}`}>
               <Icon size={22} />
             </span>
             <div>
-              <p>{label}</p>
-              <strong>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 m-0">
+                {label}
+              </p>
+              <strong className={`text-2xl font-bold tabular-nums leading-tight mt-0.5 block ${valueClass}`}>
                 {loading || error ? "—" : value.toLocaleString("vi-VN")}
               </strong>
             </div>
@@ -262,29 +284,46 @@ export default function Accounts() {
         ))}
       </div>
       <Feedback message={message} />
-      <section className="data-panel" aria-label="Danh sách tài khoản">
-        <div className="panel-heading">
+      <section
+        className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden"
+        aria-label="Danh sách tài khoản"
+      >
+        <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2>
-              Danh sách tài khoản{" "}
-              <span className="count-badge">{filtered.length}</span>
+            <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2 m-0">
+              <span>Danh sách tài khoản</span>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 tabular-nums">
+                {filtered.length}
+              </span>
             </h2>
-            <p>Tra cứu, cập nhật và quản lý trạng thái người dùng.</p>
+            <p className="text-xs text-slate-500 mt-0.5 mb-0">
+              Tra cứu, cập nhật và quản lý trạng thái người dùng.
+            </p>
           </div>
-          <button type="button" className="button secondary" onClick={reload} disabled={loading}>
-            <RefreshCw size={16} /> Tải lại
+          <button
+            type="button"
+            className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            onClick={reload}
+            disabled={loading}
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin text-blue-600" : ""} />
+            <span>Tải lại</span>
           </button>
         </div>
-        <div className="table-toolbar">
-          <SearchField
-            value={query}
-            onChange={(value) => changeFilter(setQuery, value)}
-            placeholder="Tìm theo họ tên, tên đăng nhập…"
-          />
+
+        <div className="px-6 py-3.5 border-b border-slate-100 bg-slate-50/40 flex flex-wrap items-center gap-3">
+          <div className="flex-1 min-w-[220px]">
+            <SearchField
+              value={query}
+              onChange={(value) => changeFilter(setQuery, value)}
+              placeholder="Tìm theo họ tên, tên đăng nhập…"
+            />
+          </div>
           <select
             aria-label="Lọc theo vai trò"
             value={role}
             onChange={(event) => changeFilter(setRole, event.target.value)}
+            className="h-10 px-3 rounded-xl text-sm bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
           >
             <option value="">Tất cả vai trò</option>
             {roleOptions.map((option) => (
@@ -297,6 +336,7 @@ export default function Accounts() {
             aria-label="Lọc theo trạng thái"
             value={status}
             onChange={(event) => changeFilter(setStatus, event.target.value)}
+            className="h-10 px-3 rounded-xl text-sm bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
           >
             <option value="">Tất cả trạng thái</option>
             <option value="ACTIVE">Hoạt động</option>
@@ -337,14 +377,22 @@ export default function Accounts() {
               options: roleOptions,
               disabled: editing.username?.toLowerCase() === user?.username?.toLowerCase(),
             },
-            { name: "email", label: "Email", type: "email", maxLength: 100, optional: true },
-            { name: "phoneNumber", label: "Số điện thoại", type: "tel", maxLength: 15, optional: true },
             ...(values.role === "SINH_VIEN" ? [{
               name: "classId",
               label: classes.loading ? "Lớp (đang tải…)" : "Lớp",
-              options: includeExisting(classes.records.map(({ id, classCode, className }) => ({
-                value: id, label: [classCode, className].filter(Boolean).join(" · "),
-              })), editing.classId, editing.className || editing.classCode || String(editing.classId)),
+              options: includeExisting(
+                classes.records.map(({ id, classCode, className }) => {
+                  const code = String(classCode || "").trim();
+                  const name = String(className || "").trim();
+                  const label =
+                    code && name && code.toLowerCase() !== name.toLowerCase()
+                      ? `${code} · ${name}`
+                      : code || name || `Lớp #${id}`;
+                  return { value: id, label };
+                }),
+                editing.classId,
+                editing.className || editing.classCode || String(editing.classId)
+              ),
               optional: !editing.classId,
               disabled: classes.loading || Boolean(classes.error),
             }] : []),
@@ -352,6 +400,8 @@ export default function Accounts() {
               { name: "title", label: "Chức danh", optional: true, options: includeExisting(staffTitles, editing.title) },
               { name: "specialty", label: "Chuyên môn", optional: true, options: includeExisting(staffSpecialties, editing.specialty) },
             ] : []),
+            { name: "email", label: "Email", type: "email", maxLength: 100, optional: true },
+            { name: "phoneNumber", label: "Số điện thoại", type: "tel", maxLength: 15, optional: true },
           ]}
           note={classes.error
             ? <>Chưa tải được danh sách lớp. <button type="button" className="button secondary" onClick={classes.reload}>Tải lại danh sách lớp</button></>

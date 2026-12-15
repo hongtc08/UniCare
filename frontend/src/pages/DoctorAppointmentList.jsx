@@ -4,7 +4,6 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Search,
   Filter,
   CheckCircle2,
@@ -282,39 +281,54 @@ export default function DoctorAppointmentList() {
     switch (status) {
       case "CONFIRMED":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse"></span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
             Đã xác nhận
           </span>
         );
       case "COMPLETED":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <CheckCheck className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
+            <CheckCheck className="w-3.5 h-3.5" />
             Đã hoàn thành
           </span>
         );
       case "CANCELED":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-            <XCircle className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 whitespace-nowrap">
+            <XCircle className="w-3.5 h-3.5" />
             Đã hủy
           </span>
         );
       case "NO_SHOW":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-            <AlertTriangle className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 whitespace-nowrap">
+            <AlertTriangle className="w-3.5 h-3.5" />
             Vắng mặt
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap">
             {status}
           </span>
         );
     }
+  };
+
+  const statusTextMap = {
+    CONFIRMED: "Đã xác nhận",
+    COMPLETED: "Đã hoàn thành",
+    CANCELED: "Đã hủy",
+    NO_SHOW: "Vắng mặt",
+  };
+
+  const formatHealthUpdatedAt = (val) => {
+    if (!val || val === "Mới nhất") return "Mới nhất";
+    if (/^\d{4}-\d{2}-\d{2}/.test(String(val))) {
+      return formatDay(String(val).slice(0, 10));
+    }
+    return val;
   };
 
   // Helper phân loại Ca Sáng / Ca Chiều theo giờ bắt đầu (< 12h là Ca Sáng)
@@ -337,7 +351,7 @@ export default function DoctorAppointmentList() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4">
+    <div className="w-full max-w-[1440px] mx-auto space-y-5">
       {/* Toast thông báo */}
       {toast && (
         <Toast
@@ -347,13 +361,13 @@ export default function DoctorAppointmentList() {
         />
       )}
 
-      {/* 1. HEADER CHÍNH - Đồng bộ typography với View Lịch trực */}
+      {/* 1. HEADER CHÍNH - Đồng bộ Phương án B */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Lịch tư vấn hôm nay
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 tabular-nums">
             {formatDay(filterDate)} · Phòng Tư vấn Tâm lý Học đường UniCare
           </p>
         </div>
@@ -364,7 +378,7 @@ export default function DoctorAppointmentList() {
             type="button"
             onClick={reloadAppointments}
             disabled={loading}
-            className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors shrink-0 flex items-center gap-1.5 text-xs font-semibold disabled:opacity-50"
+            className="h-10 px-3.5 text-slate-700 bg-white hover:bg-slate-50 rounded-xl border border-slate-200/90 shadow-xs transition-colors shrink-0 flex items-center gap-1.5 text-xs font-semibold disabled:opacity-50"
             title="Tải lại dữ liệu từ máy chủ"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-blue-600" : ""}`} />
@@ -373,73 +387,8 @@ export default function DoctorAppointmentList() {
         </div>
       </div>
 
-      {/* 2. HÀNG 4 THẺ THỐNG KÊ TRẠNG THÁI (Đồng bộ chuẩn 4 status DB) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Thẻ 1: Tổng lịch hẹn */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600">
-            <CalendarIcon className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Tổng lịch hẹn
-            </p>
-            <p className="text-xl font-bold text-slate-800">{counts.total}</p>
-            <p className="text-[11px] text-slate-500">
-              {counts.confirmed} đã xác nhận · {counts.completed} đã tư vấn
-            </p>
-          </div>
-        </div>
-
-        {/* Thẻ 2: Đã xác nhận (CONFIRMED) */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Đã xác nhận (CONFIRMED)
-            </p>
-            <p className="text-xl font-bold text-blue-600">{counts.confirmed}</p>
-            <p className="text-[11px] text-slate-500">Chờ tiếp nhận & tư vấn</p>
-          </div>
-        </div>
-
-        {/* Thẻ 3: Đã hoàn thành (COMPLETED) */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Đã hoàn thành (COMPLETED)
-            </p>
-            <p className="text-xl font-bold text-emerald-600">{counts.completed}</p>
-            <p className="text-[11px] text-slate-500">Đã hoàn tất buổi tư vấn</p>
-          </div>
-        </div>
-
-        {/* Thẻ 4: Đã hủy / Vắng mặt (CANCELED / NO_SHOW) */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-rose-50 text-rose-600">
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Đã hủy / Vắng mặt
-            </p>
-            <p className="text-xl font-bold text-rose-600">
-              {counts.canceled + counts.noShow}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {counts.canceled} đã hủy · {counts.noShow} vắng mặt
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. THANH BỘ LỌC (Filter Bar) */}
-      <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-xs space-y-2.5">
+      {/* 2. THANH BỘ LỌC (Filter Bar — sát Page Header, đã bỏ 4 thẻ KPI) */}
+      <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 shadow-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Cụm Điều hướng Ngày */}
           <div className="flex items-center gap-2">
@@ -491,19 +440,6 @@ export default function DoctorAppointmentList() {
               </span>
             </div>
 
-            {/* Dropdown Dịch vụ */}
-            <div className="relative min-w-[155px]">
-              <Stethoscope className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="w-full pl-8 pr-7 py-1.5 text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer font-medium"
-              >
-                <option value="ALL">Tất cả Dịch vụ</option>
-                <option value="TU_VAN_TAM_LY">Tư vấn tâm lý</option>
-              </select>
-            </div>
-
             {/* Ô tìm kiếm nhanh */}
             <div className="relative min-w-[190px] flex-1 sm:max-w-xs">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -538,44 +474,46 @@ export default function DoctorAppointmentList() {
         </div>
 
         {/* Hàng 2: Tabs Trạng thái */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
-              <Filter className="w-3 h-3" /> Trạng thái:
-            </span>
-            {[
-              { id: "ALL", label: "Tất cả" },
-              { id: "CONFIRMED", label: "Đã xác nhận" },
-              { id: "COMPLETED", label: "Đã hoàn thành" },
-              { id: "CANCELED", label: "Đã hủy" },
-              { id: "NO_SHOW", label: "Vắng mặt" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors ${
+        <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100 text-xs">
+          <span className="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
+            <Filter className="w-3.5 h-3.5" /> Trạng thái:
+          </span>
+          {[
+            { id: "ALL", label: "Tất cả", count: counts.total },
+            { id: "CONFIRMED", label: "Đã xác nhận", count: counts.confirmed },
+            { id: "COMPLETED", label: "Đã hoàn thành", count: counts.completed },
+            { id: "CANCELED", label: "Đã hủy", count: counts.canceled },
+            { id: "NO_SHOW", label: "Vắng mặt", count: counts.noShow },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`h-8 px-3 text-xs rounded-lg font-medium transition-colors inline-flex items-center gap-1.5 ${
+                statusFilter === tab.id
+                  ? "bg-blue-600 text-white font-semibold"
+                  : "bg-slate-50 hover:bg-slate-100 text-slate-600"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`tabular-nums text-xs px-1.5 py-0.2 rounded-md ${
                   statusFilter === tab.id
-                    ? "bg-slate-900 text-white font-semibold"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200/70 text-slate-600"
                 }`}
               >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-            <CheckCircle2 className="w-3.5 h-3.5 text-blue-500" />
-            <span>Đã kết nối API hệ thống ({appointments.length} lịch tư vấn)</span>
-          </div>
+                {tab.count}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* 4. GIAO DIỆN 2 CỘT */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* 3. GIAO DIỆN 2 CỘT */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* CỘT TRÁI (5 Cột trên Desktop): Danh sách lịch tư vấn */}
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden flex flex-col">
           {/* Header cột trái */}
           <div className="px-4 py-3 border-b border-slate-200/80 flex items-center justify-between bg-slate-50/50">
             <div className="flex items-center gap-2">
@@ -633,7 +571,6 @@ export default function DoctorAppointmentList() {
                 const studentCode = item.studentCode || item.student_code || "";
                 const startTime = item.startTime || item.start_time;
                 const endTime = item.endTime || item.end_time;
-                const shiftType = item.shiftType || item.shift_type;
                 const initials = getInitials(studentName);
                 const isMorning =
                   item.shift_session === "MORNING" || isMorningShift(startTime);
@@ -643,62 +580,63 @@ export default function DoctorAppointmentList() {
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedId(item.id)}
-                    className={`w-full p-3.5 text-left transition flex items-center justify-between gap-3 group ${
+                    className={`w-full p-3.5 text-left transition-all duration-200 flex items-center justify-between gap-3 group ${
                       isSelected
-                        ? "border-l-4 border-l-blue-600 bg-blue-50/40"
-                        : "border-l-4 border-l-transparent hover:bg-slate-50/80"
+                        ? "border-l-4 border-l-blue-600 bg-[#EFF6FF] shadow-sm relative z-10"
+                        : "border-l-4 border-l-transparent hover:border-l-blue-300 hover:bg-[#F8FAFC]"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {/* Khung giờ & Ca */}
-                      <div className="text-center shrink-0 w-16">
-                        <span className="text-xs font-bold text-slate-800 block">
+                      <div className="text-center shrink-0 w-16 tabular-nums">
+                        <span className="text-sm font-bold text-slate-900 block">
                           {timeLabel(startTime)}
                         </span>
-                        <span className="text-[11px] text-slate-400 block">
+                        <span className="text-xs text-slate-500 block">
                           {timeLabel(endTime)}
-                        </span>
-                        <span
-                          className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-semibold ${
-                            isMorning
-                              ? "bg-amber-50 text-amber-700 border border-amber-200/60"
-                              : "bg-blue-50 text-blue-700 border border-blue-200/60"
-                          }`}
-                        >
-                          {isMorning ? "Ca Sáng" : "Ca Chiều"}
                         </span>
                       </div>
 
                       {/* Avatar viết tắt */}
                       <div
-                        className={`w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
+                        className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
                           isSelected
                             ? "bg-blue-600 text-white"
-                            : "bg-blue-100 text-blue-700 group-hover:bg-blue-200"
+                            : "bg-blue-50 text-blue-600 group-hover:bg-blue-100"
                         }`}
                       >
                         {initials}
                       </div>
 
                       {/* Họ tên, MSSV, Dịch vụ */}
-                      <div className="min-w-0">
-                        <h4 className="text-sm font-semibold text-slate-900 truncate">
-                          {studentName}
-                        </h4>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5 truncate">
+                      <div className="min-w-0 group-hover:translate-x-0.5 transition-transform duration-200">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-[15px] font-semibold text-slate-900 truncate">
+                            {studentName}
+                          </h4>
+                          {Boolean(item?.hasRiskFlag) && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0"
+                              title={
+                                Array.isArray(item?.latestRiskFlags) &&
+                                item.latestRiskFlags.length > 0
+                                  ? item.latestRiskFlags.join(" • ")
+                                  : "Sinh viên có dấu hiệu rủi ro cần ưu tiên theo dõi"
+                              }
+                            >
+                              <ShieldAlert className="w-3 h-3 shrink-0" />
+                              <span>Cảnh báo rủi ro</span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5 truncate tabular-nums">
                           {studentCode && (
-                            <span className="font-mono text-[11px] text-slate-500">
+                            <span className="font-mono text-xs text-slate-500">
                               {studentCode}
                             </span>
                           )}
                           <span>·</span>
-                          <span
-                            className={`text-[11px] font-medium ${
-                              shiftType === "TU_VAN_TAM_LY" ? "text-purple-600" : "text-blue-600"
-                            }`}
-                          >
-                            {serviceLabel(shiftType)}
-                          </span>
+                          <span>{isMorning ? "Ca Sáng" : "Ca Chiều"}</span>
                         </div>
                       </div>
                     </div>
@@ -707,8 +645,8 @@ export default function DoctorAppointmentList() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {renderStatusBadge(item.status)}
                       <ChevronRightIcon
-                        className={`w-4 h-4 transition-transform ${
-                          isSelected ? "text-blue-600 translate-x-0.5" : "text-slate-300"
+                        className={`w-4 h-4 transition-all ${
+                          isSelected ? "text-blue-600 translate-x-0.5" : "text-slate-300 group-hover:text-blue-500 group-hover:translate-x-0.5"
                         }`}
                       />
                     </div>
@@ -720,7 +658,7 @@ export default function DoctorAppointmentList() {
         </div>
 
         {/* CỘT PHẢI (7 Cột trên Desktop): Chi tiết hồ sơ bệnh nhân & lịch hẹn */}
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden flex flex-col">
           {!selectedAppointment ? (
             <div className="p-16 text-center text-slate-400 space-y-3">
               <User className="w-12 h-12 mx-auto text-slate-300 stroke-1" />
@@ -731,27 +669,31 @@ export default function DoctorAppointmentList() {
             </div>
           ) : (
             <div className="flex flex-col h-full">
-              {/* HEADER SINH VIÊN */}
-              <div className="p-5 border-b border-slate-100 bg-slate-50/50">
-                <div className="flex items-start justify-between gap-4">
+              {/* HEADER SINH VIÊN — Banner Gradient Xanh Navy Đậm */}
+              <div className="p-5 bg-gradient-to-br from-[#1E2547] via-[#26346B] to-[#3B5BDB] text-white relative overflow-hidden">
+                <div className="pointer-events-none absolute -top-12 -right-10 w-44 h-44 rounded-full bg-white/10 blur-2xl" />
+                <div className="relative z-10 flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-full bg-blue-600 text-white font-bold text-base flex items-center justify-center shadow-xs">
+                    <div className="w-12 h-12 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 text-white font-bold text-base flex items-center justify-center shadow-sm">
                       {getInitials(
                         selectedAppointment.studentName || selectedAppointment.full_name
                       )}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-bold text-slate-900">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-white">
                           {selectedAppointment.studentName ||
                             selectedAppointment.full_name ||
                             "Sinh viên"}
                         </h3>
-                        {renderStatusBadge(selectedAppointment.status)}
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 backdrop-blur-sm text-white border border-white/25">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
+                          {statusTextMap[selectedAppointment.status] || selectedAppointment.status}
+                        </span>
                       </div>
-                      <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      <p className="text-xs text-blue-100/90 mt-1 tabular-nums">
                         MSSV:{" "}
-                        <span className="font-semibold text-slate-700">
+                        <span className="font-semibold text-white">
                           {selectedAppointment.studentCode ||
                             selectedAppointment.student_code ||
                             "Chưa có"}
@@ -769,7 +711,7 @@ export default function DoctorAppointmentList() {
                   <button
                     type="button"
                     onClick={() => setProfileModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors border border-blue-200/60"
+                    className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 backdrop-blur-sm rounded-xl transition-all border border-white/25 shrink-0"
                   >
                     <span>Hồ sơ đầy đủ</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -778,33 +720,33 @@ export default function DoctorAppointmentList() {
 
                 {/* Dải thông tin học vụ & liên hệ */}
                 {studentDetails.loadingExtra && studentDetails.studentId !== selectedAppointment.studentId ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3.5 pt-3.5 border-t border-slate-100 animate-pulse">
+                  <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-white/15 animate-pulse">
                     {[1, 2, 3, 4].map((i) => (
                       <div key={i} className="space-y-1">
-                        <div className="w-10 h-2 bg-slate-200 rounded"></div>
-                        <div className="w-20 h-3.5 bg-slate-200 rounded"></div>
+                        <div className="w-10 h-2.5 bg-white/20 rounded"></div>
+                        <div className="w-20 h-3.5 bg-white/30 rounded"></div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3.5 pt-3.5 border-t border-slate-100 text-xs">
+                  <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-white/15 text-xs">
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Lớp:</span>
-                      <span className="font-semibold text-slate-700">
+                      <span className="text-blue-200/80 block text-xs">Lớp</span>
+                      <span className="font-semibold text-white text-sm">
                         {selectedAppointment.classCode ||
                           selectedAppointment.class_code ||
                           "Chưa có"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Giới tính:</span>
-                      <span className="font-semibold text-slate-700">
+                      <span className="text-blue-200/80 block text-xs">Giới tính</span>
+                      <span className="font-semibold text-white text-sm">
                         {selectedAppointment.gender || "Chưa có"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Ngày sinh:</span>
-                      <span className="font-semibold text-slate-700">
+                      <span className="text-blue-200/80 block text-xs">Ngày sinh</span>
+                      <span className="font-semibold text-white text-sm tabular-nums">
                         {selectedAppointment.dateOfBirth
                           ? formatDay(selectedAppointment.dateOfBirth)
                           : selectedAppointment.date_of_birth
@@ -813,8 +755,8 @@ export default function DoctorAppointmentList() {
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Số điện thoại:</span>
-                      <span className="font-semibold text-slate-700">
+                      <span className="text-blue-200/80 block text-xs">Số điện thoại</span>
+                      <span className="font-semibold text-white text-sm tabular-nums">
                         {selectedAppointment.studentPhone ||
                           selectedAppointment.phone_number ||
                           "Chưa có"}
@@ -830,12 +772,12 @@ export default function DoctorAppointmentList() {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-blue-600" />
+                      <Activity className="w-4 h-4 text-blue-600" />
                       Hồ sơ sức khỏe
                     </h4>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-xs text-slate-500 tabular-nums">
                       Cập nhật:{" "}
-                      {selectedAppointment.health_records?.updated_at || "Mới nhất"}
+                      {formatHealthUpdatedAt(selectedAppointment.health_records?.updated_at)}
                     </span>
                   </div>
 
@@ -855,35 +797,46 @@ export default function DoctorAppointmentList() {
                   ) : (
                     <>
                       {/* 4 Thông số cơ bản */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                        <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
-                          <span className="text-slate-400 block text-[11px] mb-0.5">Nhóm máu</span>
-                          <span className="text-xs font-bold text-slate-800">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                          <span className="text-xs font-medium text-slate-500 block mb-1">Nhóm máu</span>
+                          <span className="text-[15px] font-semibold text-slate-900">
                             {selectedAppointment.health_records?.blood_type || "Chưa cập nhật"}
                           </span>
                         </div>
 
-                        <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
-                          <span className="text-slate-400 block text-[11px] mb-0.5">Chiều cao / Cân nặng</span>
-                          <span className="text-xs font-bold text-slate-800">
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                          <span className="text-xs font-medium text-slate-500 block mb-1">Chiều cao / Cân nặng</span>
+                          <span className="text-sm font-semibold text-slate-900 tabular-nums">
                             {selectedAppointment.health_records?.height} cm ·{" "}
                             {selectedAppointment.health_records?.weight} kg
                           </span>
                         </div>
 
-                        <div className="p-2.5 bg-blue-50/60 rounded-lg border border-blue-100">
-                          <span className="text-blue-600 block text-[11px] mb-0.5">BMI</span>
-                          <span className="text-xs font-bold text-blue-900">
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                          <span className="text-xs font-medium text-slate-500 block mb-1">Chỉ số BMI</span>
+                          <span className="text-[15px] font-bold text-slate-900 tabular-nums">
                             {selectedAppointment.health_records?.bmi}{" "}
-                            <span className="text-[10px] font-normal text-blue-700">
+                            <span className="text-xs font-semibold text-emerald-600">
                               ({selectedAppointment.health_records?.bmi_classification})
                             </span>
                           </span>
+                          <div className="relative mt-2.5 h-1.5 w-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-rose-400">
+                            <span
+                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 ring-2 ring-white shadow-xs"
+                              style={{
+                                left: `${Math.min(
+                                  Math.max(((parseFloat(selectedAppointment.health_records?.bmi) || 21) - 15) / 15 * 100, 8),
+                                  92
+                                )}%`,
+                              }}
+                            />
+                          </div>
                         </div>
 
-                        <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
-                          <span className="text-slate-400 block text-[11px] mb-0.5">Bệnh nền</span>
-                          <span className="text-xs font-bold text-slate-800 truncate block">
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                          <span className="text-xs font-medium text-slate-500 block mb-1">Bệnh nền</span>
+                          <span className="text-sm font-semibold text-slate-900 block">
                             {selectedAppointment.health_records?.underlying_diseases || "Không ghi nhận"}
                           </span>
                         </div>
@@ -892,26 +845,23 @@ export default function DoctorAppointmentList() {
                       {/* CẢNH BÁO DỊ ỨNG */}
                       {selectedAppointment.health_records?.allergies &&
                       selectedAppointment.health_records?.allergies !== "Không ghi nhận" ? (
-                        <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg space-y-1 text-rose-900">
-                          <div className="flex items-center gap-1.5">
-                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                            <h5 className="font-bold text-xs uppercase tracking-wider text-rose-700">
+                        <div className="p-4 bg-[#FEF2F2] border border-red-200/90 border-l-4 border-l-red-500 rounded-xl flex items-start gap-2.5 shadow-2xs">
+                          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                          <div>
+                            <h5 className="text-sm font-bold text-red-800">
                               {selectedAppointment.health_records?.allergy_alert_title ||
-                                `Dị ứng: ${selectedAppointment.health_records?.allergies}`}
+                                "Lưu ý dị ứng quan trọng"}
                             </h5>
-                            <span className="px-1.5 py-0.5 bg-rose-200/80 text-rose-800 rounded text-[10px] font-bold uppercase ml-auto">
-                              Quan trọng
-                            </span>
+                            <p className="text-sm text-red-700 mt-1 leading-relaxed">
+                              {selectedAppointment.health_records?.allergy_alert_desc ||
+                                selectedAppointment.health_records?.allergies}
+                            </p>
                           </div>
-                          <p className="text-xs text-rose-800 font-medium pl-5">
-                            {selectedAppointment.health_records?.allergy_alert_desc ||
-                              selectedAppointment.health_records?.allergies}
-                          </p>
                         </div>
                       ) : (
-                        <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100 text-xs text-slate-500 flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <span>Không ghi nhận tiền sử dị ứng thuốc hay thực phẩm</span>
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 text-sm text-slate-600 flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                          <span>Không ghi nhận tiền sử dị ứng thuốc hoặc thực phẩm.</span>
                         </div>
                       )}
                     </>
@@ -925,18 +875,18 @@ export default function DoctorAppointmentList() {
                     Lịch tư vấn hôm nay
                   </h4>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                    <div className="p-2.5 bg-slate-50 rounded-lg">
-                      <span className="text-slate-400 block text-[11px] mb-0.5">Mã lịch hẹn</span>
-                      <span className="font-mono font-bold text-blue-700">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3.5 bg-slate-50 rounded-xl">
+                      <span className="text-xs font-medium text-slate-500 block mb-1">Mã lịch hẹn</span>
+                      <span className="text-sm font-bold text-blue-600 tabular-nums">
                         {selectedAppointment.appointmentCode ||
                           selectedAppointment.appointment_code ||
                           `#${selectedAppointment.id}`}
                       </span>
                     </div>
-                    <div className="p-2.5 bg-slate-50 rounded-lg">
-                      <span className="text-slate-400 block text-[11px] mb-0.5">Ca & Khung giờ</span>
-                      <span className="font-semibold text-slate-800">
+                    <div className="p-3.5 bg-slate-50 rounded-xl">
+                      <span className="text-xs font-medium text-slate-500 block mb-1">Ca & Khung giờ</span>
+                      <span className="text-sm font-semibold text-slate-900 tabular-nums">
                         {isMorningShift(
                           selectedAppointment.startTime || selectedAppointment.start_time
                         )
@@ -952,28 +902,28 @@ export default function DoctorAppointmentList() {
                         )
                       </span>
                     </div>
-                    <div className="p-2.5 bg-slate-50 rounded-lg">
-                      <span className="text-slate-400 block text-[11px] mb-0.5">Hình thức</span>
-                      <span className="font-semibold text-slate-800">
+                    <div className="p-3.5 bg-slate-50 rounded-xl">
+                      <span className="text-xs font-medium text-slate-500 block mb-1">Hình thức</span>
+                      <span className="text-sm font-semibold text-slate-900">
                         {serviceLabel(
                           selectedAppointment.shiftType || selectedAppointment.shift_type
                         )}
                       </span>
                     </div>
-                    <div className="p-2.5 bg-slate-50 rounded-lg">
-                      <span className="text-slate-400 block text-[11px] mb-0.5">Phòng tư vấn</span>
-                      <span className="font-semibold text-slate-800 truncate block">
+                    <div className="p-3.5 bg-slate-50 rounded-xl">
+                      <span className="text-xs font-medium text-slate-500 block mb-1">Phòng tư vấn</span>
+                      <span className="text-sm font-semibold text-slate-900 block">
                         {selectedAppointment.room || "P.102 - Phòng tư vấn tâm lý"}
                       </span>
                     </div>
                   </div>
 
                   {/* Vấn đề tâm lý / Lý do đặt hẹn */}
-                  <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/80 text-xs space-y-1">
-                    <span className="text-slate-500 font-semibold block text-[11px]">
-                      Vấn đề tâm lý / Lý do đặt hẹn (Sinh viên chia sẻ khi đặt lịch):
+                  <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-1.5">
+                    <span className="text-xs font-semibold text-slate-500 block">
+                      Vấn đề sinh viên chia sẻ khi đặt lịch
                     </span>
-                    <p className="text-slate-700 leading-relaxed italic">
+                    <p className="text-[15px] text-slate-800 leading-relaxed">
                       &ldquo;
                       {selectedAppointment.reasonSymptoms ||
                         selectedAppointment.reason_symptoms ||
@@ -1007,18 +957,15 @@ export default function DoctorAppointmentList() {
               </div>
 
               {/* FOOTER CỘT PHẢI - Cụm nút hành động */}
-              <div className="p-4 border-t border-slate-200/80 bg-slate-50/60 flex items-center justify-between gap-2">
+              <div className="p-4 border-t border-slate-200/80 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
                 {selectedAppointment.status === "CONFIRMED" ? (
                   <>
-                    <span className="text-xs text-slate-500 hidden sm:inline">
-                      Lịch tư vấn đã sẵn sàng tiếp nhận sinh viên.
-                    </span>
-                    <div className="flex items-center gap-2 ml-auto">
+                    <div className="flex flex-wrap items-center gap-2">
                       {/* Nút Hủy hẹn */}
                       <button
                         type="button"
                         onClick={() => setCancelModalOpen(true)}
-                        className="px-3.5 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-white hover:bg-rose-50 border border-rose-300 rounded-lg transition-colors shadow-xs"
+                        className="h-10 px-4 text-sm font-medium text-red-600 bg-white hover:bg-red-50 border border-red-200 hover:border-red-300 rounded-xl transition-all duration-200"
                       >
                         Hủy hẹn
                       </button>
@@ -1027,85 +974,46 @@ export default function DoctorAppointmentList() {
                       <button
                         type="button"
                         onClick={() => setRescheduleModalOpen(true)}
-                        className="px-3.5 py-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 bg-white hover:bg-blue-50 border border-blue-300 rounded-lg transition-colors shadow-xs"
+                        className="h-10 px-4 text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 hover:border-slate-300 rounded-xl transition-all duration-200"
                       >
                         Dời lịch
                       </button>
-
-                      {/* Nút Bắt đầu tư vấn */}
-                      <button
-                        type="button"
-                        onClick={handleStartExamination}
-                        className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors shadow-xs"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>Bắt đầu tư vấn</span>
-                      </button>
                     </div>
+
+                    {/* Nút Bắt đầu tư vấn */}
+                    <button
+                      type="button"
+                      onClick={handleStartExamination}
+                      className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-cta transition-all duration-200 ml-auto"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Bắt đầu tư vấn</span>
+                    </button>
                   </>
                 ) : selectedAppointment.status === "COMPLETED" ? (
-                  <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <div className="w-full flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
                     <span className="flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <Info className="w-4 h-4 text-emerald-600 shrink-0" />
                       Buổi tư vấn này đã hoàn tất và lưu phiếu tư vấn tâm lý.
                     </span>
-                    <div className="flex items-center gap-2 ml-auto">
-                      <button
-                        type="button"
-                        disabled
-                        className="px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed"
-                      >
-                        Hủy hẹn
-                      </button>
-                      <button
-                        type="button"
-                        disabled
-                        className="px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed"
-                      >
-                        Dời lịch
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleStartExamination}
-                        className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors shadow-xs"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Xem phiếu tư vấn</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleStartExamination}
+                      className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-cta transition-all duration-200 ml-auto"
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>Xem phiếu tư vấn</span>
+                    </button>
                   </div>
                 ) : (
-                  <div className="w-full flex items-center justify-between text-xs text-slate-500">
+                  <div className="w-full flex items-center justify-between text-sm text-slate-500">
                     <span className="flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 text-slate-400" />
+                      <Info className="w-4 h-4 text-slate-400" />
                       {selectedAppointment.status === "CANCELED"
                         ? "Lịch hẹn này đã bị hủy. Không thể thực hiện tư vấn."
-                        : "Sinh viên đã được ghi nhận vắng mặt (NO_SHOW)."}
+                        : "Sinh viên đã được ghi nhận vắng mặt."}
                     </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled
-                        className="px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed"
-                      >
-                        Hủy hẹn
-                      </button>
-                      <button
-                        type="button"
-                        disabled
-                        className="px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed"
-                      >
-                        Dời lịch
-                      </button>
-                      <button
-                        type="button"
-                        disabled
-                        className="px-3.5 py-1.5 text-xs font-medium text-slate-400 bg-slate-200 rounded-lg cursor-not-allowed flex items-center gap-1"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        Bắt đầu tư vấn
-                      </button>
-                    </div>
+                    <span className="text-xs text-slate-400">Không thể thao tác thêm</span>
                   </div>
                 )}
               </div>

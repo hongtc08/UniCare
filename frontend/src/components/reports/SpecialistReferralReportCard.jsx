@@ -18,28 +18,30 @@ export default function SpecialistReferralReportCard({ referrals = {} }) {
   const plotHeight = plotBottom - plotTop;
 
   return (
-    <section className="report-card" aria-labelledby="referral-report-title">
-      <header className="w-full">
-        <div className="flex items-center gap-2">
-          <span className="p-2 rounded-lg bg-indigo-50 text-indigo-700">
-            <FilePlus2 className="w-4 h-4" />
-          </span>
+    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden" aria-labelledby="referral-report-title">
+      <header className="px-6 py-4 bg-purple-50/70 border-b border-purple-100 rounded-t-2xl flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-white border border-purple-100 text-purple-600 shadow-xs flex items-center justify-center shrink-0">
+            <FilePlus2 className="w-5 h-5" />
+          </div>
           <div>
-            <h2 id="referral-report-title">Đề xuất khám chuyên sâu</h2>
-            <p className="text-xs text-slate-500">
+            <h2 id="referral-report-title" className="text-[15px] font-bold text-purple-950">Đề xuất khám chuyên sâu</h2>
+            <p className="text-xs text-slate-600 mt-0.5">
               Thống kê lượt lập Phiếu đề xuất khám chuyên khoa Tâm lý / Tâm thần
             </p>
           </div>
         </div>
-        <div className="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200/80 text-right">
-          <span className="text-[11px] font-semibold text-indigo-700 block">
+        <div className="px-3.5 py-1.5 rounded-xl bg-white border border-purple-200/80 text-right shadow-2xs">
+          <span className="text-xs font-medium text-purple-700 block">
             Tổng lượt đề xuất
           </span>
-          <strong className="text-lg font-bold text-indigo-950">
+          <strong className="text-lg font-bold text-purple-950 tabular-nums">
             {totalCount.toLocaleString("vi-VN")}
           </strong>
         </div>
       </header>
+
+      <div className="p-6">
 
       {totalCount === 0 && facultyScale.items.length === 0 && monthItems.length === 0 ? (
         <div className="w-full py-10 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
@@ -156,6 +158,7 @@ export default function SpecialistReferralReportCard({ referrals = {} }) {
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

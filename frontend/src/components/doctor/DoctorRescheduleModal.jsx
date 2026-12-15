@@ -315,19 +315,19 @@ export default function DoctorRescheduleModal({ isOpen, appointment, onClose, on
           )}
 
           {/* Footer buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={handleClose}
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition disabled:opacity-50"
+              className="h-10 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-all duration-200 disabled:opacity-50"
             >
               Hủy bỏ
             </button>
             <button
               type="submit"
-              disabled={submitting || !selectedShiftId}
-              className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-xl transition shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+              disabled={submitting || !selectedShiftId || !reason.trim()}
+              className="h-10 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5"
             >
               {submitting ? "Đang cập nhật..." : "Xác nhận dời lịch"}
             </button>

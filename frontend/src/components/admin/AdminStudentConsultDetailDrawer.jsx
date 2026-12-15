@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   User,
@@ -14,7 +15,7 @@ import { doctorMentalHealthApi } from "../../api/doctorMentalHealthApi";
 import PatientOverviewWrapper from "../checkup/PatientOverviewWrapper";
 import DassHistoryChart from "../checkup/DassHistoryChart";
 import StudentMoodLogHistory from "../checkup/StudentMoodLogHistory";
-import AiAnalysisCard from "../mental-health/AiAnalysisCard";
+import ExpertPreSessionBriefCard from "../mental-health/ExpertPreSessionBriefCard";
 import TransferReferralPrintModal from "../checkup/TransferReferralPrintModal";
 
 /**
@@ -112,9 +113,9 @@ function AdminStudentConsultDetailDrawerContent({ appointment, onClose }) {
     studentEmail: appointment.studentEmail || checkup?.studentEmail || "",
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs"
+      className="fixed inset-0 !m-0 z-[9999] flex justify-end bg-slate-900/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-drawer-title"
@@ -177,12 +178,11 @@ function AdminStudentConsultDetailDrawerContent({ appointment, onClose }) {
                   fallbackData={fallbackStudentData}
                 />
 
-                {latestAiAnalysis && (
-                  <AiAnalysisCard
-                    analysis={latestAiAnalysis}
-                    showBookingButton={false}
-                  />
-                )}
+                <ExpertPreSessionBriefCard
+                  analysis={latestAiAnalysis}
+                  appointmentReason={appointment?.reasonSymptoms}
+                  loading={loading}
+                />
               </div>
 
               {/* CỘT PHẢI (7 cols): PHIẾU TƯ VẤN, ĐỀ XUẤT KHÁM SÂU, DASS-21 & MOOD LOG */}
@@ -331,6 +331,7 @@ function AdminStudentConsultDetailDrawerContent({ appointment, onClose }) {
           checkupId={checkup.id}
         />
       )}
-    </div>
+    </div>,
+    document.body
   );
 }

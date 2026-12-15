@@ -9,7 +9,6 @@ import {
   FileChartColumn,
   Bell,
   Users,
-  FolderTree,
   CalendarRange,
   CalendarCheck,
 } from "lucide-react";
@@ -41,7 +40,6 @@ export const navigation = {
     { to: "/shifts", label: "Quản lý lịch trực & ca", icon: CalendarRange },
     { to: "/health-knowledge", label: "Cẩm nang sức khỏe tinh thần", icon: BookOpen },
     { to: "/admin/accounts", label: "Quản lý tài khoản", icon: Users },
-    { to: "/admin/catalogs", label: "Danh mục dùng chung", icon: FolderTree },
     { to: "/admin/reports", label: "Thống kê & báo cáo", icon: FileChartColumn },
     { to: "/admin/notifications", label: "Thông báo & Cẩm nang", icon: Bell },
   ],

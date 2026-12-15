@@ -203,7 +203,7 @@ export default function AdminAppointmentsPage() {
   }, [appointments]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <div className="w-full max-w-[1440px] mx-auto space-y-5">
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       {/* HEADER */}
@@ -229,35 +229,55 @@ export default function AdminAppointmentsPage() {
       </div>
 
       {/* 4 THẺ TỔNG HỢP NHANH */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Tổng lịch hẹn
-          </p>
-          <p className="text-xl font-bold text-slate-900 mt-0.5">{stats.total}</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-blue-500 bg-gradient-to-br from-white via-white to-blue-50/70 p-4 shadow-card hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Tổng lịch hẹn
+            </p>
+            <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{stats.total}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-blue-100/80 text-blue-600 flex items-center justify-center shrink-0">
+            <CalendarCheck className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Đang xác nhận
-          </p>
-          <p className="text-xl font-bold text-blue-600 mt-0.5">{stats.confirmed}</p>
+        <div className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-indigo-500 bg-gradient-to-br from-white via-white to-indigo-50/70 p-4 shadow-card hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Đã xác nhận
+            </p>
+            <p className="text-2xl font-bold text-indigo-600 mt-1 tabular-nums">{stats.confirmed}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-indigo-100/80 text-indigo-600 flex items-center justify-center shrink-0">
+            <CalendarClock className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Đã hoàn tất
-          </p>
-          <p className="text-xl font-bold text-emerald-600 mt-0.5">{stats.completed}</p>
+        <div className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50/70 p-4 shadow-card hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Đã hoàn tất
+            </p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">{stats.completed}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center shrink-0">
+            <CheckCheck className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Đã hủy / Vắng mặt
-          </p>
-          <p className="text-xl font-bold text-rose-600 mt-0.5">{stats.issue}</p>
+        <div className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50/70 p-4 shadow-card hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Đã hủy / Vắng mặt
+            </p>
+            <p className="text-2xl font-bold text-rose-600 mt-1 tabular-nums">{stats.issue}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-100/80 text-rose-600 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
       {/* THANH BỘ LỌC 6 TRƯỜNG */}
-      <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs space-y-3">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-card space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
           {/* 1. Keyword */}
           <div className="relative lg:col-span-2">
@@ -340,10 +360,10 @@ export default function AdminAppointmentsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => updateFilter("status", tab.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors ${
                   filters.status === tab.id
-                    ? "bg-slate-900 text-white font-semibold"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-blue-600 text-white font-semibold shadow-sm"
+                    : "bg-slate-50 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {tab.label}
@@ -363,7 +383,7 @@ export default function AdminAppointmentsPage() {
       </div>
 
       {/* BẢNG DANH SÁCH LỊCH HẸN */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
         {loading ? (
           <div className="p-14 text-center text-xs text-slate-500">
             Đang tải danh sách lịch hẹn...
@@ -392,14 +412,14 @@ export default function AdminAppointmentsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="bg-[#F1F5F9] border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3">Mã lịch</th>
                   <th className="px-4 py-3">Sinh viên</th>
                   <th className="px-4 py-3">Khoa / Lớp</th>
                   <th className="px-4 py-3">Chuyên gia tâm lý</th>
-                  <th className="px-4 py-3">Thời gian (30p)</th>
+                  <th className="px-4 py-3">Thời gian</th>
                   <th className="px-4 py-3">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
@@ -408,34 +428,50 @@ export default function AdminAppointmentsPage() {
                 {appointments.map((item) => {
                   const canAdjust = isUpcomingConfirmedAppointment(item);
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 font-mono font-bold text-blue-700 whitespace-nowrap">
+                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-xs font-bold text-blue-700 whitespace-nowrap tabular-nums">
                         {item.appointmentCode || `#${item.id}`}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">
-                          {item.studentName || "Sinh viên"}
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {item.studentName || "Sinh viên"}
+                          </span>
+                          {Boolean(item?.hasRiskFlag) && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0"
+                              title={
+                                Array.isArray(item?.latestRiskFlags) &&
+                                item.latestRiskFlags.length > 0
+                                  ? item.latestRiskFlags.join(" • ")
+                                  : "Sinh viên có dấu hiệu rủi ro cần ưu tiên theo dõi"
+                              }
+                            >
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              <span>Cảnh báo rủi ro</span>
+                            </span>
+                          )}
                         </div>
-                        <div className="font-mono text-[11px] text-slate-500">
+                        <div className="font-mono text-xs text-slate-500 tabular-nums mt-0.5">
                           {item.studentCode || "—"}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        <div>{item.facultyName || "—"}</div>
+                      <td className="px-4 py-3.5 text-slate-700">
+                        <div className="text-sm">{item.facultyName || "—"}</div>
                         {item.className && (
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-xs text-slate-500 mt-0.5">
                             {item.className}
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-800">
+                      <td className="px-4 py-3.5 text-sm font-medium text-slate-800">
                         {item.doctorName || "Chuyên gia tâm lý"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="font-semibold text-slate-800">
+                      <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">
+                        <div className="text-sm font-semibold text-slate-800">
                           {formatDay(item.shiftDate || item.shift_date)}
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-500 mt-0.5">
                           {timeLabel(item.startTime || item.start_time)} –{" "}
                           {timeLabel(item.endTime || item.end_time)}
                         </div>
@@ -480,7 +516,7 @@ export default function AdminAppointmentsPage() {
                           <button
                             type="button"
                             onClick={() => setDrawerAppointment(item)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/70 hover:text-blue-700 rounded-lg transition-all duration-200"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Xem hồ sơ SV</span>

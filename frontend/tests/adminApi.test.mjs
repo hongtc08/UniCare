@@ -137,3 +137,17 @@ test("importStudentsExcel sends FormData with file field to /admin/users/import-
   assert.equal(res.successCount, 2);
   assert.equal(res.errorCount, 1);
 });
+
+test("ExpertPreSessionBriefCard source satisfies Contract C+ and null-safe rules", async () => {
+  const source = await readFile(
+    new URL("../src/components/mental-health/ExpertPreSessionBriefCard.jsx", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /AI Pre-session Brief — Tóm tắt trước buổi tư vấn/);
+  assert.match(source, /Chỉ mang tính sàng lọc tham khảo, không thay thế chẩn đoán y khoa\./);
+  assert.match(source, /riskFlags/);
+  assert.match(source, /expertBrief/);
+  assert.match(source, /suggestedQuestions/);
+  assert.match(source, /appointmentReason/);
+  assert.doesNotMatch(source, /Bác sĩ|BS\.|Đa khoa|Phiếu khám/);
+});
