@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Calendar,
@@ -163,9 +164,9 @@ function AdminAppointmentActionModalContent({
   const room = appointment.room || "Phòng tư vấn tâm lý";
   const shiftType = appointment.shiftType || appointment.shift_type || "TU_VAN_TAM_LY";
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+      className="fixed inset-0 !m-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-appt-action-title"
@@ -373,6 +374,7 @@ function AdminAppointmentActionModalContent({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

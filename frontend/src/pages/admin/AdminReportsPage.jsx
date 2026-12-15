@@ -26,13 +26,68 @@ import Toast from "../../components/common/Toast";
 import "../Dashboard.css";
 
 const KPI_CONFIG = [
-  { key: "totalStudents", label: "Tổng sinh viên", Icon: Users, hint: "Trong phạm vi đã chọn" },
-  { key: "totalDass21Tests", label: "Lượt đánh giá DASS-21", Icon: Activity, hint: "Số lượt làm bài trong kỳ" },
-  { key: "highRiskStudentCount", label: "Mức Nặng / Rất nặng", Icon: TriangleAlert, tone: "risk", hint: "Sinh viên cần quan tâm" },
-  { key: "totalAppointments", label: "Tổng lịch hẹn", Icon: CalendarDays },
-  { key: "noShowRate", label: "Tỷ lệ vắng mặt", Icon: Clock3, tone: "warning", percent: true },
-  { key: "totalSpecialistReferrals", label: "Đề xuất khám sâu", Icon: FilePlus2, hint: "Phiếu khám chuyên khoa" },
-  { key: "insuranceCoverageRate", label: "Tỷ lệ phủ BHYT", Icon: ShieldCheck, tone: "covered", percent: true },
+  {
+    key: "totalStudents",
+    label: "Tổng sinh viên",
+    Icon: Users,
+    hint: "Trong phạm vi đã chọn",
+    cardClass: "border-t-blue-500 bg-gradient-to-br from-white via-white to-blue-50/70",
+    iconClass: "bg-blue-100/80 text-blue-600",
+    valueClass: "text-slate-900",
+  },
+  {
+    key: "totalDass21Tests",
+    label: "Lượt đánh giá DASS-21",
+    Icon: Activity,
+    hint: "Số lượt làm bài trong kỳ",
+    cardClass: "border-t-indigo-500 bg-gradient-to-br from-white via-white to-indigo-50/70",
+    iconClass: "bg-indigo-100/80 text-indigo-600",
+    valueClass: "text-indigo-700",
+  },
+  {
+    key: "highRiskStudentCount",
+    label: "Mức Nặng / Rất nặng",
+    Icon: TriangleAlert,
+    hint: "Sinh viên cần quan tâm",
+    cardClass: "border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50/70",
+    iconClass: "bg-rose-100/80 text-rose-600",
+    valueClass: "text-rose-600",
+  },
+  {
+    key: "totalAppointments",
+    label: "Tổng lịch hẹn",
+    Icon: CalendarDays,
+    cardClass: "border-t-sky-500 bg-gradient-to-br from-white via-white to-sky-50/70",
+    iconClass: "bg-sky-100/80 text-sky-600",
+    valueClass: "text-slate-900",
+  },
+  {
+    key: "noShowRate",
+    label: "Tỷ lệ vắng mặt",
+    Icon: Clock3,
+    percent: true,
+    cardClass: "border-t-amber-500 bg-gradient-to-br from-white via-white to-amber-50/70",
+    iconClass: "bg-amber-100/80 text-amber-600",
+    valueClass: "text-amber-700",
+  },
+  {
+    key: "totalSpecialistReferrals",
+    label: "Đề xuất khám sâu",
+    Icon: FilePlus2,
+    hint: "Phiếu khám chuyên khoa",
+    cardClass: "border-t-purple-500 bg-gradient-to-br from-white via-white to-purple-50/70",
+    iconClass: "bg-purple-100/80 text-purple-600",
+    valueClass: "text-purple-700",
+  },
+  {
+    key: "insuranceCoverageRate",
+    label: "Tỷ lệ phủ BHYT",
+    Icon: ShieldCheck,
+    percent: true,
+    cardClass: "border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50/70",
+    iconClass: "bg-emerald-100/80 text-emerald-600",
+    valueClass: "text-emerald-700",
+  },
 ];
 
 const numberFormatter = new Intl.NumberFormat("vi-VN");
@@ -60,21 +115,28 @@ function ReportKpis({ report }) {
   };
 
   return (
-    <dl className="report-kpis">
-      {KPI_CONFIG.map(({ key, label, Icon, tone, percent, hint }) => {
+    <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {KPI_CONFIG.map(({ key, label, Icon, percent, hint, cardClass, iconClass, valueClass }) => {
         const value = summary[key];
         return (
-          <div key={key} data-tone={tone}>
-            <dt>
-              <Icon size={17} aria-hidden="true" />
-              {label}
-            </dt>
-            <dd>
-              {value == null
-                ? "—"
-                : `${numberFormatter.format(value)}${percent ? "%" : ""}`}
-            </dd>
-            <dd className="report-kpi-hint">{hint ?? dynamicHints[key]}</dd>
+          <div
+            key={key}
+            className={`rounded-2xl border border-slate-200/90 border-t-[3px] p-4 shadow-card hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-start gap-3.5 ${cardClass}`}
+          >
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconClass}`}>
+              <Icon className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <dt className="text-xs font-medium text-slate-600 truncate">{label}</dt>
+              <dd className={`text-2xl font-bold tabular-nums leading-tight mt-1 ${valueClass}`}>
+                {value == null
+                  ? "—"
+                  : `${numberFormatter.format(value)}${percent ? "%" : ""}`}
+              </dd>
+              <dd className="text-xs text-slate-500 mt-1 truncate">
+                {hint ?? dynamicHints[key]}
+              </dd>
+            </div>
           </div>
         );
       })}
@@ -168,49 +230,54 @@ export default function AdminReportsPage() {
   }
 
   return (
-    <section className="reports-page max-w-7xl mx-auto px-4 sm:px-6 py-4" aria-labelledby="reports-title">
+    <section className="w-full max-w-[1440px] mx-auto space-y-5" aria-labelledby="reports-title">
       <Toast toast={toast} onClose={() => setToast(null)} />
 
-      <header className="report-heading">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 id="reports-title">Thống kê &amp; Báo cáo Tổng hợp (Phòng CTSV)</h1>
+          <h1 id="reports-title" className="text-2xl font-bold text-slate-900 tracking-tight">
+            Thống kê &amp; Báo cáo Tổng hợp (Phòng CTSV)
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Theo dõi rủi ro tâm lý DASS-21, đề xuất khám chuyên sâu, hiệu suất lịch tư vấn và độ phủ BHYT.
           </p>
         </div>
 
-        <div className="report-export-actions">
-          {[
-            ["excel", "Xuất Excel (.xlsx)"],
-            ["pdf", "Xuất PDF (.pdf)"],
-          ].map(([format, label]) => (
-            <button
-              key={format}
-              type="button"
-              className="button secondary"
-              disabled={loading || Boolean(error || exporting)}
-              onClick={() => handleExport(format)}
-            >
-              <FileDown size={16} aria-hidden="true" />
-              <span>{exporting === format ? "Đang xuất…" : label}</span>
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            disabled={loading || Boolean(error || exporting)}
+            onClick={() => handleExport("excel")}
+            className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200 rounded-xl transition-all duration-200 disabled:opacity-50"
+          >
+            <FileDown className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+            <span>{exporting === "excel" ? "Đang xuất…" : "Xuất Excel (.xlsx)"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={loading || Boolean(error || exporting)}
+            onClick={() => handleExport("pdf")}
+            className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-cta transition-all duration-200 disabled:opacity-50"
+          >
+            <FileDown className="w-4 h-4" aria-hidden="true" />
+            <span>{exporting === "pdf" ? "Đang xuất…" : "Xuất PDF (.pdf)"}</span>
+          </button>
         </div>
       </header>
 
       <ReportFiltersBar filters={filters} onChange={setFilters} faculties={faculties} />
 
       {loading ? (
-        <div className="report-card py-14 text-center text-sm text-slate-500" role="status">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card py-14 text-center text-sm text-slate-500" role="status">
           Đang tổng hợp số liệu 4 báo cáo…
         </div>
       ) : error ? (
-        <div className="report-card py-10 text-center space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card py-10 text-center space-y-3">
           <p role="alert" className="text-sm font-semibold text-rose-700">
             {error}
           </p>
           <button
-            className="button secondary mx-auto inline-flex items-center gap-1.5"
+            className="h-10 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl mx-auto inline-flex items-center gap-1.5"
             onClick={reload}
             type="button"
           >
@@ -222,7 +289,7 @@ export default function AdminReportsPage() {
         <>
           <ReportKpis report={data} />
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
             <Dass21RiskReportCard distribution={data?.dass21Distribution}
               highRiskStudents={data?.dass21Distribution?.highRiskStudents ?? data?.highRiskStudents} />
             <SpecialistReferralReportCard referrals={data?.specialistReferrals} />

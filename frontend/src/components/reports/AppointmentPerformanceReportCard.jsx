@@ -14,32 +14,34 @@ export default function AppointmentPerformanceReportCard({ performance = {} }) {
   const noShowRate = noShowSegment?.rate ?? 0;
 
   return (
-    <section className="report-card" aria-labelledby="appointment-perf-title">
-      <header className="w-full">
-        <div className="flex items-center gap-2">
-          <span className="p-2 rounded-lg bg-blue-50 text-blue-700">
-            <CalendarCheck2 className="w-4 h-4" />
-          </span>
+    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden" aria-labelledby="appointment-perf-title">
+      <header className="px-6 py-4 bg-blue-50/70 border-b border-blue-100 rounded-t-2xl flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-white border border-blue-100 text-blue-600 shadow-xs flex items-center justify-center shrink-0">
+            <CalendarCheck2 className="w-5 h-5" />
+          </div>
           <div>
-            <h2 id="appointment-perf-title">Hiệu suất lịch hẹn &amp; Vắng mặt</h2>
-            <p className="text-xs text-slate-500">
+            <h2 id="appointment-perf-title" className="text-[15px] font-bold text-blue-950">Hiệu suất lịch hẹn &amp; Vắng mặt</h2>
+            <p className="text-xs text-slate-600 mt-0.5">
               Phân bố trạng thái lịch tư vấn tâm lý trong kỳ
             </p>
           </div>
         </div>
 
-        <div className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 flex items-center gap-2">
+        <div className="px-3.5 py-1.5 rounded-xl bg-white border border-rose-200 flex items-center gap-2 shadow-2xs">
           <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
           <div>
-            <span className="text-[11px] font-semibold text-rose-700 block">
-              Tỷ lệ Vắng mặt (No-Show)
+            <span className="text-xs font-medium text-rose-700 block">
+              Tỷ lệ Vắng mặt
             </span>
-            <strong className="text-base font-bold text-rose-800">
+            <strong className="text-base font-bold text-rose-800 tabular-nums">
               {noShowRate.toLocaleString("vi-VN")}%
             </strong>
           </div>
         </div>
       </header>
+
+      <div className="p-6">
 
       {total === 0 ? (
         <div className="w-full py-6 flex flex-col items-center justify-center gap-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">
@@ -173,6 +175,7 @@ export default function AppointmentPerformanceReportCard({ performance = {} }) {
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

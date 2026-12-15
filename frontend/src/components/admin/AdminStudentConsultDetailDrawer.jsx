@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   User,
@@ -112,9 +113,9 @@ function AdminStudentConsultDetailDrawerContent({ appointment, onClose }) {
     studentEmail: appointment.studentEmail || checkup?.studentEmail || "",
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs"
+      className="fixed inset-0 !m-0 z-[9999] flex justify-end bg-slate-900/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-drawer-title"
@@ -331,6 +332,7 @@ function AdminStudentConsultDetailDrawerContent({ appointment, onClose }) {
           checkupId={checkup.id}
         />
       )}
-    </div>
+    </div>,
+    document.body
   );
 }
