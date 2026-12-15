@@ -1,5 +1,4 @@
 import {
-  Clock,
   MapPin,
   User,
   Users,
@@ -25,59 +24,75 @@ function SessionGroupCard({ group, onSessionClick }) {
       : 0;
 
   const cardTheme = isFull
-    ? "bg-gradient-to-br from-white to-orange-50/80 border border-[#FED7AA] border-l-4 border-l-[#F97316] hover:border-orange-300"
+    ? "bg-gradient-to-br from-orange-100/75 via-orange-50/80 to-amber-50/90 border border-orange-300/70 hover:border-orange-400"
     : isAfternoon
-      ? "bg-gradient-to-br from-white to-blue-50/70 border border-blue-200/90 border-l-4 border-l-[#3B82F6] hover:border-blue-300"
-      : "bg-gradient-to-br from-white to-emerald-50/70 border border-[#BBF7D0] border-l-4 border-l-[#10B981] hover:border-emerald-300";
+      ? "bg-gradient-to-br from-blue-100/75 via-blue-50/80 to-indigo-50/90 border border-blue-300/70 hover:border-blue-400"
+      : "bg-gradient-to-br from-emerald-100/75 via-emerald-50/80 to-teal-50/90 border border-emerald-300/70 hover:border-emerald-400";
+
+  const pillText = isFull
+    ? "text-orange-800"
+    : isAfternoon
+      ? "text-blue-800"
+      : "text-emerald-800";
+
+  const statusDot = isFull
+    ? "bg-orange-500 ring-2 ring-orange-100"
+    : isAfternoon
+      ? "bg-blue-600 ring-2 ring-blue-100"
+      : "bg-emerald-600 ring-2 ring-emerald-100";
 
   const barGradient = isFull
-    ? "bg-gradient-to-r from-amber-400 to-orange-500"
+    ? "bg-gradient-to-r from-amber-500 to-orange-600"
     : isAfternoon
-      ? "bg-gradient-to-r from-blue-400 to-indigo-500"
-      : "bg-gradient-to-r from-emerald-400 to-teal-500";
+      ? "bg-blue-600"
+      : "bg-emerald-600";
 
   const countColor = isFull
     ? "text-orange-700"
     : isAfternoon
-      ? "text-blue-700"
-      : "text-emerald-700";
+      ? "text-blue-600"
+      : "text-emerald-600";
 
   return (
     <div
       onClick={() => onSessionClick && onSessionClick(group)}
-      className={`relative min-h-[124px] p-3.5 rounded-xl ${cardTheme} flex flex-col justify-between transition-all duration-200 cursor-pointer shadow-xs hover:shadow-md hover:-translate-y-0.5 select-none overflow-hidden`}
+      className={`relative min-h-[120px] p-3 rounded-xl ${cardTheme} flex flex-col justify-between transition-all duration-200 cursor-pointer shadow-xs hover:shadow-md hover:-translate-y-0.5 select-none overflow-hidden`}
     >
-      <div>
-        <div className="flex items-center justify-between gap-1.5 mb-1.5">
-          <div className="flex items-center gap-1 text-xs font-semibold text-slate-700 whitespace-nowrap tabular-nums">
-            <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span>
-              {isAfternoon ? "13:00 – 17:00" : "07:30 – 11:30"}
-            </span>
-          </div>
+      <div className="min-w-0">
+        {/* Time Pill + Status Dot */}
+        <div className="mb-2">
+          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/95 shadow-xs border border-slate-200/70 text-xs font-semibold whitespace-nowrap tabular-nums ${pillText}`}>
+            <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
+            <span>{isAfternoon ? "13:00 – 17:00" : "07:30 – 11:30"}</span>
+          </span>
         </div>
 
-        {/* Tên Chuyên gia tâm lý */}
-        <div className="flex items-start gap-1.5 mb-1">
-          <User className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-          <h4 className="text-sm font-bold text-slate-900 leading-snug whitespace-normal break-words">
+        {/* Tên Chuyên gia tâm lý — 1 dòng gọn gàng */}
+        <div className="flex items-center gap-1.5 mb-1 min-w-0">
+          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <h4
+            title={group.doctorName}
+            className="text-sm font-bold text-slate-900 leading-snug whitespace-nowrap truncate"
+          >
             {group.doctorName}
           </h4>
         </div>
 
-        {/* Phòng tư vấn */}
+        {/* Phòng tư vấn — 1 dòng truncate + title hover */}
         {group.roomLabel && (
-          <div className="flex items-start gap-1.5 text-xs text-slate-600 mb-2 whitespace-normal break-words">
-            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-            <span className="leading-snug">{group.roomLabel}</span>
+          <div className="flex items-center gap-1.5 text-xs text-slate-600 mb-2 min-w-0">
+            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span title={group.roomLabel} className="truncate">
+              {group.roomLabel}
+            </span>
           </div>
         )}
       </div>
 
       {/* Tổng hợp khung 30 phút trong buổi */}
       <div className="pt-2 border-t border-slate-200/60 mt-auto">
-        <div className="flex items-center justify-between gap-1 text-[13px] mb-1.5">
-          <div className="flex items-center gap-1 text-xs font-medium text-slate-500 whitespace-nowrap">
+        <div className="flex items-center justify-between gap-1 text-xs mb-1.5 tabular-nums">
+          <div className="flex items-center gap-1 font-medium text-slate-500 whitespace-nowrap">
             <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span>Đã đặt</span>
           </div>
@@ -87,7 +102,7 @@ function SessionGroupCard({ group, onSessionClick }) {
                 Đã đầy
               </span>
             )}
-            <span className={`font-bold tabular-nums whitespace-nowrap ${countColor}`}>
+            <span className={`font-bold whitespace-nowrap ${countColor}`}>
               {group.bookedShiftCount}/{group.totalSlotsCount}
             </span>
           </div>
@@ -120,7 +135,7 @@ export default function ShiftCalendar({
   const sessionGroups = groupShiftsBySession(shifts);
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
       {isLoading ? (
         <div className="p-6 grid grid-cols-7 gap-3 animate-pulse">
           {Array.from({ length: 14 }).map((_, idx) => (
@@ -128,10 +143,10 @@ export default function ShiftCalendar({
           ))}
         </div>
       ) : (
-      <div className="w-full overflow-x-auto">
-        <div className="min-w-[980px] grid grid-cols-[108px_repeat(7,minmax(0,1fr))]">
+      <div className="w-full overflow-x-auto rounded-2xl">
+        <div className="min-w-[1120px] grid grid-cols-[112px_repeat(7,minmax(140px,1fr))]">
           {/* 1. HÀNG HEADER NGÀY */}
-          <div className="sticky left-0 z-20 bg-[#F1F5F9] border-r border-b border-slate-200 p-3 text-center flex flex-col items-center justify-center shadow-[4px_0_8px_-2px_rgba(0,0,0,0.04)]">
+          <div className="sticky left-0 z-20 bg-slate-100/95 backdrop-blur-xs border-r border-b border-slate-200 p-3 text-center flex flex-col items-center justify-center shadow-[4px_0_8px_-2px_rgba(0,0,0,0.04)]">
             <span className="text-xs uppercase tracking-wider font-bold text-slate-500 whitespace-nowrap">
               Buổi trực
             </span>
@@ -169,7 +184,7 @@ export default function ShiftCalendar({
             <span className="text-sm font-semibold text-slate-800">07:30</span>
             <span className="text-xs text-slate-400 my-0.5">đến</span>
             <span className="text-sm font-semibold text-slate-800">11:30</span>
-            <span className="mt-2 text-xs font-semibold text-blue-700 bg-blue-100/90 px-2 py-0.5 rounded-md whitespace-nowrap">
+            <span className="mt-2 text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md whitespace-nowrap">
               Ca Sáng
             </span>
           </div>
@@ -183,7 +198,7 @@ export default function ShiftCalendar({
               <div
                 key={`morning-${day.date}`}
                 className={`p-2.5 border-r border-b border-slate-200 last:border-r-0 flex flex-col gap-2 min-h-[190px] ${
-                  day.isToday ? "bg-blue-50/50" : "bg-white"
+                  day.isToday ? "bg-blue-50/35" : "bg-white"
                 }`}
               >
                 {morningGroups.map((group) => (
@@ -220,14 +235,14 @@ export default function ShiftCalendar({
           })}
 
           {/* 3. KHỐI 2: KHOẢNG NGHỈ TRƯA (11:30 - 13:00) */}
-          <div className="sticky left-0 z-10 bg-slate-100 border-r border-b border-dashed border-slate-200 p-2.5 flex flex-col items-center justify-center text-center shadow-[4px_0_8px_-2px_rgba(0,0,0,0.06)]">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+          <div className="sticky left-0 z-10 bg-amber-50/80 border-r border-y border-amber-100/80 p-2.5 flex flex-col items-center justify-center text-center shadow-[4px_0_8px_-2px_rgba(0,0,0,0.04)]">
+            <span className="text-xs font-semibold text-amber-700/90 whitespace-nowrap tabular-nums">
               11:30 - 13:00
             </span>
           </div>
 
-          <div className="col-span-7 p-2.5 bg-slate-100/70 border-b border-dashed border-slate-200 flex items-center justify-center gap-2 text-xs font-medium text-slate-500 italic">
-            <Coffee className="w-4 h-4 text-slate-400 shrink-0" />
+          <div className="col-span-7 p-2.5 bg-amber-50/60 border-y border-amber-100/80 flex items-center justify-center gap-2 text-xs font-medium text-amber-700/90">
+            <Coffee className="w-4 h-4 text-amber-600/80 shrink-0" />
             <span>Khoảng nghỉ trưa (Không tiếp nhận lịch tư vấn)</span>
           </div>
 
@@ -236,7 +251,7 @@ export default function ShiftCalendar({
             <span className="text-sm font-semibold text-slate-800">13:00</span>
             <span className="text-xs text-slate-400 my-0.5">đến</span>
             <span className="text-sm font-semibold text-slate-800">17:00</span>
-            <span className="mt-2 text-xs font-semibold text-amber-700 bg-amber-100/90 px-2 py-0.5 rounded-md whitespace-nowrap">
+            <span className="mt-2 text-xs font-semibold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-md whitespace-nowrap">
               Ca Chiều
             </span>
           </div>
@@ -250,7 +265,7 @@ export default function ShiftCalendar({
               <div
                 key={`afternoon-${day.date}`}
                 className={`p-2.5 border-r border-slate-200 last:border-r-0 flex flex-col gap-2 min-h-[190px] ${
-                  day.isToday ? "bg-blue-50/50" : "bg-white"
+                  day.isToday ? "bg-blue-50/35" : "bg-white"
                 }`}
               >
                 {afternoonGroups.map((group) => (
