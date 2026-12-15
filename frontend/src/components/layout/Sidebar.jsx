@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { Heart, Menu, Phone, X } from "lucide-react";
+import { Heart, Menu, X } from "lucide-react";
 import { navigation } from "../../config/navigation";
 import { useAuth } from "../../hooks/useAuth";
 import { ROLE_LABELS } from "../../config/roles";
@@ -60,14 +60,6 @@ export default function Sidebar({
           </NavLink>
         ))}
       </nav>
-      <a className="sidebar-footer" href="tel:115" aria-label="Gọi cấp cứu y tế 115" title="Gọi cấp cứu y tế 115">
-        <Phone size={21} aria-hidden="true" />
-        <div className="sidebar-label">
-          <strong>Cần hỗ trợ?</strong>
-          <p>Cấp cứu y tế</p>
-          <span className="sidebar-emergency-number">Gọi 115</span>
-        </div>
-      </a>
     </aside>
   );
 }

@@ -90,14 +90,6 @@ export default function App() {
                 <Route path="/admin/notifications" element={<AdminNotificationsAndHandbooks />} />
                 <Route path="/admin/settings" element={<UpcomingFeature />} />
                 <Route path="/admin/accounts" element={<Accounts />} />
-                <Route
-                  path="/admin/catalogs"
-                  element={<Navigate to="/admin/catalogs/faculties" replace />}
-                />
-                <Route
-                  path="/admin/catalogs/:resource"
-                  element={<Catalogs />}
-                />
               </Route>
             </Route>
           </Route>
