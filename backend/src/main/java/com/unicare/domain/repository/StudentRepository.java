@@ -45,4 +45,12 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
            "LOWER(c.className) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
            "ORDER BY s.studentCode ASC")
     List<Student> searchStudentsByKeyword(@Param("keyword") String keyword);
+
+    @Query("SELECT f.id, f.facultyName, COUNT(s) " +
+           "FROM Student s " +
+           "LEFT JOIN s.academicClass c " +
+           "LEFT JOIN c.faculty f " +
+           "WHERE (:facultyId IS NULL OR f.id = :facultyId) " +
+           "GROUP BY f.id, f.facultyName")
+    List<Object[]> countStudentsGroupedByFaculty(@Param("facultyId") Integer facultyId);
 }

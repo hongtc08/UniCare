@@ -46,4 +46,17 @@ public interface Dass21ResultRepository extends JpaRepository<Dass21Result, Long
             @Param("startTime") OffsetDateTime startTime,
             @Param("endTime") OffsetDateTime endTime
     );
+
+    @Query("SELECT d FROM Dass21Result d " +
+           "JOIN FETCH d.student s " +
+           "LEFT JOIN FETCH s.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
+           "WHERE d.testDate >= :startTime " +
+           "AND d.testDate < :endTime " +
+           "AND (:facultyId IS NULL OR f.id = :facultyId)")
+    List<Dass21Result> findForDashboardReport(
+            @Param("startTime") OffsetDateTime startTime,
+            @Param("endTime") OffsetDateTime endTime,
+            @Param("facultyId") Integer facultyId
+    );
 }
