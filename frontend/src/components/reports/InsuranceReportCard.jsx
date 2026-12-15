@@ -1,3 +1,5 @@
+import { insuranceCoverageByFaculty } from "../../utils/reportMetrics";
+
 export default function InsuranceReportCard({ stats, rate }) {
   const validRate = Number.isFinite(rate);
   const categories = [
@@ -19,9 +21,10 @@ export default function InsuranceReportCard({ stats, rate }) {
     {stats?.undeclaredCount != null && <p className="report-insurance-undeclared">{stats.undeclaredCount} sinh viên chưa khai báo BHYT</p>}
     {stats?.byFaculty?.length ? <div className="report-table-wrap"><table className="report-table">
       <caption>Tình trạng BHYT theo khoa</caption>
-      <thead><tr><th scope="col">Khoa</th><th scope="col">Tổng sinh viên</th><th scope="col">Đã khai báo</th><th scope="col">Sắp hết hạn (&lt; 30 ngày)</th><th scope="col">Đã hết hạn</th></tr></thead>
+      <thead><tr><th scope="col">Khoa</th><th scope="col">Tổng sinh viên</th><th scope="col">Đã khai báo</th><th scope="col">Tỷ lệ phủ</th><th scope="col">Sắp hết hạn (&lt; 30 ngày)</th><th scope="col">Đã hết hạn</th></tr></thead>
       <tbody>{stats.byFaculty.map((row) => <tr key={row.facultyId}><th scope="row">{row.facultyName}</th>
         <td>{row.totalStudents ?? "—"}</td><td>{row.declaredCount ?? "—"}</td>
+        <td>{insuranceCoverageByFaculty(row) == null ? "—" : `${insuranceCoverageByFaculty(row).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`}</td>
         <td>{row.expiringSoonCount ?? "—"}</td><td>{row.expiredCount ?? "—"}</td>
       </tr>)}</tbody>
     </table></div> : <p>Chưa có số liệu theo khoa.</p>}

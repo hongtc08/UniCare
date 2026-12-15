@@ -137,4 +137,20 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "WHERE UPPER(a.status) = 'CONFIRMED' " +
            "AND s.shiftDate <= :maxDate")
     List<Appointment> findConfirmedUpToDateWithDetails(@Param("maxDate") LocalDate maxDate);
+
+    @Query("SELECT UPPER(a.status), COUNT(a) " +
+           "FROM Appointment a " +
+           "JOIN a.shift s " +
+           "JOIN a.student std " +
+           "LEFT JOIN std.academicClass ac " +
+           "LEFT JOIN ac.faculty f " +
+           "WHERE s.shiftDate >= :startDate " +
+           "AND s.shiftDate < :endDate " +
+           "AND (:facultyId IS NULL OR f.id = :facultyId) " +
+           "GROUP BY UPPER(a.status)")
+    List<Object[]> countStatusForDashboardReport(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("facultyId") Integer facultyId
+    );
 }

@@ -454,11 +454,32 @@ class Dass21ServiceImplTest {
                 "24520579", null, LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 10)))
                 .isInstanceOf(BadRequestException.class);
 
-        // Chi tiết theo ID
+        // Chi tiết theo ID: Sinh viên không được thấy expertBrief/riskFlags/suggestedQuestions; Chuyên gia & CTSV thấy đầy đủ
+        older.setAiAnalysis(com.unicare.domain.entity.Dass21AiAnalysis.builder()
+                .id(55L)
+                .dass21Result(older)
+                .overview("Tổng quan")
+                .emotionalTrend("Xu hướng")
+                .selfCareAdvice("Lời khuyên")
+                .recommendationLevel("RECOMMENDED")
+                .isFallback(false)
+                .expertBrief("[\"Tóm tắt chuyên môn\"]")
+                .riskFlags("[\"Cờ rủi ro mẫu\"]")
+                .suggestedQuestions("[\"Câu hỏi gợi mở?\"]")
+                .build());
         when(dass21ResultRepository.findByIdWithStudent(101L)).thenReturn(Optional.of(older));
         Dass21ResultResponse detail = dass21Service.getMyResultById(101L, "24520579");
         assertThat(detail.getId()).isEqualTo(101L);
         assertThat(detail.getOverallLevel()).isEqualTo("Vừa");
+        assertThat(detail.getAiAnalysis().getExpertBrief()).isNull();
+        assertThat(detail.getAiAnalysis().getRiskFlags()).isNull();
+        assertThat(detail.getAiAnalysis().getSuggestedQuestions()).isNull();
+
+        when(userRepository.findByUsername("CG001")).thenReturn(Optional.of(doctorUser));
+        Dass21ResultResponse doctorDetail = dass21Service.getMyResultById(101L, "CG001");
+        assertThat(doctorDetail.getAiAnalysis().getExpertBrief()).containsExactly("Tóm tắt chuyên môn");
+        assertThat(doctorDetail.getAiAnalysis().getRiskFlags()).containsExactly("Cờ rủi ro mẫu");
+        assertThat(doctorDetail.getAiAnalysis().getSuggestedQuestions()).containsExactly("Câu hỏi gợi mở?");
 
         // Phòng CTSV (BAN_QUAN_LY) xem lịch sử và chi tiết DASS-21 Read-only (bắt buộc studentId khi xem lịch sử)
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
@@ -467,7 +488,9 @@ class Dass21ServiceImplTest {
                 .isInstanceOf(BadRequestException.class);
         Dass21HistoryResponse adminHistory = dass21Service.getMyHistory("admin", 2L, null, null);
         assertThat(adminHistory.getTotalTests()).isEqualTo(2);
-        assertThat(dass21Service.getMyResultById(101L, "admin").getId()).isEqualTo(101L);
+        Dass21ResultResponse adminDetail = dass21Service.getMyResultById(101L, "admin");
+        assertThat(adminDetail.getId()).isEqualTo(101L);
+        assertThat(adminDetail.getAiAnalysis().getExpertBrief()).containsExactly("Tóm tắt chuyên môn");
         when(userRepository.findById(1L)).thenReturn(Optional.of(adminUser));
         assertThatThrownBy(() -> dass21Service.getMyHistory("admin", 1L, null, null))
                 .isInstanceOf(BadRequestException.class);

@@ -48,6 +48,15 @@ public class Dass21AiAnalysis {
     @Builder.Default
     private OffsetDateTime analyzedAt = OffsetDateTime.now(VIETNAM_ZONE);
 
+    @Column(name = "expert_brief", columnDefinition = "TEXT")
+    private String expertBrief;
+
+    @Column(name = "risk_flags", columnDefinition = "TEXT")
+    private String riskFlags;
+
+    @Column(name = "suggested_questions", columnDefinition = "TEXT")
+    private String suggestedQuestions;
+
     @PrePersist
     public void prePersist() {
         if (this.isFallback == null) {

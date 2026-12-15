@@ -208,10 +208,6 @@ textarea::placeholder {
 .is-collapsed .sidebar-link {
   justify-content: center;
 }
-.is-collapsed .sidebar-footer {
-  justify-content: center;
-  padding: 14px 0;
-}
 .app-header {
   position: sticky;
   top: 0;

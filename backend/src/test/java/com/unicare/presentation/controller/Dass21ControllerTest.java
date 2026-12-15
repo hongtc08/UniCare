@@ -281,6 +281,9 @@ class Dass21ControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.aiAnalysis.recommendationLevel").value("URGENT"))
-                .andExpect(jsonPath("$.data.aiAnalysis.isFallback").value(false));
+                .andExpect(jsonPath("$.data.aiAnalysis.isFallback").value(false))
+                .andExpect(jsonPath("$.data.aiAnalysis.expertBrief").doesNotExist())
+                .andExpect(jsonPath("$.data.aiAnalysis.riskFlags").doesNotExist())
+                .andExpect(jsonPath("$.data.aiAnalysis.suggestedQuestions").doesNotExist());
     }
 }
