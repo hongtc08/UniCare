@@ -9,7 +9,6 @@ import {
   FileChartColumn,
   Bell,
   Users,
-  FolderTree,
   CalendarRange,
   CalendarCheck,
 } from "lucide-react";

@@ -10,7 +10,6 @@ import Profile from "./pages/Profile";
 import MedicalList from "./pages/MedicalList";
 import Unauthorized from "./pages/Unauthorized";
 import Accounts from "./pages/admin/Accounts";
-import Catalogs from "./pages/admin/Catalogs";
 import ShiftManagement from "./pages/ShiftManagement";
 import StudentBooking from "./pages/appointments/StudentBooking";
 import MyAppointments from "./pages/appointments/MyAppointments";

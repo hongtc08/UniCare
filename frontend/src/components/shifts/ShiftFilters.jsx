@@ -2,8 +2,7 @@ import {
   Calendar as CalendarIcon, 
   ChevronLeft, 
   ChevronRight, 
-  UserRound, 
-  Stethoscope, 
+  UserRound,
   Building2, 
   RotateCcw,
   UserCheck
@@ -22,8 +21,6 @@ export default function ShiftFilters({
   onDateChange,
   selectedDoctor,
   onDoctorChange,
-  selectedService,
-  onServiceChange,
   selectedRoom,
   onRoomChange,
   doctors = [],

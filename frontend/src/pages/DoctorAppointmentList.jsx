@@ -4,7 +4,6 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Search,
   Filter,
   CheckCircle2,
@@ -572,7 +571,6 @@ export default function DoctorAppointmentList() {
                 const studentCode = item.studentCode || item.student_code || "";
                 const startTime = item.startTime || item.start_time;
                 const endTime = item.endTime || item.end_time;
-                const shiftType = item.shiftType || item.shift_type;
                 const initials = getInitials(studentName);
                 const isMorning =
                   item.shift_session === "MORNING" || isMorningShift(startTime);

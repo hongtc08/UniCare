@@ -1,4 +1,4 @@
-import { Activity, ShieldCheck, Brain } from "lucide-react";
+import { Activity, Brain } from "lucide-react";
 
 /**
  * Form Phiếu tư vấn tâm lý (v2.2).
@@ -19,23 +19,6 @@ export default function GeneralCheckupForm({
   const handleChange = (field, value) => {
     if (isReadOnly || !onChange) return;
     onChange(field, value);
-  };
-
-  const headerStyle = {
-    backgroundColor: "var(--service-psy-bg)",
-    borderColor: "var(--service-psy-border)",
-  };
-
-  const iconBoxStyle = {
-    backgroundColor: "#ffffff",
-    color: "var(--service-psy-text)",
-    border: "1px solid var(--service-psy-border)",
-  };
-
-  const psyBadgeStyle = {
-    backgroundColor: "var(--service-psy-bg)",
-    color: "var(--service-psy-text)",
-    borderColor: "var(--service-psy-border)",
   };
 
   return (

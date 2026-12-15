@@ -4,7 +4,6 @@ import {
   User,
   Users,
   Coffee,
-  Brain,
   Plus,
 } from "lucide-react";
 import { groupShiftsBySession } from "./shiftConfig";

@@ -89,15 +89,7 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
         setUnreadCount(0);
       });
 
-    const handleOpenNotification = (item) => {
-    handleMarkAsRead(item);
-    setSelectedNotification({ ...item, isRead: true });
-    onClose?.();
-  };
-
-  const selectedMeta = selectedNotification ? getNotificationMeta(selectedNotification) : null;
-
-  return () => {
+    return () => {
       active = false;
     };
   }, [isOpen]);
