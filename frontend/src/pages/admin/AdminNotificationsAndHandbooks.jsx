@@ -44,6 +44,25 @@ const TOPIC_LABEL_MAP = Object.fromEntries(
   HANDBOOK_TOPICS.map((item) => [item.value, item.label])
 );
 
+const BROADCAST_TOPIC_LABEL_MAP = {
+  BLOOD_DONATION: "Hiến máu nhân đạo",
+  EPIDEMIC_ALERT: "Cảnh báo dịch bệnh",
+  CAMPUS_CHECKUP: "Khám sức khỏe định kỳ",
+  HEALTH_CHECKUP: "Khám sức khỏe định kỳ",
+  MENTAL_HEALTH: "Sức khỏe tinh thần",
+  HEALTH_INSURANCE: "Bảo hiểm y tế",
+  VACCINATION: "Tiêm chủng phòng ngừa",
+  COUNSELING: "Tư vấn tâm lý",
+  GENERAL: "Thông báo chung",
+  SYSTEM: "Thông báo hệ thống",
+};
+
+function formatBroadcastTopic(rawTopic) {
+  if (!rawTopic) return "";
+  const normalized = String(rawTopic).trim().toUpperCase();
+  return BROADCAST_TOPIC_LABEL_MAP[normalized] || rawTopic;
+}
+
 const EMPTY_BROADCAST_FORM = {
   id: null,
   topic: "",
@@ -657,7 +676,7 @@ export default function AdminNotificationsAndHandbooks() {
                           </span>
                           {item.topic && (
                             <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
-                              {item.topic}
+                              {formatBroadcastTopic(item.topic)}
                             </span>
                           )}
                         </div>
@@ -933,16 +952,21 @@ export default function AdminNotificationsAndHandbooks() {
             aria-modal="true"
           >
             <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-              <div className="px-6 py-4 bg-gradient-to-r from-sky-50 via-blue-50/90 to-indigo-50/80 border-b border-blue-200/80 flex items-center justify-between shrink-0">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {handbookForm.id
-                      ? "Chỉnh sửa bài viết Cẩm nang"
-                      : "Soạn bài viết Cẩm nang tinh thần"}
-                  </h3>
-                  <p className="text-xs text-blue-700 mt-0.5">
-                    Thêm đoạn văn bản và chèn ảnh minh họa trực tiếp vào từng đoạn.
-                  </p>
+              <div className="px-6 py-4 bg-gradient-to-r from-sky-50 via-blue-50/90 to-indigo-50/80 border-b border-blue-200/80 flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-blue-100 text-blue-600 shadow-xs flex items-center justify-center shrink-0">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {handbookForm.id
+                        ? "Chỉnh sửa bài viết Cẩm nang"
+                        : "Soạn bài viết Cẩm nang tinh thần"}
+                    </h3>
+                    <p className="text-xs text-blue-700 mt-0.5">
+                      Thêm đoạn văn bản và chèn ảnh minh họa trực tiếp vào từng đoạn.
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"

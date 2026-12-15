@@ -114,6 +114,10 @@ export function extractPlainExcerpt(content) {
   if (!content) return "";
   return String(content)
     .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/(^|\n)\s{0,3}#{1,6}\s+/g, " ")
+    .replace(/(^|\n)\s*[-*•]\s+/g, " ")
+    .replace(/[*_`~#>]+/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }

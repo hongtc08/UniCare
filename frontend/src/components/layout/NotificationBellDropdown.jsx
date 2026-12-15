@@ -156,15 +156,17 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
 
       {isOpen && (
         <section
-          className="header-popover notification-popover w-80 sm:w-96 p-0! text-left! overflow-hidden"
+          className="absolute right-0 top-full mt-2 z-50 w-[380px] sm:w-[400px] max-w-[calc(100vw-24px)] rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden p-0 text-left"
           aria-label="Danh sách thông báo"
         >
           {/* Header popover */}
-          <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-800 m-0!">Thông báo</h2>
+          <div className="px-4 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 shrink-0">
+              <h2 className="text-sm font-bold text-slate-900 m-0 whitespace-nowrap">
+                Thông báo
+              </h2>
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200/80 whitespace-nowrap shrink-0 tabular-nums">
                   {unreadCount} mới
                 </span>
               )}
@@ -174,9 +176,9 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
                 type="button"
                 onClick={handleMarkAllAsRead}
                 disabled={markingAll}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-50 whitespace-nowrap shrink-0"
               >
-                <CheckCheck className="w-3.5 h-3.5" />
+                <CheckCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>Đánh dấu tất cả đã đọc</span>
               </button>
             )}
