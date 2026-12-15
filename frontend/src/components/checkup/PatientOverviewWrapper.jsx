@@ -100,12 +100,16 @@ export default function PatientOverviewWrapper({
     );
   };
 
+  const bmiVal = parseFloat(healthProfile.bmi) || 21;
+  const bmiPct = Math.min(Math.max(((bmiVal - 15) / 15) * 100, 8), 92);
+
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs divide-y divide-slate-100 overflow-hidden">
-      {/* 1. HEADER: THÔNG TIN CÁ NHÂN & HỌC VỤ */}
-      <div className="p-4 bg-slate-50/60">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs">
+    <div className="bg-white rounded-xl border border-slate-200/90 shadow-card divide-y divide-slate-100 overflow-hidden">
+      {/* 1. HEADER: BANNER GRADIENT XANH NAVY ĐẬM */}
+      <div className="p-4 sm:p-5 bg-gradient-to-br from-[#1E2547] via-[#26346B] to-[#3B5BDB] text-white relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-sm">
             {displayName
               .split(" ")
               .filter(Boolean)
@@ -115,11 +119,11 @@ export default function PatientOverviewWrapper({
               .toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-bold text-slate-800 truncate" title={displayName}>
+            <h3 className="text-base font-bold text-white truncate" title={displayName}>
               {displayName}
             </h3>
-            <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-              <span className="font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200/60">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-blue-100/90 mt-1 tabular-nums">
+              <span className="font-semibold text-white bg-white/15 backdrop-blur-sm px-2 py-0.5 rounded-md border border-white/20">
                 MSSV: {displayCode}
               </span>
               <span>·</span>
@@ -128,21 +132,21 @@ export default function PatientOverviewWrapper({
           </div>
         </div>
 
-        <div className="mt-3 pt-3 border-t border-slate-200/60 grid grid-cols-2 gap-2 text-xs text-slate-600">
+        <div className="relative z-10 mt-3.5 pt-3 border-t border-white/15 grid grid-cols-2 gap-2 text-xs text-blue-100/95">
           <div className="flex items-center gap-1.5 truncate">
-            <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <GraduationCap className="w-3.5 h-3.5 text-blue-200 shrink-0" />
             <span className="truncate" title={displayFaculty}>
               {displayFaculty}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 truncate">
-            <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-1.5 truncate tabular-nums">
+            <Phone className="w-3.5 h-3.5 text-blue-200 shrink-0" />
             <span className="truncate">{displayPhone}</span>
           </div>
         </div>
         {displayEmail && (
-          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500 truncate">
-            <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="relative z-10 mt-1.5 flex items-center gap-1.5 text-xs text-blue-100/90 truncate">
+            <Mail className="w-3.5 h-3.5 text-blue-200 shrink-0" />
             <span className="truncate" title={displayEmail}>{displayEmail}</span>
           </div>
         )}
@@ -164,27 +168,27 @@ export default function PatientOverviewWrapper({
 
             {/* Dị ứng */}
             {healthProfile.allergies ? (
-              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200/80 text-xs">
-                <span className="font-bold text-rose-800 block mb-0.5 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+              <div className="p-3 rounded-xl bg-[#FEF2F2] border border-red-200/90 border-l-4 border-l-red-500 text-xs">
+                <span className="font-bold text-red-800 block mb-0.5 flex items-center gap-1">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
                   Dị ứng đã ghi nhận:
                 </span>
-                <p className="text-rose-700 font-medium">{healthProfile.allergies}</p>
+                <p className="text-red-700 text-sm font-medium leading-relaxed">{healthProfile.allergies}</p>
               </div>
             ) : (
-              <div className="p-2 rounded-lg bg-emerald-50/70 border border-emerald-200/60 text-[11px] text-emerald-800 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/60 text-xs text-emerald-800 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Chưa ghi nhận dị ứng thuốc hoặc thực phẩm</span>
               </div>
             )}
 
             {/* Bệnh nền / Mãn tính */}
             {healthProfile.underlyingDiseases ? (
-              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200/80 text-xs">
+              <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200/90 border-l-4 border-l-amber-500 text-xs">
                 <span className="font-bold text-amber-800 block mb-0.5">
                   Bệnh nền / Mãn tính:
                 </span>
-                <p className="text-amber-700 font-medium">
+                <p className="text-amber-700 text-sm font-medium leading-relaxed">
                   {healthProfile.underlyingDiseases}
                 </p>
               </div>
@@ -192,31 +196,40 @@ export default function PatientOverviewWrapper({
           </div>
 
           {/* 3. THỂ TRẠNG & CHỈ SỐ BMI */}
-          <div className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-blue-600" />
+                <Activity className="w-4 h-4 text-blue-600" />
                 Thể trạng & BMI
               </span>
               {getBmiBadge(healthProfile.bmi, healthProfile.bmiClassification)}
             </div>
 
+            {healthProfile.bmi && (
+              <div className="relative h-1.5 w-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-rose-400">
+                <span
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 ring-2 ring-white shadow-xs"
+                  style={{ left: `${bmiPct}%` }}
+                />
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-              <div className="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 block">Chiều cao</span>
-                <span className="text-xs font-bold text-slate-800">
+              <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                <span className="text-xs font-medium text-slate-500 block">Chiều cao</span>
+                <span className="text-sm font-bold text-slate-900 tabular-nums">
                   {healthProfile.height ? `${healthProfile.height} cm` : "—"}
                 </span>
               </div>
-              <div className="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 block">Cân nặng</span>
-                <span className="text-xs font-bold text-slate-800">
+              <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                <span className="text-xs font-medium text-slate-500 block">Cân nặng</span>
+                <span className="text-sm font-bold text-slate-900 tabular-nums">
                   {healthProfile.weight ? `${healthProfile.weight} kg` : "—"}
                 </span>
               </div>
-              <div className="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 block">Nhóm máu</span>
-                <span className="text-xs font-bold text-rose-600">
+              <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                <span className="text-xs font-medium text-slate-500 block">Nhóm máu</span>
+                <span className="text-sm font-bold text-rose-600">
                   {healthProfile.bloodType || "—"}
                 </span>
               </div>
@@ -224,14 +237,14 @@ export default function PatientOverviewWrapper({
           </div>
 
           {/* 4. BẢO HIỂM Y TẾ (BHYT) */}
-          <div className="p-4 space-y-1.5 text-xs">
+          <div className="p-4 space-y-2 text-sm">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                <Heart className="w-3.5 h-3.5 text-red-500" />
+              <span className="font-bold text-slate-700 uppercase tracking-wider text-xs flex items-center gap-1.5">
+                <Heart className="w-4 h-4 text-red-500" />
                 Thẻ BHYT
               </span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                className={`px-2 py-0.5 rounded-md text-xs font-semibold ${
                   healthInsurance.status === "VALID" || !healthInsurance.status
                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                     : "bg-rose-50 text-rose-700 border border-rose-200"
@@ -241,45 +254,45 @@ export default function PatientOverviewWrapper({
                   (healthInsurance.cardNumber ? "Hợp lệ" : "Chưa có")}
               </span>
             </div>
-            <div className="text-slate-600 font-mono text-xs font-semibold">
+            <div className="text-slate-800 font-mono text-sm font-semibold tabular-nums">
               {healthInsurance.cardNumber || "Chưa cập nhật số thẻ"}
             </div>
             {healthInsurance.initialHospital && (
-              <p className="text-[11px] text-slate-500 truncate" title={healthInsurance.initialHospital}>
+              <p className="text-xs text-slate-600 truncate" title={healthInsurance.initialHospital}>
                 KCB: {healthInsurance.initialHospital}
               </p>
             )}
           </div>
 
           {/* 5. LỊCH SỬ CÁC BUỔI TƯ VẤN TRƯỚC */}
-          <div className="p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-slate-500" />
+          <div className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 uppercase tracking-wider text-xs flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-slate-500" />
                 Lịch sử tư vấn ({previousCheckups.length})
               </span>
             </div>
 
             {previousCheckups.length === 0 ? (
-              <p className="text-[11px] text-slate-400 italic">
+              <p className="text-xs text-slate-500 italic">
                 Chưa có lịch sử tư vấn trước đây
               </p>
             ) : (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
                 {previousCheckups.slice(0, 3).map((item) => (
                   <div
                     key={item.id || item.checkupCode}
-                    className="p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs"
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-100"
                   >
-                    <div className="flex items-center justify-between text-[11px] text-slate-400">
-                      <span>{item.checkupCode || "Phiếu tư vấn"}</span>
+                    <div className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                      <span className="font-medium">{item.checkupCode || "Phiếu tư vấn"}</span>
                       <span>
                         {item.completedAt
                           ? new Date(item.completedAt).toLocaleDateString("vi-VN")
                           : "Đang xử lý"}
                       </span>
                     </div>
-                    <p className="font-medium text-slate-700 truncate mt-0.5">
+                    <p className="text-sm font-medium text-slate-800 truncate mt-1">
                       {item.diagnosisNotes || item.diagnosis || "Chưa có kết luận"}
                     </p>
                   </div>
@@ -289,11 +302,6 @@ export default function PatientOverviewWrapper({
           </div>
         </>
       )}
-
-      {/* FOOTER: GHI CHÚ TÍCH HỢP */}
-      <div className="p-3 bg-slate-50/80 text-[10px] text-slate-400 text-center italic">
-        UniCare · Hồ sơ Y tế Sinh viên tích hợp
-      </div>
     </div>
   );
 }

@@ -30,20 +30,20 @@ function getSlotStatusBadge(shift) {
   const max = Number(shift.maxCapacity ?? shift.maxSlots ?? DEFAULT_MAX_SLOTS);
   if (status === "ENDED") {
     return (
-      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
         Đã kết thúc
       </span>
     );
   }
   if (status === "FULL" || booked >= max) {
     return (
-      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 border border-orange-200">
         Đã đầy
       </span>
     );
   }
   return (
-    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
       Còn chỗ
     </span>
   );
@@ -489,7 +489,7 @@ function ShiftDetailModalContent({
                     onClick={() =>
                       onSwitchToCreate(sessionGroup.date, sessionGroup.session)
                     }
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700"
+                    className="h-9 inline-flex items-center gap-1 px-3.5 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] shadow-cta transition-all duration-200"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Mở thêm khung</span>

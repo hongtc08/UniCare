@@ -1,24 +1,63 @@
-import { CalendarDays, HeartHandshake, Info, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { CalendarDays, ChevronDown, ChevronUp, HeartHandshake, Info, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import "./AiAnalysisCard.css";
 
-const labels = { OPTIONAL: "Tùy chọn", RECOMMENDED: "Nên đặt lịch", URGENT: "Nên đặt lịch sớm" };
+const studentLabels = { OPTIONAL: "Tùy chọn", RECOMMENDED: "Nên đặt lịch", URGENT: "Nên đặt lịch sớm" };
+const doctorLabels = { OPTIONAL: "Mức độ nhẹ", RECOMMENDED: "Cần theo dõi", URGENT: "Ưu tiên theo dõi" };
 const sections = [["overview", "Nhận xét tổng quan"], ["emotionalTrend", "Xu hướng cảm xúc"], ["selfCareAdvice", "Gợi ý tự chăm sóc"]];
 
 export default function AiAnalysisCard({ analysis, onReanalyze, loading = false, showBookingButton = false, hasSevereScore = false, error = "" }) {
+  const [expanded, setExpanded] = useState(showBookingButton);
   const level = analysis?.recommendationLevel;
+  const labels = showBookingButton ? studentLabels : doctorLabels;
   const book = showBookingButton && (hasSevereScore || level === "RECOMMENDED" || level === "URGENT");
   const canAnalyze = Boolean(onReanalyze && (!analysis || analysis.isFallback));
+  const isDoctorCollapsible = !showBookingButton && Boolean(analysis);
 
   return <section className={analysis ? "ai-analysis" : "ai-analysis ai-analysis-empty"} aria-label="Phân tích AI" aria-busy={loading}>
     <header className="ai-analysis-heading">
       <h3>Phân tích kết quả DASS-21</h3>
       {labels[level] && <span className="ai-analysis-badge" data-level={level}>{labels[level]}</span>}
     </header>
-    {analysis?.isFallback && <p className="ai-analysis-fallback">Nhận xét dự phòng (Hệ thống AI tạm bận)</p>}
-    {analysis ? <dl className="ai-analysis-sections">
-      {sections.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{analysis[field] || "Chưa có nhận xét."}</dd></div>)}
-    </dl> : hasSevereScore ? <div className="ai-analysis-support">
+    {analysis?.isFallback && (
+      <p className="ai-analysis-fallback">
+        {showBookingButton ? "Nhận xét dự phòng (Hệ thống AI tạm bận)" : "Tổng hợp tự động từ thang đo"}
+      </p>
+    )}
+    {analysis ? (
+      isDoctorCollapsible && !expanded ? (
+        <div className="space-y-2.5">
+          <p className="text-sm text-slate-700 leading-relaxed line-clamp-2">
+            {analysis.overview || "Chưa có nhận xét."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+          >
+            <span>Xem đầy đủ phân tích</span>
+            <ChevronDown className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          <dl className="ai-analysis-sections">
+            {sections.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{analysis[field] || "Chưa có nhận xét."}</dd></div>)}
+          </dl>
+          {isDoctorCollapsible && (
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+            >
+              <span>Thu gọn phân tích</span>
+              <ChevronUp className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )
+    ) : hasSevereScore ? <div className="ai-analysis-support">
       <HeartHandshake size={21} aria-hidden="true" />
       <div>
         <h4>Bạn có thể tìm sự hỗ trợ</h4>

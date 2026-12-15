@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Printer, X, AlertCircle, RefreshCw, FileText } from "lucide-react";
 import { medicalRecordApi } from "../../api/medicalRecordApi";
 
@@ -103,25 +104,25 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
 
   const transferDate = data?.transferredAt ? new Date(data.transferredAt) : new Date();
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs"
+      className="fixed inset-0 !m-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="transfer-print-modal-title"
     >
-      <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* HEADER MODAL (ẨN KHI IN) */}
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0 no-print">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0 no-print">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-white border border-blue-200/80 text-blue-600 shadow-xs flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h3 id="transfer-print-modal-title" className="text-sm font-bold text-slate-800">
+              <h3 id="transfer-print-modal-title" className="text-[15px] font-bold text-slate-900">
                 Phiếu đề xuất khám chuyên sâu Tâm lý / Tâm thần
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
                 {data?.recordCode
                   ? `Mã phiếu đề xuất: ${data.recordCode} · Chỉ đọc`
                   : "Xem trước và in mẫu phiếu đề xuất khám chuyên sâu"}
@@ -129,26 +130,14 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {data && !loading && (
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
-              >
-                <Printer className="w-4 h-4" />
-                <span>In phiếu đề xuất</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-lg transition-colors"
-              title="Đóng"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg flex items-center justify-center transition-colors"
+            title="Đóng"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* BODY MODAL */}
@@ -387,11 +376,11 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
         </div>
 
         {/* FOOTER MODAL (ẨN KHI IN) */}
-        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0 no-print">
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0 no-print">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg transition-colors"
+            className="h-10 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors"
           >
             Đóng
           </button>
@@ -399,7 +388,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
+              className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
             >
               <Printer className="w-4 h-4" />
               <span>In phiếu đề xuất</span>
@@ -407,6 +396,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

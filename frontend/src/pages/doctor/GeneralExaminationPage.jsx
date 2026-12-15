@@ -424,42 +424,42 @@ export default function GeneralExaminationPage() {
   const latestAiAnalysis = latestDass21?.aiAnalysis || null;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="w-full max-w-[1440px] mx-auto space-y-5">
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       {/* HEADER & THANH ĐIỀU HƯỚNG */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/90">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => navigate("/doctor/appointments")}
-            className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+            className="w-10 h-10 bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-xl shadow-xs flex items-center justify-center transition-colors"
             title="Quay lại danh sách lịch tư vấn"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-800">
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
                 {isReadOnly
-                  ? "Phiếu Tư Vấn Tâm Lý (Chế độ Chỉ đọc)"
+                  ? "Phiếu tư vấn tâm lý (Chỉ đọc)"
                   : checkupId
-                  ? "Phiếu Tư Vấn Tâm Lý"
-                  : "Lập Phiếu Tư Vấn Tâm Lý Mới"}
+                  ? "Phiếu tư vấn tâm lý"
+                  : "Lập phiếu tư vấn tâm lý mới"}
               </h1>
               {isReadOnly ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                  ĐÃ HOÀN TẤT (CHỈ ĐỌC)
+                  Đã hoàn tất
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                   <Clock className="w-3.5 h-3.5 text-amber-600" />
-                  BẢN NHÁP (DRAFT)
+                  Bản nháp
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 tabular-nums">
               {checkupDetail?.checkupCode
                 ? `Mã phiếu: ${checkupDetail.checkupCode}`
                 : appointmentId
@@ -482,7 +482,7 @@ export default function GeneralExaminationPage() {
               type="button"
               onClick={handleOpenTransferModal}
               disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 disabled:opacity-50 transition-colors shadow-xs"
+              className="h-10 inline-flex items-center gap-1.5 px-3.5 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
             >
               <FilePlus2 className="w-4 h-4 text-indigo-600" />
               <span>Đề xuất khám chuyên sâu</span>
@@ -495,7 +495,7 @@ export default function GeneralExaminationPage() {
                 type="button"
                 onClick={handleSaveDraft}
                 disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-colors shadow-xs"
+                className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200/90 rounded-xl hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
               >
                 {isSavingDraft ? (
                   <>
@@ -514,7 +514,7 @@ export default function GeneralExaminationPage() {
                 type="button"
                 onClick={handleOpenCompleteModal}
                 disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors shadow-xs"
+                className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] disabled:opacity-50 rounded-xl transition-all duration-200 shadow-cta"
               >
                 {isCompleting ? (
                   <>
@@ -552,8 +552,8 @@ export default function GeneralExaminationPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI (4 cols): HỒ SƠ THAM CHIẾU & PHÂN TÍCH AI DASS-21 */}
-          <div className="lg:col-span-4 space-y-4">
+          {/* CỘT TRÁI (4 cols): HỒ SƠ THAM CHIẾU & PHÂN TÍCH AI DASS-21 (Sticky trên Desktop) */}
+          <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
             <PatientOverviewWrapper
               studentId={effectiveStudentId}
               fallbackData={fallbackStudentData}
@@ -575,23 +575,23 @@ export default function GeneralExaminationPage() {
           <div className="lg:col-span-8 space-y-6">
             {/* THẺ TÓM TẮT PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU (READ-ONLY) */}
             {hasTransferRecord && (
-              <div className="bg-white rounded-xl border border-indigo-200/90 shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 bg-indigo-50/60 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
+              <div className="bg-white rounded-2xl border border-indigo-200/90 shadow-card overflow-hidden">
+                <div className="px-6 py-4 bg-gradient-to-r from-indigo-50/80 to-blue-50/50 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-white border border-indigo-100 text-indigo-600 shadow-xs flex items-center justify-center shrink-0">
                       <FilePlus2 className="w-5 h-5" />
                     </div>
                     <div>
-                      <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                        Phiếu Đề xuất Khám chuyên sâu Tâm lý / Tâm thần
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                      <h2 className="text-[15px] font-bold text-indigo-950 flex flex-wrap items-center gap-2">
+                        <span>Phiếu Đề xuất Khám chuyên sâu Tâm lý / Tâm thần</span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100/80 text-indigo-700 border border-indigo-200">
                           <Lock className="w-3 h-3" />
                           Chỉ đọc
                         </span>
                       </h2>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
                         Mã phiếu đề xuất:{" "}
-                        <span className="font-bold text-slate-700">
+                        <span className="font-semibold text-slate-900">
                           {transferRecord.recordCode}
                         </span>
                       </p>
@@ -600,44 +600,52 @@ export default function GeneralExaminationPage() {
                   <button
                     type="button"
                     onClick={() => setPrintModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
+                    className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
                   >
                     <Printer className="w-4 h-4" />
                     <span>Xem / In Phiếu đề xuất</span>
                   </button>
                 </div>
 
-                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase text-[11px]">
-                      Cơ sở / Bệnh viện chuyên khoa gợi ý
-                    </p>
-                    <p className="font-bold text-slate-800 flex items-center gap-1.5">
-                      <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                      {transferRecord.targetHospital}
-                    </p>
+                <div className="p-6 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Cơ sở / Bệnh viện chuyên khoa gợi ý
+                      </p>
+                      <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5 leading-relaxed">
+                        <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
+                        <span>{transferRecord.targetHospital}</span>
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Thời gian lập phiếu
+                      </p>
+                      <p className="text-sm font-semibold text-slate-900 tabular-nums leading-relaxed">
+                        {transferRecord.transferredAt
+                          ? new Date(transferRecord.transferredAt).toLocaleString("vi-VN")
+                          : "—"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase text-[11px]">
-                      Thời gian lập phiếu
-                    </p>
-                    <p className="font-medium text-slate-700">
-                      {transferRecord.transferredAt
-                        ? new Date(transferRecord.transferredAt).toLocaleString("vi-VN")
-                        : "—"}
-                    </p>
-                  </div>
-                  <div className="space-y-1 sm:col-span-2">
-                    <p className="text-slate-400 font-semibold uppercase text-[11px]">
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       Tình trạng tâm lý hiện tại
                     </p>
-                    <p className="text-slate-700">{transferRecord.currentCondition || "—"}</p>
+                    <p className="text-sm font-medium text-slate-900 leading-relaxed">
+                      {transferRecord.currentCondition || "—"}
+                    </p>
                   </div>
-                  <div className="space-y-1 sm:col-span-2">
-                    <p className="text-slate-400 font-semibold uppercase text-[11px]">
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       Lý do đề xuất khám chuyên sâu
                     </p>
-                    <p className="text-slate-700">{transferRecord.transferReason || "—"}</p>
+                    <p className="text-sm font-medium text-slate-900 leading-relaxed">
+                      {transferRecord.transferReason || "—"}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -672,27 +680,39 @@ export default function GeneralExaminationPage() {
               </div>
             )}
 
-            {/* CỤM NÚT DƯỚI FORM */}
+            {/* CỤM NÚT DƯỚI FORM — Đồng bộ 100% nhãn & thứ tự với Header */}
             {!isReadOnly && (
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                {!hasTransferRecord && (
+                  <button
+                    type="button"
+                    onClick={handleOpenTransferModal}
+                    disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
+                    className="h-10 inline-flex items-center gap-1.5 px-3.5 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
+                  >
+                    <FilePlus2 className="w-4 h-4 text-indigo-600" />
+                    <span>Đề xuất khám chuyên sâu</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={handleSaveDraft}
-                  disabled={isSavingDraft || isCompleting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-colors shadow-xs"
+                  disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
+                  className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200/90 rounded-xl hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
                 >
                   <Save className="w-4 h-4 text-slate-500" />
-                  <span>{isSavingDraft ? "Đang lưu..." : "Lưu nháp phiếu tư vấn"}</span>
+                  <span>{isSavingDraft ? "Đang lưu nháp..." : "Lưu nháp"}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleOpenCompleteModal}
-                  disabled={isSavingDraft || isCompleting}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors shadow-xs"
+                  disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
+                  className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] disabled:opacity-50 rounded-xl transition-all duration-200 shadow-cta"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isCompleting ? "Đang xử lý..." : "Hoàn tất buổi tư vấn"}</span>
+                  <span>{isCompleting ? "Đang hoàn tất..." : "Hoàn tất buổi tư vấn"}</span>
                 </button>
               </div>
             )}

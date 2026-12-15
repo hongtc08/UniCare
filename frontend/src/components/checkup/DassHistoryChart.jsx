@@ -34,22 +34,27 @@ const SEVERITY_MAP = {
   NORMAL: {
     label: "Bình thường",
     badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    cardClass: "bg-gradient-to-br from-white to-emerald-50/70 border-emerald-200/80 border-l-4 border-l-emerald-500",
   },
   MILD: {
     label: "Nhẹ",
     badgeClass: "bg-sky-50 text-sky-700 border-sky-200",
+    cardClass: "bg-gradient-to-br from-white to-sky-50/70 border-sky-200/80 border-l-4 border-l-sky-500",
   },
   MODERATE: {
     label: "Vừa",
     badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
+    cardClass: "bg-gradient-to-br from-white to-amber-50/70 border-amber-200/80 border-l-4 border-l-amber-500",
   },
   SEVERE: {
     label: "Nặng",
     badgeClass: "bg-orange-50 text-orange-700 border-orange-200",
+    cardClass: "bg-gradient-to-br from-white to-orange-50/80 border-orange-200/80 border-l-4 border-l-orange-500",
   },
   EXTREMELY_SEVERE: {
     label: "Rất nặng",
     badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+    cardClass: "bg-gradient-to-br from-white to-rose-50/80 border-rose-200/80 border-l-4 border-l-rose-500",
   },
 };
 
@@ -159,30 +164,30 @@ export default function DassHistoryChart({
   const summaryResult = latestResult || (points.length > 0 ? points[points.length - 1] : null);
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-      {/* HEADER */}
-      <div className="px-4 py-3 border-b border-slate-100 bg-purple-50/40 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-purple-100 text-purple-700">
-            <Brain className="w-4 h-4" />
+    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
+      {/* HEADER — Xanh chàm / Xanh dương pastel */}
+      <div className="px-6 py-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-blue-50/50 rounded-t-2xl flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-white border border-indigo-100 text-indigo-600 shadow-xs flex items-center justify-center shrink-0">
+            <Brain className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-[15px] font-bold text-indigo-950 flex items-center gap-2">
               <span>Diễn biến điểm DASS-21</span>
               {!loading && !error && points.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100/80 text-indigo-700 tabular-nums">
                   {points.length} lần test
                 </span>
               )}
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500 mt-0.5">
               Thang điểm nhân hệ số 2 (0 – 42) · Chỉ đọc
             </p>
           </div>
         </div>
 
         {/* CHÚ GIẢI 3 THANG ĐO */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
           {SCALES.map((scale) => (
             <span key={scale.key} className="inline-flex items-center gap-1.5">
               <span className={`w-2.5 h-2.5 rounded-full ${scale.dotClass}`} />
@@ -232,24 +237,24 @@ export default function DassHistoryChart({
           <>
             {/* TÓM TẮT KẾT QUẢ GẦN NHẤT */}
             {summaryResult && (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {SCALES.map((scale) => {
                   const score = summaryResult[scale.scoreField] ?? 0;
                   const sev = getSeverityInfo(summaryResult[scale.levelField]);
                   return (
                     <div
                       key={scale.key}
-                      className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1"
+                      className={`p-3 rounded-xl border space-y-1.5 ${sev.cardClass || "border-slate-200 bg-slate-50/70"}`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
-                          <span aria-hidden="true" className={`w-2 h-2 shrink-0 rounded-full ${scale.dotClass}`} />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                          <span aria-hidden="true" className={`w-2.5 h-2.5 shrink-0 rounded-full ${scale.dotClass}`} />
                           {scale.label}
                         </span>
-                        <span className="text-sm font-bold text-slate-900">{score}</span>
+                        <span className="text-base font-bold text-slate-900 tabular-nums">{score}</span>
                       </div>
                       <span
-                        className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold border ${sev.badgeClass}`}
+                        className={`inline-block px-2 py-0.5 rounded-md text-xs font-semibold border ${sev.badgeClass}`}
                       >
                         {sev.label}
                       </span>
@@ -285,9 +290,10 @@ export default function DassHistoryChart({
                       />
                       <text
                         x={PAD.left - 8}
-                        y={y + 3.5}
+                        y={y + 4}
                         textAnchor="end"
-                        className="fill-slate-400 text-[10px] font-medium"
+                        fill="#64748B"
+                        className="text-xs font-medium tabular-nums"
                       >
                         {tick}
                       </text>
@@ -324,7 +330,7 @@ export default function DassHistoryChart({
                         key={scale.key}
                         fill="none"
                         stroke={scale.color}
-                        strokeWidth="2.4"
+                        strokeWidth="2.5"
                         strokeDasharray={scale.dash}
                         strokeLinejoin="round"
                         strokeLinecap="round"
