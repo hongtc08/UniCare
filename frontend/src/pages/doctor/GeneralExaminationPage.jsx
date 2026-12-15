@@ -21,7 +21,7 @@ import TransferRecordModal from "../../components/checkup/TransferRecordModal";
 import TransferReferralPrintModal from "../../components/checkup/TransferReferralPrintModal";
 import DassHistoryChart from "../../components/checkup/DassHistoryChart";
 import StudentMoodLogHistory from "../../components/checkup/StudentMoodLogHistory";
-import AiAnalysisCard from "../../components/mental-health/AiAnalysisCard";
+import ExpertPreSessionBriefCard from "../../components/mental-health/ExpertPreSessionBriefCard";
 import { validateCheckupForm } from "../../utils/checkupValidation";
 
 export default function GeneralExaminationPage() {
@@ -560,14 +560,12 @@ export default function GeneralExaminationPage() {
               onOverviewLoaded={(data) => setStudentOverview(data)}
             />
 
-            {effectiveStudentId && (
-              latestAiAnalysis ? (
-                <AiAnalysisCard analysis={latestAiAnalysis} showBookingButton={false} />
-              ) : !mentalHealthLoading && !mentalHealthError ? (
-                <div className="bg-white rounded-xl border border-slate-200/80 p-4 text-xs text-slate-500">
-                  Sinh viên chưa có kết quả phân tích AI cho bài test DASS-21 gần nhất.
-                </div>
-              ) : null
+            {effectiveStudentId && !mentalHealthError && (
+              <ExpertPreSessionBriefCard
+                analysis={latestAiAnalysis}
+                appointmentReason={appointmentData?.reasonSymptoms}
+                loading={mentalHealthLoading}
+              />
             )}
           </div>
 

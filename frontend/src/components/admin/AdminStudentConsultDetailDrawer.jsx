@@ -15,7 +15,7 @@ import { doctorMentalHealthApi } from "../../api/doctorMentalHealthApi";
 import PatientOverviewWrapper from "../checkup/PatientOverviewWrapper";
 import DassHistoryChart from "../checkup/DassHistoryChart";
 import StudentMoodLogHistory from "../checkup/StudentMoodLogHistory";
-import AiAnalysisCard from "../mental-health/AiAnalysisCard";
+import ExpertPreSessionBriefCard from "../mental-health/ExpertPreSessionBriefCard";
 import TransferReferralPrintModal from "../checkup/TransferReferralPrintModal";
 
 /**
@@ -178,12 +178,11 @@ function AdminStudentConsultDetailDrawerContent({ appointment, onClose }) {
                   fallbackData={fallbackStudentData}
                 />
 
-                {latestAiAnalysis && (
-                  <AiAnalysisCard
-                    analysis={latestAiAnalysis}
-                    showBookingButton={false}
-                  />
-                )}
+                <ExpertPreSessionBriefCard
+                  analysis={latestAiAnalysis}
+                  appointmentReason={appointment?.reasonSymptoms}
+                  loading={loading}
+                />
               </div>
 
               {/* CỘT PHẢI (7 cols): PHIẾU TƯ VẤN, ĐỀ XUẤT KHÁM SÂU, DASS-21 & MOOD LOG */}

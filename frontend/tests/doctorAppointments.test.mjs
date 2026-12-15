@@ -165,3 +165,42 @@ test("doctorAppointmentApi.rescheduleAppointment validates newShiftId and reason
     axiosClient.put = originalPut;
   }
 });
+
+test("doctorAppointmentApi.getDoctorAppointments preserves risk flag metadata and handles missing flags null-safely", async () => {
+  const originalGet = axiosClient.get;
+
+  try {
+    axiosClient.get = async () => ({
+      success: true,
+      data: [
+        {
+          id: 31,
+          appointmentCode: "LH-031",
+          studentCode: "20240001",
+          studentName: "Nguyễn Minh Anh",
+          status: "CONFIRMED",
+          hasRiskFlag: true,
+          latestRiskFlags: ["Cảnh báo câu 21 đạt mức 3/3", "Lo âu tăng vọt +12 điểm"],
+          latestRecommendationLevel: "URGENT",
+        },
+        {
+          id: 32,
+          appointmentCode: "LH-032",
+          studentCode: "20240002",
+          studentName: "Lê Quốc Bảo",
+          status: "CONFIRMED",
+        },
+      ],
+    });
+
+    const result = await doctorAppointmentApi.getDoctorAppointments({ date: "2026-12-15" });
+    assert.equal(result.length, 2);
+    assert.equal(Boolean(result[0]?.hasRiskFlag), true);
+    assert.equal(result[0].latestRiskFlags.join(" • "), "Cảnh báo câu 21 đạt mức 3/3 • Lo âu tăng vọt +12 điểm");
+    assert.equal(result[0].latestRecommendationLevel, "URGENT");
+    assert.equal(Boolean(result[1]?.hasRiskFlag), false);
+    assert.equal(Array.isArray(result[1]?.latestRiskFlags), false);
+  } finally {
+    axiosClient.get = originalGet;
+  }
+});

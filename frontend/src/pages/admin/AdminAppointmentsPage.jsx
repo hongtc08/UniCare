@@ -433,8 +433,24 @@ export default function AdminAppointmentsPage() {
                         {item.appointmentCode || `#${item.id}`}
                       </td>
                       <td className="px-4 py-3.5">
-                        <div className="text-sm font-semibold text-slate-900">
-                          {item.studentName || "Sinh viên"}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {item.studentName || "Sinh viên"}
+                          </span>
+                          {Boolean(item?.hasRiskFlag) && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0"
+                              title={
+                                Array.isArray(item?.latestRiskFlags) &&
+                                item.latestRiskFlags.length > 0
+                                  ? item.latestRiskFlags.join(" • ")
+                                  : "Sinh viên có dấu hiệu rủi ro cần ưu tiên theo dõi"
+                              }
+                            >
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              <span>Cảnh báo rủi ro</span>
+                            </span>
+                          )}
                         </div>
                         <div className="font-mono text-xs text-slate-500 tabular-nums mt-0.5">
                           {item.studentCode || "—"}

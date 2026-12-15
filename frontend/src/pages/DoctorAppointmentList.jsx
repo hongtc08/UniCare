@@ -610,9 +610,25 @@ export default function DoctorAppointmentList() {
 
                       {/* Họ tên, MSSV, Dịch vụ */}
                       <div className="min-w-0 group-hover:translate-x-0.5 transition-transform duration-200">
-                        <h4 className="text-[15px] font-semibold text-slate-900 truncate">
-                          {studentName}
-                        </h4>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-[15px] font-semibold text-slate-900 truncate">
+                            {studentName}
+                          </h4>
+                          {Boolean(item?.hasRiskFlag) && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0"
+                              title={
+                                Array.isArray(item?.latestRiskFlags) &&
+                                item.latestRiskFlags.length > 0
+                                  ? item.latestRiskFlags.join(" • ")
+                                  : "Sinh viên có dấu hiệu rủi ro cần ưu tiên theo dõi"
+                              }
+                            >
+                              <ShieldAlert className="w-3 h-3 shrink-0" />
+                              <span>Cảnh báo rủi ro</span>
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5 truncate tabular-nums">
                           {studentCode && (
                             <span className="font-mono text-xs text-slate-500">
