@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, ChevronDown, TriangleAlert, UserRound } from "lucide-react";
+import Modal from "../Modal";
 import { formatInsuranceDate as date, getInsuranceStatus } from "../../utils/health-profile/insurance";
 import "./HealthInsuranceCard.css";
 
@@ -8,6 +9,7 @@ const INSURANCE_BENEFITS = "Được hưởng 80% chi phí khám bệnh, chữa 
 
 export default function HealthInsuranceCard({ insurance }) {
   const [now, setNow] = useState(() => new Date());
+  const [viewingImage, setViewingImage] = useState(false);
   const [expanded, setExpanded] = useState(true);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000);
@@ -34,6 +36,7 @@ export default function HealthInsuranceCard({ insurance }) {
         </h3>
       <div id="insurance-panel-body" className="electronic-insurance-body" hidden={!expanded}>
         {status.state !== "active" && <div className={`insurance-notice is-${status.state}`} role="status"><TriangleAlert size={20} aria-hidden="true" /><div><strong>{status.label}</strong><p>{status.state === "expiring" ? (status.daysRemaining === 0 ? "Thẻ có giá trị đến hết hôm nay." : `Thẻ còn ${status.daysRemaining} ngày đến hạn.`) : status.state === "expired" ? `Thẻ đã hết hạn ngày ${date(insurance.validUntil)}.` : status.state === "pending" ? `Thẻ có hiệu lực từ ${date(insurance.validFrom)}.` : "Cần bổ sung thời hạn sử dụng thẻ."}</p></div></div>}
+        {insurance.cardImageUrl && <button type="button" className="button secondary insurance-image-action" onClick={() => setViewingImage(true)}>Xem ảnh thẻ BHYT đã tải lên</button>}
         <div id="insurance-view-content" className="insurance-columns">
             <article className="insurance-digital-card" aria-label="Thông tin thẻ bảo hiểm y tế">
               <div className="insurance-card-person"><div className="insurance-card-avatar"><UserRound size={40} strokeWidth={1.5} aria-hidden="true" /></div><div><h3>{insurance.fullName}</h3><p>Thời hạn có giá trị</p><p>{date(insurance.validFrom)} đến {date(insurance.validUntil)}</p></div></div>
@@ -46,6 +49,7 @@ export default function HealthInsuranceCard({ insurance }) {
         </div>
 
       </div>
+      <Modal isOpen={viewingImage} onClose={() => setViewingImage(false)} title="Ảnh thẻ BHYT đã tải lên"><img src={insurance.cardImageUrl} alt="Ảnh gốc thẻ bảo hiểm y tế" style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain" }} /></Modal>
     </section>
   );
 }

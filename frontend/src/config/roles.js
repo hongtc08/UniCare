@@ -5,7 +5,7 @@ export const ROLE_LABELS = {
 };
 
 export const ROLE_HOME = {
-  SINH_VIEN: "/profile",
+  SINH_VIEN: "/dashboard",
   NHAN_VIEN_Y_TE: "/medical-list",
   BAN_QUAN_LY: "/dashboard",
 };

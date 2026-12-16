@@ -26,7 +26,7 @@ const Login = () => {
   const handleNavigateByRole = (role) => {
     switch (role) {
       case "SINH_VIEN":
-        navigate("/profile");
+        navigate("/dashboard");
         break;
       case "NHAN_VIEN_Y_TE":
         // Tab đầu tiên của Nhân viên y tế: Lịch hôm nay (/lich-kham)

@@ -4,7 +4,7 @@ import "./SlotPicker.css";
 
 export default function SlotPicker({
   slots, value, onChange, appointments = [], excludedAppointmentId, excludedShiftId,
-  disabled = false, showDoctor = false, compact = false, now = new Date(), label = "Khung giờ tư vấn (30 phút)",
+  grid = false, disabled = false, showDoctor = false, compact = false, now = new Date(), label = "Khung giờ tư vấn (30 phút)",
 }) {
   const id = useId();
   const groups = groupConsultationSlots(slots).map((group) => ({
@@ -16,6 +16,8 @@ export default function SlotPicker({
   }));
   const options = groups.flatMap((group) => group.options);
   const selected = options.find(({ slot }) => String(slot.id) === String(value));
+
+  if (grid) return <div className="booking-slot-grid" role="group" aria-label={label}>{groups.map(({ label: groupLabel, options: members }) => members.length > 0 && <section key={groupLabel}><h4>{groupLabel}</h4><div>{members.map(({ slot, reason }) => <button type="button" key={slot.id} disabled={disabled || Boolean(reason)} aria-pressed={String(slot.id) === String(value)} title={reason || slot.room || "Trạm y tế"} onClick={() => onChange(slot)}><strong>{timeLabel(slot.startTime)} – {timeLabel(slot.endTime)}</strong><small>{reason || slot.room || "Trạm y tế"}</small></button>)}</div></section>)}{!slots.length && <p role="status">Chưa có khung giờ tư vấn trong ngày này.</p>}</div>;
 
   return <div className={`slot-picker${compact ? " is-compact" : ""}`}>
     <label htmlFor={id}>{label}</label>

@@ -5,6 +5,7 @@ import { getHealthProfileCompletion } from "../../utils/health-profile/profileCo
 import "./StudentHealthProfile.css";
 import BmiMeter from "../../components/health-profile/BmiMeter";
 import HealthInsuranceCard from "../../components/health-profile/HealthInsuranceCard";
+import { normalizeInsuranceImageDate, scanInsuranceImage } from "../../utils/health-profile/insuranceImage";
 import Modal from "../../components/Modal";
 import { useAuth } from "../../hooks/useAuth";
 import { healthProfileApi } from "../../api/healthProfileApi";
@@ -68,6 +69,8 @@ export default function StudentHealthProfile() {
   const [insuranceDraft, setInsuranceDraft] = useState(initialInsurance);
   const [editingInsurance, setEditingInsurance] = useState(false);
   const [savingInsurance, setSavingInsurance] = useState(false);
+  const [readingInsurance, setReadingInsurance] = useState(false);
+  const [imageMessage, setImageMessage] = useState("");
   const [insuranceError, setInsuranceError] = useState("");
   const [insuranceLoadError, setInsuranceLoadError] = useState("");
 
@@ -215,7 +218,59 @@ export default function StudentHealthProfile() {
     }
   }
 
+  async function readInsuranceImage(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setInsuranceError("Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB."); return;
+    }
+    setReadingInsurance(true);
+    setInsuranceError("");
+    setImageMessage("Đang quét QR/mã vạch trên ảnh…");
+    let extracted = {};
+    try { extracted = await scanInsuranceImage(file); } catch { /* Fall back to the existing OCR endpoint. */ }
+    const cardWarning = () => extracted.cardNumber && !/^(?:\d{10}|[A-Z]{2}\d{13})$/.test(extracted.cardNumber)
+      ? `Số thẻ đọc từ QR có ${extracted.cardNumber.length} ký tự, chưa phù hợp định dạng 10 chữ số hoặc 15 ký tự hệ thống chấp nhận. Hãy kiểm tra lại số thẻ; hệ thống không tự cắt số.` : "";
+    // Apply QR values before network requests. A new scan must not inherit old validity dates.
+    const imageFields = { cardNumber: "", validFrom: "", validUntil: "", initialProvider: "", issuedAt: "" };
+    setInsuranceDraft((previous) => ({ ...previous, ...imageFields, ...extracted }));
+    setImageMessage(extracted.cardNumber ? "Đã đọc QR. Đang tải ảnh và kiểm tra thông tin còn thiếu…" : "Chưa đọc được QR BHYT. Đang tải ảnh để thử đọc thông tin…");
+    try {
+      const upload = await healthProfileApi.uploadInsuranceImage(file);
+      const url = upload?.data?.secureUrl || upload?.data?.url;
+      if (upload?.success === false || !url) throw new Error("Không tải được ảnh thẻ. Vui lòng thử lại.");
+      setInsuranceDraft((previous) => ({ ...previous, cardImageUrl: url }));
+      let ocrError = "";
+      if (!extracted.cardNumber || !extracted.validFrom || !extracted.validUntil || !extracted.initialProvider) {
+        try {
+          const response = await healthProfileApi.extractInsuranceImage(file);
+          if (response?.success === false || !response?.data) throw new Error(response?.message || "Không đọc được thông tin từ ảnh.");
+          const normalized = fromInsuranceResponse(response.data);
+          normalized.validFrom = normalizeInsuranceImageDate(normalized.validFrom);
+          normalized.validUntil = normalizeInsuranceImageDate(normalized.validUntil);
+          const ocrFields = Object.fromEntries(Object.keys(imageFields).filter((key) => normalized[key]).map((key) => [key, normalized[key]]));
+          extracted = { ...ocrFields, ...extracted };
+        } catch (failure) {
+          ocrError = requestError(failure, "Không đọc bổ sung được thông tin từ ảnh.");
+        }
+      }
+      setInsuranceDraft((previous) => ({ ...previous, ...imageFields, ...extracted }));
+      const missing = [["cardNumber", "số thẻ"], ["validFrom", "ngày hiệu lực"], ["validUntil", "ngày hết hạn"], ["initialProvider", "nơi đăng ký KCB"]]
+        .filter(([key]) => !extracted[key]).map(([, label]) => label);
+      const readMessage = missing.length
+        ? `Ảnh đã tải lên. Chưa đọc được: ${missing.join(", ")}. Nếu chỉ tải mã QR, hãy bổ sung các ô còn thiếu hoặc tải ảnh toàn bộ thẻ. ${ocrError}`.trim()
+        : "Đã đọc thông tin từ ảnh. Hãy kiểm tra trước khi lưu thẻ BHYT.";
+      setImageMessage([readMessage, cardWarning()].filter(Boolean).join(" "));
+    } catch (failure) {
+      setInsuranceError(requestError(failure, "Không đọc được ảnh thẻ."));
+      setImageMessage(extracted.cardNumber ? "Đã điền thông tin đọc được từ QR; ảnh chưa tải lên thành công." : "Chưa đọc được thông tin BHYT từ ảnh này.");
+    }
+    finally { setReadingInsurance(false); }
+  }
+
   function openInsuranceModal() {
+    setImageMessage("");
     editHolder();
     setInsuranceDraft({ ...insuranceData });
     setInsuranceError("");
@@ -223,7 +278,7 @@ export default function StudentHealthProfile() {
     setEditingInsurance(true);
   }
   function closeInsuranceModal() {
-    if (savingInsurance || savingHolder) return;
+    if (savingInsurance || savingHolder || readingInsurance) return;
     finishHolder();
     setEditingInsurance(false);
     setInsuranceError("");
@@ -379,14 +434,14 @@ export default function StudentHealthProfile() {
       <Modal
         isOpen={editingInsurance}
         onClose={closeInsuranceModal}
-        busy={savingInsurance || savingHolder}
+        busy={savingInsurance || savingHolder || readingInsurance}
         title="Cập nhật thông tin cá nhân và bảo hiểm"
         className="insurance-edit-modal"
       >
         <h3>Thông tin cá nhân</h3>
         {personalInfoError && <p role="alert" className="feedback feedback-error">{personalInfoError}</p>}
-              <form className="health-form" onSubmit={saveHolder}>
-                <fieldset className="health-form-grid" disabled={savingHolder || savingInsurance}>
+              <form className="record-form insurance-personal-form" onSubmit={saveHolder}>
+                <fieldset className="insurance-modal-grid" disabled={savingHolder || savingInsurance}>
                   <label className="form-field">
                     <span>Họ tên <span className="required">*</span></span>
                     <input
@@ -428,7 +483,10 @@ export default function StudentHealthProfile() {
         <h3>Thẻ BHYT</h3>
         <form className="record-form" onSubmit={saveInsurance}>
           {insuranceError && <div role="alert" className="feedback feedback-error">{insuranceError}</div>}
-          <fieldset className="insurance-modal-grid" disabled={savingInsurance}>
+          <label className="form-field"><span>Tải ảnh thẻ BHYT lên</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={readingInsurance || savingInsurance} onChange={readInsuranceImage} aria-describedby="insurance-image-hint" /><small id="insurance-image-hint">JPG, PNG, WebP · tối đa 5 MB. Thông tin đọc từ ảnh cần được kiểm tra trước khi lưu.</small></label>
+          {imageMessage && <p role="status" className="form-note">{imageMessage}</p>}
+          {insuranceDraft.cardImageUrl && <img src={insuranceDraft.cardImageUrl} alt="Ảnh thẻ BHYT đã chọn" style={{ maxWidth: "100%", maxHeight: 220, objectFit: "contain" }} />}
+          <fieldset className="insurance-modal-grid" disabled={savingInsurance || readingInsurance}>
             <label className="form-field">
               <span>Số thẻ BHYT <span className="required">*</span></span>
               <input
@@ -485,8 +543,8 @@ export default function StudentHealthProfile() {
           </fieldset>
           <p className="form-note">Trạng thái hiệu lực của thẻ BHYT sẽ tự động tính theo ngày có hiệu lực và ngày hết hạn.</p>
           <div className="dialog-actions">
-            <button type="button" className="button secondary" disabled={savingInsurance} onClick={closeInsuranceModal}>Hủy</button>
-            <button type="submit" disabled={savingInsurance} className="button primary">{savingInsurance ? "Đang lưu…" : "Lưu thẻ BHYT"}</button>
+            <button type="button" className="button secondary" disabled={savingInsurance || readingInsurance} onClick={closeInsuranceModal}>Hủy</button>
+            <button type="submit" disabled={savingInsurance || readingInsurance} className="button primary">{savingInsurance ? "Đang lưu…" : "Lưu thẻ BHYT"}</button>
           </div>
         </form>
       </Modal>

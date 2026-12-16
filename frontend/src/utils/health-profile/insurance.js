@@ -34,6 +34,7 @@ export function fromInsuranceResponse(rawData, fallback = {}) {
     validUntil: data?.expirationDate ?? data?.validUntil ?? fallback?.validUntil ?? "",
     initialProvider: data?.initialHospital ?? data?.registeredHospital ?? data?.initialProvider ?? fallback?.initialProvider ?? "",
     issuedAt: data?.issueAt ?? data?.issuedAt ?? fallback?.issuedAt ?? "",
+    cardImageUrl: data?.cardImageUrl ?? fallback?.cardImageUrl ?? "",
     benefits: data?.benefits ?? fallback?.benefits ?? "",
   };
 }
@@ -50,6 +51,7 @@ export function toInsuranceRequest(draft, studentId) {
 
   return {
     cardNumber,
+    ...(draft.cardImageUrl ? { cardImageUrl: draft.cardImageUrl } : {}),
     studentId: parsedStudentId,
     effectiveDate,
     expirationDate,
