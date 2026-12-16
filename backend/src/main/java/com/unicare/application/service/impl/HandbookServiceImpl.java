@@ -1,10 +1,13 @@
 package com.unicare.application.service.impl;
 
+import com.unicare.application.dto.HandbookSectionDto;
 import com.unicare.application.dto.request.HandbookRequest;
 import com.unicare.application.dto.response.HandbookResponse;
 import com.unicare.application.service.HandbookService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.ResourceNotFoundException;
+import com.unicare.common.util.HandbookContentUtils;
+import com.unicare.common.util.ValidationUtils;
 import com.unicare.domain.entity.Handbook;
 import com.unicare.domain.entity.ManagementStaff;
 import com.unicare.domain.entity.User;
@@ -109,6 +112,7 @@ public class HandbookServiceImpl implements HandbookService {
     @Transactional
     public HandbookResponse createHandbook(HandbookRequest request, String currentUsername) {
         validateRequest(request);
+        ResolvedHandbookContent resolved = resolveHandbookContent(request);
         ManagementStaff publisher = resolveOrCreateManagementStaff(currentUsername);
 
         String cleanTopic = validateAndNormalizeTopic(request.getTopic());
@@ -118,7 +122,9 @@ public class HandbookServiceImpl implements HandbookService {
 
         Handbook handbook = Handbook.builder()
                 .title(request.getTitle().trim())
-                .content(request.getContent().trim())
+                .content(resolved.markdownContent())
+                .contentBlocks(resolved.blocksJson())
+                .coverImageUrl(resolved.coverImageUrl())
                 .topic(cleanTopic)
                 .status(cleanStatus)
                 .publishedAt(OffsetDateTime.now(VIETNAM_ZONE))
@@ -136,13 +142,16 @@ public class HandbookServiceImpl implements HandbookService {
             throw new BadRequestException("Mã ID bài viết cẩm nang không được để trống");
         }
         validateRequest(request);
+        ResolvedHandbookContent resolved = resolveHandbookContent(request);
         resolveOrCreateManagementStaff(currentUsername);
 
         Handbook existing = handbookRepository.findByIdWithPublisher(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài viết cẩm nang với mã ID: " + id));
 
         existing.setTitle(request.getTitle().trim());
-        existing.setContent(request.getContent().trim());
+        existing.setContent(resolved.markdownContent());
+        existing.setContentBlocks(resolved.blocksJson());
+        existing.setCoverImageUrl(resolved.coverImageUrl());
         existing.setTopic(validateAndNormalizeTopic(request.getTopic()));
         if (request.getStatus() != null && !request.getStatus().isBlank()) {
             existing.setStatus(validateAndNormalizeStatus(request.getStatus()));
@@ -188,12 +197,41 @@ public class HandbookServiceImpl implements HandbookService {
         if (request.getTitle().trim().length() > 200) {
             throw new BadRequestException("Tiêu đề bài viết không được vượt quá 200 ký tự");
         }
-        if (request.getContent() == null || request.getContent().trim().isEmpty()) {
-            throw new BadRequestException("Nội dung bài viết không được để trống");
-        }
         if (request.getTopic() == null || request.getTopic().trim().isEmpty()) {
             throw new BadRequestException("Chủ đề bài viết không được để trống");
         }
+    }
+
+    private ResolvedHandbookContent resolveHandbookContent(HandbookRequest request) {
+        List<HandbookSectionDto> normalizedSections = HandbookContentUtils.normalizeSections(request.getSections());
+        String markdownContent;
+        if (!normalizedSections.isEmpty()) {
+            markdownContent = HandbookContentUtils.serializeSectionsToMarkdown(normalizedSections);
+            if (markdownContent.isBlank()) {
+                throw new BadRequestException("Nội dung bài viết không được để trống");
+            }
+        } else if (request.getContent() != null && !request.getContent().trim().isEmpty()) {
+            markdownContent = request.getContent().trim();
+            normalizedSections = HandbookContentUtils.parseMarkdownToSections(markdownContent);
+        } else {
+            throw new BadRequestException("Nội dung bài viết không được để trống");
+        }
+
+        String blocksJson = HandbookContentUtils.toJson(normalizedSections);
+        String coverImageUrl = resolveCoverImageUrl(request.getCoverImageUrl(), normalizedSections);
+        return new ResolvedHandbookContent(markdownContent, blocksJson, coverImageUrl);
+    }
+
+    private String resolveCoverImageUrl(String rawCoverImageUrl, List<HandbookSectionDto> sections) {
+        String explicitCover = ValidationUtils.optionalBoundedText(rawCoverImageUrl, 500, "Đường dẫn ảnh bìa");
+        if (explicitCover != null) {
+            return explicitCover;
+        }
+        String firstImage = HandbookContentUtils.extractFirstImageUrl(sections);
+        return (firstImage != null && firstImage.length() <= 500) ? firstImage : null;
+    }
+
+    private record ResolvedHandbookContent(String markdownContent, String blocksJson, String coverImageUrl) {
     }
 
     private String validateAndNormalizeTopic(String rawTopic) {

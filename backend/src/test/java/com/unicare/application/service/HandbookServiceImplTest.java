@@ -1,5 +1,6 @@
 package com.unicare.application.service;
 
+import com.unicare.application.dto.HandbookSectionDto;
 import com.unicare.application.dto.request.HandbookRequest;
 import com.unicare.application.dto.response.HandbookResponse;
 import com.unicare.application.service.impl.HandbookServiceImpl;
@@ -349,5 +350,61 @@ class HandbookServiceImplTest {
         when(handbookRepository.findById(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> handbookService.deleteHandbook(999L))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("Admin - Tạo và cập nhật bài viết dạng sections JSON có ảnh minh họa, tự sinh content Markdown và coverImageUrl")
+    void createAndUpdateHandbook_WithSectionsJson_Success() {
+        when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
+        when(managementStaffRepository.findById(1L)).thenReturn(Optional.of(managementStaff));
+
+        List<HandbookSectionDto> sections = List.of(
+                HandbookSectionDto.builder()
+                        .type("text")
+                        .text("  Căng thẳng kéo dài ảnh hưởng trực tiếp đến giấc ngủ.  ")
+                        .build(),
+                HandbookSectionDto.builder()
+                        .type("image")
+                        .imageUrl("https://res.cloudinary.com/kppsmr1h/image/upload/v1/breathing.jpg")
+                        .imageCaption("Kỹ thuật hít thở 4-7-8")
+                        .build(),
+                HandbookSectionDto.builder()
+                        .type("section")
+                        .text("Hãy thử hít vào 4 giây và thở ra 8 giây.")
+                        .imageUrl("https://res.cloudinary.com/kppsmr1h/image/upload/v1/sleep.jpg")
+                        .imageCaption("Ngủ đủ giấc")
+                        .build()
+        );
+
+        HandbookRequest createReq = HandbookRequest.builder()
+                .title("Cẩm nang ngủ ngon")
+                .topic("SLEEP_HYGIENE")
+                .sections(sections)
+                .build();
+
+        HandbookResponse created = handbookService.createHandbook(createReq, "admin01");
+
+        assertThat(created.getSections()).hasSize(3);
+        assertThat(created.getBlocks()).hasSize(3);
+        assertThat(created.getCoverImageUrl()).isEqualTo("https://res.cloudinary.com/kppsmr1h/image/upload/v1/breathing.jpg");
+        assertThat(created.getContent()).contains("![Kỹ thuật hít thở 4-7-8](https://res.cloudinary.com/kppsmr1h/image/upload/v1/breathing.jpg)");
+        assertThat(created.getContent()).contains("Hãy thử hít vào 4 giây và thở ra 8 giây.");
+
+        // Tương thích ngược: bài viết cũ chỉ có content Markdown vẫn parse ra được sections & coverImageUrl
+        Handbook legacyMarkdown = Handbook.builder()
+                .id(20L)
+                .title("Bài viết Markdown")
+                .content("Đoạn mở đầu\n\n![Thư giãn](https://res.cloudinary.com/kppsmr1h/image/upload/v1/relax.png)\n\nĐoạn kết")
+                .topic("RELAXATION")
+                .status("PUBLISHED")
+                .publishedAt(OffsetDateTime.now())
+                .publisher(managementStaff)
+                .build();
+        when(handbookRepository.findByIdWithPublisher(20L)).thenReturn(Optional.of(legacyMarkdown));
+
+        HandbookResponse legacyResp = handbookService.getPublishedHandbookById(20L);
+        assertThat(legacyResp.getSections()).hasSize(3);
+        assertThat(legacyResp.getSections().get(1).getImageUrl()).isEqualTo("https://res.cloudinary.com/kppsmr1h/image/upload/v1/relax.png");
+        assertThat(legacyResp.getCoverImageUrl()).isEqualTo("https://res.cloudinary.com/kppsmr1h/image/upload/v1/relax.png");
     }
 }

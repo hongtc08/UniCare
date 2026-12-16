@@ -55,3 +55,9 @@ app:
   mail:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:noreply@unicare.edu.vn}
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+    handbook-folder: ${CLOUDINARY_HANDBOOK_FOLDER:unicare/handbooks}
+    bhyt-folder: ${CLOUDINARY_BHYT_FOLDER:unicare/health-insurances}

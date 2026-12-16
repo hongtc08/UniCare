@@ -112,10 +112,8 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
         String cleanHospital = ValidationUtils.requireBoundedText(
                 request.getInitialHospital(), 150, "Nơi đăng ký khám chữa bệnh ban đầu");
 
-        String cleanIssueAt = null;
-        if (request.getIssueAt() != null && !request.getIssueAt().isBlank()) {
-            cleanIssueAt = ValidationUtils.requireBoundedText(request.getIssueAt(), 150, "Nơi cấp/đổi thẻ BHYT");
-        }
+        String cleanIssueAt = ValidationUtils.optionalBoundedText(request.getIssueAt(), 150, "Nơi cấp/đổi thẻ BHYT");
+        String cleanCardImageUrl = ValidationUtils.optionalBoundedText(request.getCardImageUrl(), 500, "Đường dẫn ảnh thẻ BHYT");
 
         HealthInsurance insurance = HealthInsurance.builder()
                 .cardNumber(cleanCardNumber)
@@ -124,6 +122,7 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
                 .expirationDate(request.getExpirationDate())
                 .initialHospital(cleanHospital)
                 .issueAt(cleanIssueAt)
+                .cardImageUrl(cleanCardImageUrl)
                 .build();
 
         HealthInsurance savedInsurance = healthInsuranceRepository.save(insurance);
@@ -151,16 +150,18 @@ public class HealthInsuranceServiceImpl implements HealthInsuranceService {
         String cleanHospital = ValidationUtils.requireBoundedText(
                 request.getInitialHospital(), 150, "Nơi đăng ký khám chữa bệnh ban đầu");
 
-        String cleanIssueAt = null;
-        if (request.getIssueAt() != null && !request.getIssueAt().isBlank()) {
-            cleanIssueAt = ValidationUtils.requireBoundedText(request.getIssueAt(), 150, "Nơi cấp/đổi thẻ BHYT");
-        }
+        String cleanIssueAt = ValidationUtils.optionalBoundedText(request.getIssueAt(), 150, "Nơi cấp/đổi thẻ BHYT");
+        String cleanCardImageUrl = ValidationUtils.optionalBoundedText(request.getCardImageUrl(), 500, "Đường dẫn ảnh thẻ BHYT");
 
         insurance.setCardNumber(cleanCardNumber);
         insurance.setEffectiveDate(request.getEffectiveDate());
         insurance.setExpirationDate(request.getExpirationDate());
         insurance.setInitialHospital(cleanHospital);
         insurance.setIssueAt(cleanIssueAt);
+        // Chỉ ghi đè ảnh thẻ khi client truyền field này (tránh làm mất ảnh cũ nếu FE không gửi lại)
+        if (request.getCardImageUrl() != null) {
+            insurance.setCardImageUrl(cleanCardImageUrl);
+        }
 
         HealthInsurance updatedInsurance = healthInsuranceRepository.save(insurance);
         return HealthInsuranceResponse.fromEntity(updatedInsurance, LocalDate.now());
