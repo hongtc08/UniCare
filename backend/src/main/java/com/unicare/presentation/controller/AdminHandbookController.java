@@ -2,10 +2,15 @@ package com.unicare.presentation.controller;
 
 import com.unicare.application.dto.request.HandbookRequest;
 import com.unicare.application.dto.response.HandbookResponse;
+import com.unicare.application.dto.response.UploadedImageResponse;
 import com.unicare.application.service.HandbookService;
+import com.unicare.application.service.ImageStorageService;
 import com.unicare.common.response.ApiResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
 import java.util.List;
@@ -32,9 +38,33 @@ import java.util.Map;
 public class AdminHandbookController {
 
     private final HandbookService handbookService;
+    private final ImageStorageService imageStorageService;
+    private final String handbookFolder;
 
     public AdminHandbookController(HandbookService handbookService) {
+        this(handbookService, null, "unicare/handbooks");
+    }
+
+    @Autowired
+    public AdminHandbookController(
+            HandbookService handbookService,
+            ImageStorageService imageStorageService,
+            @Value("${app.cloudinary.handbook-folder:unicare/handbooks}") String handbookFolder) {
         this.handbookService = handbookService;
+        this.imageStorageService = imageStorageService;
+        this.handbookFolder = handbookFolder;
+    }
+
+    /**
+     * Tải ảnh minh họa cho bài viết cẩm nang lên Cloudinary.
+     * POST /api/admin/handbooks/images
+     */
+    @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<UploadedImageResponse>> uploadHandbookImage(
+            @RequestParam("file") MultipartFile file) {
+        UploadedImageResponse uploaded = imageStorageService.uploadImage(file, handbookFolder);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tải ảnh minh họa cẩm nang thành công", uploaded));
     }
 
     /**

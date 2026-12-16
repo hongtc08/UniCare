@@ -27,6 +27,12 @@ public class Handbook {
     @Column(name = "content", columnDefinition = "TEXT", nullable = false)
     private String content;
 
+    @Column(name = "cover_image_url", length = 500)
+    private String coverImageUrl;
+
+    @Column(name = "content_blocks", columnDefinition = "TEXT")
+    private String contentBlocks;
+
     @Column(name = "topic", nullable = false, length = 30)
     private String topic;
 

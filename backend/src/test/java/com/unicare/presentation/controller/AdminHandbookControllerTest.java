@@ -3,7 +3,9 @@ package com.unicare.presentation.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.unicare.application.dto.request.HandbookRequest;
 import com.unicare.application.dto.response.HandbookResponse;
+import com.unicare.application.dto.response.UploadedImageResponse;
 import com.unicare.application.service.HandbookService;
+import com.unicare.application.service.ImageStorageService;
 import com.unicare.presentation.advice.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -13,9 +15,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.nio.charset.StandardCharsets;
 
 import java.security.Principal;
 import java.time.OffsetDateTime;
@@ -29,6 +34,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -44,13 +50,17 @@ class AdminHandbookControllerTest {
     @Mock
     private HandbookService handbookService;
 
-    @InjectMocks
+    @Mock
+    private ImageStorageService imageStorageService;
+
     private AdminHandbookController adminHandbookController;
 
     private Principal adminPrincipal;
 
     @BeforeEach
     void setUp() {
+        adminHandbookController = new AdminHandbookController(
+                handbookService, imageStorageService, "unicare/handbooks");
         mockMvc = MockMvcBuilders.standaloneSetup(adminHandbookController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -165,6 +175,27 @@ class AdminHandbookControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
         verify(handbookService).deleteHandbook(5L);
+    }
+
+    @Test
+    @DisplayName("POST /api/admin/handbooks/images - Tải ảnh minh họa cẩm nang lên Cloudinary thành công (201 Created)")
+    void uploadHandbookImage_Success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "cover.png", "image/png", "png-bytes".getBytes(StandardCharsets.UTF_8));
+        UploadedImageResponse uploaded = UploadedImageResponse.builder()
+                .url("https://res.cloudinary.com/kppsmr1h/image/upload/v1/unicare/handbooks/cover.png")
+                .secureUrl("https://res.cloudinary.com/kppsmr1h/image/upload/v1/unicare/handbooks/cover.png")
+                .publicId("unicare/handbooks/cover")
+                .format("png")
+                .build();
+
+        when(imageStorageService.uploadImage(any(), eq("unicare/handbooks"))).thenReturn(uploaded);
+
+        mockMvc.perform(multipart("/api/admin/handbooks/images").file(file))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.secureUrl").value(uploaded.getSecureUrl()))
+                .andExpect(jsonPath("$.data.publicId").value("unicare/handbooks/cover"));
     }
 
     @Test

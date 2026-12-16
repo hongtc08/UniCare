@@ -1,8 +1,14 @@
 package com.unicare.common.util;
 
 import com.unicare.common.exception.BadRequestException;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.Locale;
+import java.util.Set;
 
 public final class ValidationUtils {
+
+    public static final long MAX_IMAGE_SIZE_BYTES = 10L * 1024L * 1024L;
 
     /**
      * Regex chuẩn mã thẻ BHYT tại Việt Nam:
@@ -27,6 +33,33 @@ public final class ValidationUtils {
             throw new BadRequestException(fieldLabel + " không được vượt quá " + maxLength + " ký tự");
         }
         return cleaned;
+    }
+
+    public static String optionalBoundedText(String value, int maxLength, String fieldLabel) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return requireBoundedText(value, maxLength, fieldLabel);
+    }
+
+    public static String validateImageFile(
+            MultipartFile file,
+            Set<String> allowedTypes,
+            long maxBytes,
+            String allowedFormatLabel
+    ) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Vui lòng chọn tệp hình ảnh để tải lên");
+        }
+        if (file.getSize() > maxBytes) {
+            throw new BadRequestException("Kích thước ảnh không được vượt quá 10MB");
+        }
+        String rawType = file.getContentType();
+        String normalized = rawType != null ? rawType.trim().toLowerCase(Locale.ROOT) : "";
+        if (!allowedTypes.contains(normalized)) {
+            throw new BadRequestException("Chỉ hỗ trợ tệp hình ảnh định dạng " + allowedFormatLabel);
+        }
+        return "image/jpg".equals(normalized) ? "image/jpeg" : normalized;
     }
 
     public static String requireValidBhytCardNumber(String cardNumber) {
