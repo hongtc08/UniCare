@@ -124,34 +124,21 @@ class BroadcastNotificationServiceImplTest {
     }
 
     @Test
-    @DisplayName("Phát thông báo theo Khoa (FACULTY) lưu scopeValue phân tách dấu phẩy và gửi đúng SV thuộc Khoa")
-    void createBroadcast_FacultyScope_Success() {
+    @DisplayName("Từ chối phạm vi theo Khoa (FACULTY) vì chỉ hỗ trợ phát thông báo toàn trường (ALL)")
+    void createBroadcast_FacultyScope_Rejected() {
         when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
-        when(facultyRepository.findAllById(any())).thenReturn(List.of(facultyCntt, facultyKtmt));
-        when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> {
-            Notification n = inv.getArgument(0);
-            n.setId(101L);
-            return n;
-        });
-        when(userRepository.findStudentsByRoleAndStatusAndFacultyIds(
-                Role.SINH_VIEN, UserStatus.ACTIVE, List.of(1, 3)))
-                .thenReturn(List.of(student1));
-        when(notificationRecipientRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
         BroadcastNotificationRequest request = BroadcastNotificationRequest.builder()
                 .title("Thông báo riêng Khoa CNTT & KTMT")
                 .content("Lịch tư vấn tâm lý bổ sung.")
                 .targetScope("FACULTY")
-                .facultyIds(List.of(1, 3, 1))
+                .facultyIds(List.of(1, 3))
                 .status("SENT")
                 .build();
 
-        BroadcastNotificationResponse response = service.createBroadcast(request, "ctsv01");
-
-        assertThat(response.getTargetScope()).isEqualTo("FACULTY");
-        assertThat(response.getScopeValue()).isEqualTo("1,3");
-        assertThat(response.getFacultyIds()).containsExactly(1, 3);
-        assertThat(response.getRecipientCount()).isEqualTo(1L);
+        assertThatThrownBy(() -> service.createBroadcast(request, "ctsv01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Chỉ chấp nhận ALL");
     }
 
     @Test
@@ -205,7 +192,7 @@ class BroadcastNotificationServiceImplTest {
     }
 
     @Test
-    @DisplayName("Chặn scope COURSE/CLASS cũ, FACULTY rỗng, khoa không tồn tại và chặn non-BAN_QUAN_LY")
+    @DisplayName("Chặn scope COURSE/CLASS/FACULTY và chặn non-BAN_QUAN_LY")
     void validationAndAuthorizationChecks() {
         when(userRepository.findByUsername("sv01")).thenReturn(Optional.of(student1));
         assertThatThrownBy(() -> service.getAllBroadcasts("sv01"))
@@ -217,23 +204,18 @@ class BroadcastNotificationServiceImplTest {
                 .title("Test").content("Test").targetScope("COURSE").build();
         assertThatThrownBy(() -> service.createBroadcast(courseReq, "ctsv01"))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("ALL hoặc FACULTY");
+                .hasMessageContaining("Chỉ chấp nhận ALL");
 
         BroadcastNotificationRequest classReq = BroadcastNotificationRequest.builder()
                 .title("Test").content("Test").targetScope("CLASS").build();
         assertThatThrownBy(() -> service.createBroadcast(classReq, "ctsv01"))
                 .isInstanceOf(BadRequestException.class);
 
-        BroadcastNotificationRequest emptyFacultyReq = BroadcastNotificationRequest.builder()
-                .title("Test").content("Test").targetScope("FACULTY").facultyIds(List.of()).build();
-        assertThatThrownBy(() -> service.createBroadcast(emptyFacultyReq, "ctsv01"))
-                .isInstanceOf(BadRequestException.class);
-
-        when(facultyRepository.findAllById(any())).thenReturn(List.of());
-        BroadcastNotificationRequest missingFacultyReq = BroadcastNotificationRequest.builder()
-                .title("Test").content("Test").targetScope("FACULTY").facultyIds(List.of(99)).build();
-        assertThatThrownBy(() -> service.createBroadcast(missingFacultyReq, "ctsv01"))
-                .isInstanceOf(ResourceNotFoundException.class);
+        BroadcastNotificationRequest facultyReq = BroadcastNotificationRequest.builder()
+                .title("Test").content("Test").targetScope("FACULTY").facultyIds(List.of(1)).build();
+        assertThatThrownBy(() -> service.createBroadcast(facultyReq, "ctsv01"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Chỉ chấp nhận ALL");
     }
 
     @Test
@@ -244,7 +226,7 @@ class BroadcastNotificationServiceImplTest {
                 .targetScope("ALL").status("SENT").author(managerUser).build();
         Notification sent2 = Notification.builder()
                 .id(2L).type("BROADCAST").title("TB 2").content("ND 2")
-                .targetScope("FACULTY").scopeValue("1,3").status("SENT").author(managerUser).build();
+                .targetScope("ALL").status("SENT").author(managerUser).build();
         Notification draft3 = Notification.builder()
                 .id(3L).type("BROADCAST").title("Nháp 3").content("ND 3")
                 .targetScope("ALL").status("DRAFT").author(managerUser).build();
@@ -383,16 +365,8 @@ class BroadcastNotificationServiceImplTest {
                 BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(null).build(), "ctsv01"))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> service.createBroadcast(
-                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(Arrays.asList(1, null)).build(), "ctsv01"))
-                .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> service.createBroadcast(
-                BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(List.of(0)).build(), "ctsv01"))
-                .isInstanceOf(BadRequestException.class);
-
-        when(facultyRepository.findAllById(any())).thenReturn(List.of());
-        assertThatThrownBy(() -> service.createBroadcast(
                 BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("FACULTY").facultyIds(List.of(1)).build(), "ctsv01"))
-                .isInstanceOf(ResourceNotFoundException.class);
+                .isInstanceOf(BadRequestException.class);
 
         assertThatThrownBy(() -> service.createBroadcast(
                 BroadcastNotificationRequest.builder().title("TD").content("ND").targetScope("ALL").status("PUBLISHED").build(), "ctsv01"))

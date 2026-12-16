@@ -5,7 +5,6 @@ import com.unicare.application.dto.response.BroadcastNotificationResponse;
 import com.unicare.application.service.BroadcastNotificationService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.ResourceNotFoundException;
-import com.unicare.domain.entity.Faculty;
 import com.unicare.domain.entity.Notification;
 import com.unicare.domain.entity.NotificationRecipient;
 import com.unicare.domain.entity.User;
@@ -35,7 +34,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Triển khai nghiệp vụ phát thông báo diện rộng cho Sinh viên toàn trường hoặc theo Khoa (UC-12.A).
+ * Triển khai nghiệp vụ phát thông báo diện rộng cho Sinh viên toàn trường (UC-12.A).
  */
 @Service
 public class BroadcastNotificationServiceImpl implements BroadcastNotificationService {
@@ -43,7 +42,6 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
     public static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     public static final String TYPE_BROADCAST = "BROADCAST";
     public static final String SCOPE_ALL = "ALL";
-    public static final String SCOPE_FACULTY = "FACULTY";
     public static final String STATUS_DRAFT = "DRAFT";
     public static final String STATUS_SENT = "SENT";
 
@@ -177,7 +175,7 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
                 .build();
 
         Notification saved = notificationRepository.save(notification);
-        long recipientCount = dispatchIfSent(saved, payload.targetScope(), payload.facultyIds());
+        long recipientCount = dispatchIfSent(saved);
         return BroadcastNotificationResponse.fromEntity(saved, recipientCount);
     }
 
@@ -206,18 +204,16 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
         }
 
         Notification saved = notificationRepository.save(existing);
-        long recipientCount = dispatchIfSent(saved, payload.targetScope(), payload.facultyIds());
+        long recipientCount = dispatchIfSent(saved);
         return BroadcastNotificationResponse.fromEntity(saved, recipientCount);
     }
 
-    private long dispatchIfSent(Notification saved, String targetScope, List<Integer> facultyIds) {
+    private long dispatchIfSent(Notification saved) {
         if (!STATUS_SENT.equalsIgnoreCase(saved.getStatus())) {
             return 0L;
         }
 
-        List<User> targetUsers = SCOPE_ALL.equals(targetScope)
-                ? userRepository.findByRoleAndStatus(Role.SINH_VIEN, UserStatus.ACTIVE)
-                : userRepository.findStudentsByRoleAndStatusAndFacultyIds(Role.SINH_VIEN, UserStatus.ACTIVE, facultyIds);
+        List<User> targetUsers = userRepository.findByRoleAndStatus(Role.SINH_VIEN, UserStatus.ACTIVE);
 
         if (targetUsers == null || targetUsers.isEmpty()) {
             return 0L;
@@ -287,41 +283,8 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
         }
 
         String scope = validateBroadcastScope(request.getTargetScope());
-
-        List<Integer> validatedFacultyIds = List.of();
-        String scopeValue = null;
-        if (SCOPE_FACULTY.equals(scope)) {
-            List<Integer> rawIds = request.getFacultyIds();
-            if (rawIds == null || rawIds.isEmpty()) {
-                throw new BadRequestException("Vui lòng chọn ít nhất một Khoa khi gửi thông báo theo phạm vi FACULTY");
-            }
-            Set<Integer> uniqueIds = new LinkedHashSet<>();
-            for (Integer id : rawIds) {
-                if (id == null || id <= 0) {
-                    throw new BadRequestException("Danh sách mã Khoa (facultyIds) chứa giá trị không hợp lệ");
-                }
-                uniqueIds.add(id);
-            }
-
-            List<Faculty> foundFaculties = facultyRepository.findAllById(uniqueIds);
-            Set<Integer> foundIds = foundFaculties.stream()
-                    .map(Faculty::getId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            for (Integer id : uniqueIds) {
-                if (!foundIds.contains(id)) {
-                    throw new ResourceNotFoundException("Không tìm thấy Khoa với ID: " + id);
-                }
-            }
-
-            validatedFacultyIds = List.copyOf(uniqueIds);
-            scopeValue = validatedFacultyIds.stream()
-                    .map(String::valueOf)
-                    .collect(Collectors.joining(","));
-        }
-
         String status = normalizeStatus(request.getStatus());
-        return new ValidatedBroadcast(title, content, topic, scope, scopeValue, validatedFacultyIds, status);
+        return new ValidatedBroadcast(title, content, topic, scope, null, status);
     }
 
     private String validateBroadcastScope(String rawScope) {
@@ -329,11 +292,11 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
             throw new BadRequestException("Phạm vi gửi thông báo (targetScope) không được để trống");
         }
         String upper = rawScope.trim().toUpperCase(Locale.ROOT);
-        if (SCOPE_ALL.equals(upper) || SCOPE_FACULTY.equals(upper)) {
+        if (SCOPE_ALL.equals(upper)) {
             return upper;
         }
         throw new BadRequestException(
-                "Phạm vi gửi thông báo không hợp lệ: " + rawScope + ". Chỉ chấp nhận ALL hoặc FACULTY");
+                "Phạm vi gửi thông báo không hợp lệ: " + rawScope + ". Chỉ chấp nhận ALL (Toàn trường)");
     }
 
     private String normalizeStatus(String rawStatus) {
@@ -361,7 +324,6 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
             String topic,
             String targetScope,
             String scopeValue,
-            List<Integer> facultyIds,
             String status
     ) {
     }
