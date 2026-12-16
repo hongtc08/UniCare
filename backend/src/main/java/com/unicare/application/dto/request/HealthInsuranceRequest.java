@@ -1,5 +1,6 @@
 package com.unicare.application.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -34,6 +35,10 @@ public class HealthInsuranceRequest {
 
     @Size(max = 150, message = "Nơi cấp/đổi thẻ BHYT không được vượt quá 150 ký tự")
     private String issueAt;
+
+    @Size(max = 500, message = "Đường dẫn ảnh thẻ BHYT không được vượt quá 500 ký tự")
+    @JsonAlias("card_image_url")
+    private String cardImageUrl;
 
     public HealthInsuranceRequest() {
     }
@@ -116,6 +121,14 @@ public class HealthInsuranceRequest {
         this.issueAt = issueAt;
     }
 
+    public String getCardImageUrl() {
+        return cardImageUrl;
+    }
+
+    public void setCardImageUrl(String cardImageUrl) {
+        this.cardImageUrl = cardImageUrl;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -127,6 +140,7 @@ public class HealthInsuranceRequest {
         private LocalDate expirationDate;
         private String initialHospital;
         private String issueAt;
+        private String cardImageUrl;
 
         public Builder cardNumber(String cardNumber) {
             this.cardNumber = cardNumber;
@@ -158,8 +172,16 @@ public class HealthInsuranceRequest {
             return this;
         }
 
+        public Builder cardImageUrl(String cardImageUrl) {
+            this.cardImageUrl = cardImageUrl;
+            return this;
+        }
+
         public HealthInsuranceRequest build() {
-            return new HealthInsuranceRequest(cardNumber, studentId, effectiveDate, expirationDate, initialHospital, issueAt);
+            HealthInsuranceRequest request = new HealthInsuranceRequest(
+                    cardNumber, studentId, effectiveDate, expirationDate, initialHospital, issueAt);
+            request.setCardImageUrl(cardImageUrl);
+            return request;
         }
     }
 }

@@ -1,8 +1,12 @@
 package com.unicare.presentation.controller;
 
 import com.unicare.application.dto.request.HealthInsuranceRequest;
+import com.unicare.application.dto.response.HealthInsuranceExtractionResponse;
 import com.unicare.application.dto.response.HealthInsuranceResponse;
+import com.unicare.application.dto.response.UploadedImageResponse;
+import com.unicare.application.service.HealthInsuranceOcrService;
 import com.unicare.application.service.HealthInsuranceService;
+import com.unicare.application.service.ImageStorageService;
 import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.enums.HealthInsuranceStatus;
@@ -15,8 +19,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.nio.charset.StandardCharsets;
 
 import java.security.Principal;
 import java.time.LocalDate;
@@ -38,7 +45,12 @@ class HealthInsuranceControllerTest {
         @Mock
         private HealthInsuranceService healthInsuranceService;
 
-        @InjectMocks
+        @Mock
+        private ImageStorageService imageStorageService;
+
+        @Mock
+        private HealthInsuranceOcrService healthInsuranceOcrService;
+
         private HealthInsuranceController healthInsuranceController;
 
         private HealthInsuranceResponse sampleResponse;
@@ -56,6 +68,12 @@ class HealthInsuranceControllerTest {
 
         @BeforeEach
         void setUp() {
+                healthInsuranceController = new HealthInsuranceController(
+                                healthInsuranceService,
+                                imageStorageService,
+                                healthInsuranceOcrService,
+                                "unicare/health-insurances"
+                );
                 mockMvc = MockMvcBuilders.standaloneSetup(healthInsuranceController)
                                 .setControllerAdvice(new GlobalExceptionHandler())
                                 .build();
@@ -226,5 +244,46 @@ class HealthInsuranceControllerTest {
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.success").value(true))
                                 .andExpect(jsonPath("$.data.studentId").value(10));
+        }
+
+        @Test
+        @DisplayName("POST /api/health-insurances/card-image - Tải ảnh thẻ BHYT lên Cloudinary (201 Created)")
+        void uploadCardImage_Success() throws Exception {
+                MockMultipartFile file = new MockMultipartFile(
+                                "file", "bhyt.jpg", "image/jpeg", "jpg-bytes".getBytes(StandardCharsets.UTF_8));
+                UploadedImageResponse uploaded = UploadedImageResponse.builder()
+                                .url("https://res.cloudinary.com/kppsmr1h/image/upload/v1/unicare/health-insurances/bhyt.jpg")
+                                .secureUrl("https://res.cloudinary.com/kppsmr1h/image/upload/v1/unicare/health-insurances/bhyt.jpg")
+                                .publicId("unicare/health-insurances/bhyt")
+                                .build();
+
+                when(imageStorageService.uploadImage(any(), eq("unicare/health-insurances"))).thenReturn(uploaded);
+
+                mockMvc.perform(multipart("/api/health-insurances/card-image").file(file))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data.secureUrl").value(uploaded.getSecureUrl()));
+        }
+
+        @Test
+        @DisplayName("POST /api/health-insurances/extract-from-image - Trích xuất BHYT bằng AI (200 OK)")
+        void extractFromImage_Success() throws Exception {
+                MockMultipartFile file = new MockMultipartFile(
+                                "file", "bhyt.png", "image/png", "png-bytes".getBytes(StandardCharsets.UTF_8));
+                HealthInsuranceExtractionResponse extracted = HealthInsuranceExtractionResponse.builder()
+                                .cardNumber("SV4791234567890")
+                                .effectiveDate(LocalDate.of(2026, 1, 1))
+                                .expirationDate(LocalDate.of(2026, 12, 31))
+                                .initialHospital("BV Thủ Đức")
+                                .issueAt("BHXH TP. Thủ Đức")
+                                .build();
+
+                when(healthInsuranceOcrService.extractFromImage(any())).thenReturn(extracted);
+
+                mockMvc.perform(multipart("/api/health-insurances/extract-from-image").file(file))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data.cardNumber").value("SV4791234567890"))
+                                .andExpect(jsonPath("$.data.initialHospital").value("BV Thủ Đức"));
         }
 }

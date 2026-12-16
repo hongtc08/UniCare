@@ -40,6 +40,9 @@ public class HealthInsurance {
     @Column(name = "issue_at", length = 150)
     private String issueAt;
 
+    @Column(name = "card_image_url", length = 500)
+    private String cardImageUrl;
+
     public HealthInsurance(String cardNumber, Student student, LocalDate effectiveDate, LocalDate expirationDate,
             String initialHospital, String issueAt) {
         this.cardNumber = cardNumber;

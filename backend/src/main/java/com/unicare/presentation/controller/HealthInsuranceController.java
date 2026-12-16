@@ -1,14 +1,22 @@
 package com.unicare.presentation.controller;
 
 import com.unicare.application.dto.request.HealthInsuranceRequest;
+import com.unicare.application.dto.response.HealthInsuranceExtractionResponse;
 import com.unicare.application.dto.response.HealthInsuranceResponse;
+import com.unicare.application.dto.response.UploadedImageResponse;
+import com.unicare.application.service.HealthInsuranceOcrService;
 import com.unicare.application.service.HealthInsuranceService;
+import com.unicare.application.service.ImageStorageService;
 import com.unicare.common.response.ApiResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
 import java.util.List;
@@ -18,9 +26,24 @@ import java.util.List;
 public class HealthInsuranceController {
 
     private final HealthInsuranceService healthInsuranceService;
+    private final ImageStorageService imageStorageService;
+    private final HealthInsuranceOcrService healthInsuranceOcrService;
+    private final String bhytFolder;
 
     public HealthInsuranceController(HealthInsuranceService healthInsuranceService) {
+        this(healthInsuranceService, null, null, "unicare/health-insurances");
+    }
+
+    @Autowired
+    public HealthInsuranceController(
+            HealthInsuranceService healthInsuranceService,
+            ImageStorageService imageStorageService,
+            HealthInsuranceOcrService healthInsuranceOcrService,
+            @Value("${app.cloudinary.bhyt-folder:unicare/health-insurances}") String bhytFolder) {
         this.healthInsuranceService = healthInsuranceService;
+        this.imageStorageService = imageStorageService;
+        this.healthInsuranceOcrService = healthInsuranceOcrService;
+        this.bhytFolder = bhytFolder;
     }
 
     /**
@@ -67,6 +90,33 @@ public class HealthInsuranceController {
         String currentUsername = principal != null ? principal.getName() : null;
         HealthInsuranceResponse response = healthInsuranceService.getHealthInsuranceByStudentId(studentId, currentUsername);
         return ResponseEntity.ok(ApiResponse.success("Lấy thông tin thẻ BHYT sinh viên thành công", response));
+    }
+
+    /**
+     * Tải ảnh thẻ BHYT lên Cloudinary để lưu trữ và hiển thị lại.
+     * POST /api/health-insurances/card-image
+     */
+    @PostMapping(value = "/card-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN')")
+    public ResponseEntity<ApiResponse<UploadedImageResponse>> uploadCardImage(
+            @RequestParam("file") MultipartFile file
+    ) {
+        UploadedImageResponse uploaded = imageStorageService.uploadImage(file, bhytFolder);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tải ảnh thẻ BHYT lên thành công", uploaded));
+    }
+
+    /**
+     * Đọc thông tin thẻ BHYT từ hình ảnh bằng AI (dự phòng khi quét QR phía Frontend thất bại).
+     * POST /api/health-insurances/extract-from-image
+     */
+    @PostMapping(value = "/extract-from-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('NHAN_VIEN_Y_TE', 'SINH_VIEN')")
+    public ResponseEntity<ApiResponse<HealthInsuranceExtractionResponse>> extractFromImage(
+            @RequestParam("file") MultipartFile file
+    ) {
+        HealthInsuranceExtractionResponse extracted = healthInsuranceOcrService.extractFromImage(file);
+        return ResponseEntity.ok(ApiResponse.success("Trích xuất thông tin thẻ BHYT từ ảnh thành công", extracted));
     }
 
     /**

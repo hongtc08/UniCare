@@ -18,6 +18,7 @@ public class HealthInsuranceResponse {
     private LocalDate expirationDate;
     private String initialHospital;
     private String issueAt;
+    private String cardImageUrl;
     private String status;
     private String statusDescription;
     private Long daysRemaining;
@@ -70,6 +71,7 @@ public class HealthInsuranceResponse {
         response.setExpirationDate(entity.getExpirationDate());
         response.setInitialHospital(entity.getInitialHospital());
         response.setIssueAt(entity.getIssueAt());
+        response.setCardImageUrl(entity.getCardImageUrl());
 
         Student student = entity.getStudent();
         if (student != null) {
@@ -162,6 +164,14 @@ public class HealthInsuranceResponse {
         this.issueAt = issueAt;
     }
 
+    public String getCardImageUrl() {
+        return cardImageUrl;
+    }
+
+    public void setCardImageUrl(String cardImageUrl) {
+        this.cardImageUrl = cardImageUrl;
+    }
+
     public String getStatus() {
         return status;
     }
@@ -213,6 +223,7 @@ public class HealthInsuranceResponse {
         private LocalDate expirationDate;
         private String initialHospital;
         private String issueAt;
+        private String cardImageUrl;
         private String status;
         private String statusDescription;
         private Long daysRemaining;
@@ -272,6 +283,11 @@ public class HealthInsuranceResponse {
             return this;
         }
 
+        public Builder cardImageUrl(String cardImageUrl) {
+            this.cardImageUrl = cardImageUrl;
+            return this;
+        }
+
         public Builder status(HealthInsuranceStatus status) {
             this.status = status != null ? status.name() : null;
             return this;
@@ -298,11 +314,13 @@ public class HealthInsuranceResponse {
         }
 
         public HealthInsuranceResponse build() {
-            return new HealthInsuranceResponse(
+            HealthInsuranceResponse response = new HealthInsuranceResponse(
                     id, cardNumber, studentId, studentCode, studentName,
                     effectiveDate, expirationDate, initialHospital, issueAt,
                     status, statusDescription, daysRemaining
             );
+            response.setCardImageUrl(cardImageUrl);
+            return response;
         }
     }
 }

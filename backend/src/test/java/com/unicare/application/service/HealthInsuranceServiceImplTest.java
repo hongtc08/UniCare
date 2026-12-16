@@ -646,4 +646,45 @@ class HealthInsuranceServiceImplTest {
                                 .isInstanceOf(BadRequestException.class)
                                 .hasMessageContaining("Ngày hết hạn không được để trống");
         }
+
+        @Test
+        @DisplayName("Lưu và cập nhật đường dẫn ảnh thẻ BHYT (cardImageUrl), chặn URL quá 500 ký tự")
+        void createAndUpdateHealthInsurance_WithCardImageUrl() {
+                String imageUrl = "https://res.cloudinary.com/kppsmr1h/image/upload/v1/unicare/health-insurances/card.jpg";
+                HealthInsuranceRequest createReq = HealthInsuranceRequest.builder()
+                                .cardNumber("0791234567")
+                                .studentId(10L)
+                                .effectiveDate(LocalDate.now())
+                                .expirationDate(LocalDate.now().plusYears(1))
+                                .initialHospital("BV Thủ Đức")
+                                .cardImageUrl("  " + imageUrl + "  ")
+                                .build();
+
+                when(userRepository.findByUsername("nvyt01")).thenReturn(Optional.of(medicalStaffUser));
+                when(healthInsuranceRepository.existsByCardNumberIgnoreCase("0791234567")).thenReturn(false);
+                when(studentRepository.findById(10L)).thenReturn(Optional.of(student));
+                when(healthInsuranceRepository.existsByStudentId(10L)).thenReturn(false);
+                when(healthInsuranceRepository.save(any(HealthInsurance.class))).thenAnswer(inv -> {
+                        HealthInsurance h = inv.getArgument(0);
+                        h.setId(105L);
+                        return h;
+                });
+
+                HealthInsuranceResponse created = healthInsuranceService.createHealthInsurance(createReq, "nvyt01");
+                assertThat(created.getCardImageUrl()).isEqualTo(imageUrl);
+
+                HealthInsuranceRequest tooLongReq = HealthInsuranceRequest.builder()
+                                .cardNumber("0791234568")
+                                .studentId(10L)
+                                .effectiveDate(LocalDate.now())
+                                .expirationDate(LocalDate.now().plusYears(1))
+                                .initialHospital("BV Thủ Đức")
+                                .cardImageUrl("https://res.cloudinary.com/" + "a".repeat(480))
+                                .build();
+                when(healthInsuranceRepository.existsByCardNumberIgnoreCase("0791234568")).thenReturn(false);
+
+                assertThatThrownBy(() -> healthInsuranceService.createHealthInsurance(tooLongReq, "nvyt01"))
+                                .isInstanceOf(BadRequestException.class)
+                                .hasMessageContaining("500 ký tự");
+        }
 }
