@@ -31,8 +31,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -844,5 +846,92 @@ class AppointmentServiceImplTest {
         assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, futureDate.plusDays(30), null, null)).isEmpty();
         assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, LocalTime.of(23, 0), null)).isEmpty();
         assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, null, "COMPLETED")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Đặt lịch hẹn sát giờ (<= 2 giờ): gửi nhắc lịch 2h ngay lập tức và đánh dấu isReminded = true")
+    void createAppointment_Within2Hours_SendsImmediateReminderAndMarksReminded() {
+        LocalDateTime nearStart = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMinutes(45);
+        LocalTime nearEndTime = nearStart.toLocalTime().isAfter(LocalTime.of(23, 29))
+                ? LocalTime.of(23, 59)
+                : nearStart.toLocalTime().plusMinutes(30);
+
+        Shift nearShift = Shift.builder()
+                .id(103L)
+                .staff(medicalStaff)
+                .shiftDate(nearStart.toLocalDate())
+                .startTime(nearStart.toLocalTime())
+                .endTime(nearEndTime)
+                .shiftType(ServiceType.TU_VAN_TAM_LY)
+                .room("P103")
+                .maxSlots(1)
+                .bookedSlots(0)
+                .status(ShiftStatus.OPEN)
+                .build();
+
+        when(userRepository.findByUsername("sv001")).thenReturn(Optional.of(studentUser));
+        when(shiftRepository.findByIdForUpdate(103L)).thenReturn(Optional.of(nearShift));
+        when(appointmentRepository.existsByStudentIdAndShiftIdAndStatus(10L, 103L, "CONFIRMED")).thenReturn(false);
+        when(appointmentRepository.existsOverlappingAppointment(
+                10L, nearShift.getShiftDate(), nearShift.getStartTime(), nearShift.getEndTime(), "CONFIRMED")).thenReturn(false);
+        when(appointmentRepository.findByAppointmentCode(anyString())).thenReturn(Optional.empty());
+        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(inv -> {
+            Appointment a = inv.getArgument(0);
+            if (a.getId() == null) {
+                a.setId(55L);
+            }
+            return a;
+        });
+
+        AppointmentResponse response = appointmentService.createAppointment(
+                new CreateAppointmentRequest(103L, "Cần tư vấn gấp"), "sv001");
+
+        assertThat(response.getId()).isEqualTo(55L);
+        assertThat(response.getIsReminded()).isTrue();
+        verify(notificationDispatchService).notifyAppointmentBooked(any(Appointment.class));
+        verify(notificationDispatchService).notifyAppointmentReminder2Hours(any(Appointment.class));
+        verify(appointmentRepository, times(2)).save(any(Appointment.class));
+    }
+
+    @Test
+    @DisplayName("Dời lịch hẹn sang ca sát giờ (<= 2 giờ): gửi nhắc lịch 2h ngay lập tức và đánh dấu isReminded = true")
+    void rescheduleAppointment_Within2Hours_SendsImmediateReminderAndMarksReminded() {
+        LocalDateTime nearStart = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMinutes(40);
+        LocalTime nearEndTime = nearStart.toLocalTime().isAfter(LocalTime.of(23, 29))
+                ? LocalTime.of(23, 59)
+                : nearStart.toLocalTime().plusMinutes(30);
+
+        Shift nearTargetShift = Shift.builder()
+                .id(104L)
+                .staff(medicalStaff)
+                .shiftDate(nearStart.toLocalDate())
+                .startTime(nearStart.toLocalTime())
+                .endTime(nearEndTime)
+                .shiftType(ServiceType.KHAM_DA_KHOA)
+                .room("P104")
+                .maxSlots(2)
+                .bookedSlots(0)
+                .status(ShiftStatus.OPEN)
+                .build();
+
+        appointment.setIsReminded(true);
+        when(userRepository.findByUsername("sv001")).thenReturn(Optional.of(studentUser));
+        when(appointmentRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(appointment));
+        when(shiftRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(currentShift));
+        when(shiftRepository.findByIdForUpdate(104L)).thenReturn(Optional.of(nearTargetShift));
+        when(appointmentRepository.existsByStudentIdAndShiftIdAndStatus(10L, 104L, "CONFIRMED")).thenReturn(false);
+        when(appointmentRepository.existsOverlappingAppointmentExcludingId(
+                10L, 1L, nearTargetShift.getShiftDate(), nearTargetShift.getStartTime(), nearTargetShift.getEndTime(), "CONFIRMED"))
+                .thenReturn(false);
+        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AppointmentResponse response = appointmentService.rescheduleAppointment(
+                1L, new RescheduleAppointmentRequest(104L, "Đổi sang ca sớm hơn"), "sv001");
+
+        assertThat(response.getShiftId()).isEqualTo(104L);
+        assertThat(response.getIsReminded()).isTrue();
+        verify(notificationDispatchService).notifyAppointmentRescheduled(any(Appointment.class), eq(currentShift), eq("STUDENT"), eq("Đổi sang ca sớm hơn"));
+        verify(notificationDispatchService).notifyAppointmentReminder2Hours(any(Appointment.class));
+        verify(appointmentRepository, times(2)).save(any(Appointment.class));
     }
 }

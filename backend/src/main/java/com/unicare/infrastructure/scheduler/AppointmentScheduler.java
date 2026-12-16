@@ -139,7 +139,7 @@ public class AppointmentScheduler {
     /**
      * Xử lý nhắc lịch hẹn trước 2 giờ: gửi thông báo cho sinh viên và đánh dấu đã nhắc.
      */
-    @Scheduled(fixedDelay = 300000)
+    @Scheduled(fixedDelay = 60000)
     @Transactional
     public int processUpcomingReminders() {
         List<Appointment> dueAppointments = findDueAppointmentsForReminder();

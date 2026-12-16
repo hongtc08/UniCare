@@ -19,6 +19,7 @@ import com.unicare.domain.enums.ShiftStatus;
 import com.unicare.domain.repository.AppointmentRepository;
 import com.unicare.domain.repository.ShiftRepository;
 import com.unicare.domain.repository.UserRepository;
+import com.unicare.infrastructure.scheduler.AppointmentScheduler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -146,6 +148,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment savedAppointment = appointmentRepository.save(appointment);
         if (notificationDispatchService != null) {
             notificationDispatchService.notifyAppointmentBooked(savedAppointment);
+            savedAppointment = remindImmediatelyIfWithinWindow(savedAppointment, shift);
         }
         return AppointmentResponse.fromEntity(savedAppointment);
     }
@@ -306,6 +309,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment savedAppointment = appointmentRepository.save(appointment);
         if (notificationDispatchService != null) {
             notificationDispatchService.notifyAppointmentRescheduled(savedAppointment, oldShift, actor, cleanReason);
+            savedAppointment = remindImmediatelyIfWithinWindow(savedAppointment, newShift);
         }
         return AppointmentResponse.fromEntity(savedAppointment);
     }
@@ -519,5 +523,18 @@ public class AppointmentServiceImpl implements AppointmentService {
                 (shift.getShiftDate().isEqual(today) && shift.getEndTime().isBefore(now))) {
             throw new BadRequestException("Không thể " + actionName + " lịch hẹn của ca khám đã diễn ra trong quá khứ");
         }
+    }
+
+    // Đặt hoặc dời sát giờ (<= 2h) thì nhắc ngay để tránh bỏ sót giữa chu kỳ Scheduler 1 phút
+    private Appointment remindImmediatelyIfWithinWindow(Appointment savedAppointment, Shift shift) {
+        LocalDateTime now = LocalDateTime.now(VIETNAM_ZONE);
+        LocalDateTime shiftStart = LocalDateTime.of(shift.getShiftDate(), shift.getStartTime());
+        if (shiftStart.isAfter(now)
+                && !shiftStart.isAfter(now.plusMinutes(AppointmentScheduler.REMINDER_WINDOW_MINUTES))) {
+            notificationDispatchService.notifyAppointmentReminder2Hours(savedAppointment);
+            savedAppointment.setIsReminded(true);
+            return appointmentRepository.save(savedAppointment);
+        }
+        return savedAppointment;
     }
 }
