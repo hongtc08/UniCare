@@ -12,7 +12,9 @@ import com.unicare.application.dto.response.DashboardReportResponse.LevelBucket;
 import com.unicare.application.dto.response.DashboardReportResponse.MonthCountItem;
 import com.unicare.application.dto.response.DashboardReportResponse.SpecialistReferrals;
 import com.unicare.application.dto.response.DashboardReportResponse.SummaryKpis;
+import com.unicare.application.dto.response.ExportedReportFile;
 import com.unicare.application.service.DashboardReportService;
+import com.unicare.application.service.ReportExportService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.presentation.advice.GlobalExceptionHandler;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -30,8 +33,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +49,9 @@ class DashboardReportControllerTest {
 
     @Mock
     private DashboardReportService dashboardReportService;
+
+    @Mock
+    private ReportExportService reportExportService;
 
     @InjectMocks
     private DashboardReportController dashboardReportController;
@@ -159,6 +168,61 @@ class DashboardReportControllerTest {
                         .param("semester", "1")
                         .param("facultyId", "999"))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    @DisplayName("GET /api/admin/reports/export - Xuất file Excel (.xlsx) và PDF (.pdf) kèm header tải xuống")
+    void exportDashboardReport_ExcelAndPdf_Success() throws Exception {
+        byte[] excelBytes = new byte[]{0x50, 0x4B, 0x03, 0x04};
+        when(reportExportService.exportDashboardReport("excel", "MONTH", 2026, 12, null, 1))
+                .thenReturn(ExportedReportFile.builder()
+                        .content(excelBytes)
+                        .filename("UniCare_BaoCao_Thang_12_2026_Khoa_1.xlsx")
+                        .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                        .build());
+
+        mockMvc.perform(get("/api/admin/reports/export")
+                        .param("format", "excel")
+                        .param("periodType", "MONTH")
+                        .param("year", "2026")
+                        .param("month", "12")
+                        .param("facultyId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        containsString("UniCare_BaoCao_Thang_12_2026_Khoa_1.xlsx")))
+                .andExpect(content().bytes(excelBytes));
+
+        byte[] pdfBytes = "%PDF-1.5".getBytes();
+        when(reportExportService.exportDashboardReport("pdf", "SEMESTER", 2026, null, "1", null))
+                .thenReturn(ExportedReportFile.builder()
+                        .content(pdfBytes)
+                        .filename("UniCare_BaoCao_HK1_2026.pdf")
+                        .contentType("application/pdf")
+                        .build());
+
+        mockMvc.perform(get("/api/admin/reports/export")
+                        .param("format", "pdf")
+                        .param("periodType", "SEMESTER")
+                        .param("year", "2026")
+                        .param("semester", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        containsString("UniCare_BaoCao_HK1_2026.pdf")))
+                .andExpect(content().bytes(pdfBytes));
+    }
+
+    @Test
+    @DisplayName("GET /api/admin/reports/export - Trả về 400 Bad Request khi định dạng xuất không hợp lệ")
+    void exportDashboardReport_InvalidFormat_ReturnsBadRequest() throws Exception {
+        when(reportExportService.exportDashboardReport("csv", "MONTH", null, null, null, null))
+                .thenThrow(new BadRequestException("Định dạng xuất báo cáo không hợp lệ (chỉ chấp nhận excel hoặc pdf)."));
+
+        mockMvc.perform(get("/api/admin/reports/export")
+                        .param("format", "csv"))
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
     }
 }
