@@ -687,4 +687,51 @@ class HealthInsuranceServiceImplTest {
                                 .isInstanceOf(BadRequestException.class)
                                 .hasMessageContaining("500 ký tự");
         }
+
+        @Test
+        @DisplayName("Cập nhật thẻ BHYT: giữ nguyên cardImageUrl khi null, ghi đè khi truyền mới, xóa khi truyền rỗng")
+        void updateHealthInsurance_CardImageUrl_PreserveUpdateAndClear() {
+                String oldUrl = "https://res.cloudinary.com/kppsmr1h/image/upload/v1/old.jpg";
+                String newUrl = "https://res.cloudinary.com/kppsmr1h/image/upload/v2/new.jpg";
+                sampleInsurance.setCardImageUrl(oldUrl);
+
+                when(userRepository.findByUsername("nvyt01")).thenReturn(Optional.of(medicalStaffUser));
+                when(healthInsuranceRepository.findByIdWithDetails(100L)).thenReturn(Optional.of(sampleInsurance));
+                when(healthInsuranceRepository.existsByCardNumberIgnoreCaseAndIdNot("SV4791234567890", 100L))
+                                .thenReturn(false);
+                when(healthInsuranceRepository.save(any(HealthInsurance.class))).thenAnswer(inv -> inv.getArgument(0));
+
+                HealthInsuranceRequest preserveReq = HealthInsuranceRequest.builder()
+                                .cardNumber("SV4791234567890")
+                                .studentId(10L)
+                                .effectiveDate(sampleInsurance.getEffectiveDate())
+                                .expirationDate(sampleInsurance.getExpirationDate())
+                                .initialHospital("BV Thủ Đức")
+                                .cardImageUrl(null)
+                                .build();
+                HealthInsuranceResponse preserved = healthInsuranceService.updateHealthInsurance(100L, preserveReq, "nvyt01");
+                assertThat(preserved.getCardImageUrl()).isEqualTo(oldUrl);
+
+                HealthInsuranceRequest updateUrlReq = HealthInsuranceRequest.builder()
+                                .cardNumber("SV4791234567890")
+                                .studentId(10L)
+                                .effectiveDate(sampleInsurance.getEffectiveDate())
+                                .expirationDate(sampleInsurance.getExpirationDate())
+                                .initialHospital("BV Thủ Đức")
+                                .cardImageUrl("  " + newUrl + "  ")
+                                .build();
+                HealthInsuranceResponse updated = healthInsuranceService.updateHealthInsurance(100L, updateUrlReq, "nvyt01");
+                assertThat(updated.getCardImageUrl()).isEqualTo(newUrl);
+
+                HealthInsuranceRequest clearUrlReq = HealthInsuranceRequest.builder()
+                                .cardNumber("SV4791234567890")
+                                .studentId(10L)
+                                .effectiveDate(sampleInsurance.getEffectiveDate())
+                                .expirationDate(sampleInsurance.getExpirationDate())
+                                .initialHospital("BV Thủ Đức")
+                                .cardImageUrl("   ")
+                                .build();
+                HealthInsuranceResponse cleared = healthInsuranceService.updateHealthInsurance(100L, clearUrlReq, "nvyt01");
+                assertThat(cleared.getCardImageUrl()).isNull();
+        }
 }

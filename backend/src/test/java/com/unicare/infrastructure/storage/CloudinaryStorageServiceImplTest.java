@@ -11,6 +11,7 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -29,6 +30,7 @@ import java.util.concurrent.Flow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -58,7 +60,7 @@ class CloudinaryStorageServiceImplTest {
     }
 
     @Test
-    @DisplayName("Upload ảnh lên Cloudinary thành công: gửi đúng URL, chữ ký SHA-1 và trả về UploadedImageResponse")
+    @DisplayName("Upload ảnh lên Cloudinary thành công: gửi đúng URL, chữ ký SHA-256 và trả về UploadedImageResponse")
     void uploadImage_Success() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file",
@@ -102,7 +104,7 @@ class CloudinaryStorageServiceImplTest {
 
         String bodyString = readBodyAsString(sentRequest);
         String expectedToSign = "folder=unicare/handbooks&timestamp=1765800000test_secret";
-        byte[] digest = MessageDigest.getInstance("SHA-1").digest(expectedToSign.getBytes(StandardCharsets.UTF_8));
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(expectedToSign.getBytes(StandardCharsets.UTF_8));
         String expectedSignature = HexFormat.of().formatHex(digest);
 
         assertThat(bodyString).contains("name=\"api_key\"\r\n\r\n791522648863961");
@@ -162,6 +164,74 @@ class CloudinaryStorageServiceImplTest {
         assertThatThrownBy(() -> storageService.uploadImage(validFile, null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Không thể kết nối");
+    }
+
+    @Test
+    @DisplayName("Upload không truyền folder và file không tên vẫn thành công khi Cloudinary chỉ trả về url")
+    void uploadImage_BlankFolder_AndUrlFallback_Success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "", "image/jpeg", "jpg".getBytes(StandardCharsets.UTF_8));
+
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn("""
+                {
+                  "url": "http://res.cloudinary.com/kppsmr1h/image/upload/v1/image.jpg",
+                  "public_id": "image"
+                }
+                """);
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(httpResponse);
+
+        UploadedImageResponse result = storageService.uploadImage(file, "   ");
+
+        assertThat(result.getSecureUrl()).isEqualTo("http://res.cloudinary.com/kppsmr1h/image/upload/v1/image.jpg");
+        assertThat(result.getWidth()).isNull();
+        assertThat(result.getBytes()).isNull();
+
+        ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient).send(captor.capture(), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        String body = readBodyAsString(captor.getValue());
+        assertThat(body).contains("filename=\"image.jpg\"");
+        assertThat(body).doesNotContain("name=\"folder\"");
+    }
+
+    @Test
+    @DisplayName("Xử lý lỗi đọc file IOException, InterruptedException và JSON phản hồi thiếu url hoặc hỏng")
+    void uploadImage_FileReadError_Interrupted_AndInvalidJson() throws Exception {
+        MultipartFile brokenFile = mock(MultipartFile.class);
+        when(brokenFile.isEmpty()).thenReturn(false);
+        when(brokenFile.getSize()).thenReturn(10L);
+        when(brokenFile.getContentType()).thenReturn("image/png");
+        when(brokenFile.getBytes()).thenThrow(new IOException("Disk read error"));
+
+        assertThatThrownBy(() -> storageService.uploadImage(brokenFile, "unicare"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không thể đọc tệp hình ảnh");
+
+        MockMultipartFile validFile = new MockMultipartFile("file", "ok.gif", "image/gif", new byte[]{1, 2, 3});
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenThrow(new InterruptedException("interrupted"));
+
+        assertThatThrownBy(() -> storageService.uploadImage(validFile, "unicare"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("gián đoạn");
+        assertThat(Thread.interrupted()).isTrue();
+
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn("{\"public_id\":\"no-url\"}");
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(httpResponse);
+
+        assertThatThrownBy(() -> storageService.uploadImage(validFile, "unicare"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("không hợp lệ");
+
+        when(httpResponse.body()).thenReturn("{not-json");
+        assertThatThrownBy(() -> storageService.uploadImage(validFile, "unicare"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không thể đọc kết quả");
+
+        CloudinaryStorageServiceImpl autowiredInstance = new CloudinaryStorageServiceImpl("kppsmr1h", "key", "secret");
+        assertThat(autowiredInstance).isNotNull();
     }
 
     private String readBodyAsString(HttpRequest request) {

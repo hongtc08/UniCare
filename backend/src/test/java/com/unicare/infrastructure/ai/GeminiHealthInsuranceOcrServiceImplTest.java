@@ -6,12 +6,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -21,6 +24,8 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -150,5 +155,91 @@ class GeminiHealthInsuranceOcrServiceImplTest {
         assertThatThrownBy(() -> ocrService.extractFromImage(validFile))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Không thể đọc thông tin");
+    }
+
+    @Test
+    @DisplayName("Hỗ trợ custom apiUrl, chuẩn hóa cardNumber có gạch ngang, cắt chuỗi >150 ký tự và ngày d-M-yyyy")
+    void extractFromImage_CustomUrl_NormalizationAndTruncation() throws Exception {
+        GeminiHealthInsuranceOcrServiceImpl customUrlService = new GeminiHealthInsuranceOcrServiceImpl(
+                httpClient, JsonMapper.builder().build(), "key", "", "https://custom-ai.local/extract");
+
+        MockMultipartFile file = new MockMultipartFile("file", "card.jpg", "image/jpg", new byte[]{1, 2, 3});
+        String longHospital = "Bệnh viện ".repeat(25);
+        String innerJson = JsonMapper.builder().build().writeValueAsString(java.util.Map.of(
+                "cardNumber", "sv-479 1234567890",
+                "effectiveDate", "5-1-2026",
+                "expirationDate", "không rõ",
+                "initialHospital", longHospital,
+                "issueAt", "null"
+        ));
+        String geminiBody = JsonMapper.builder().build().writeValueAsString(
+                java.util.Map.of("candidates", java.util.List.of(
+                        java.util.Map.of("content", java.util.Map.of(
+                                "parts", java.util.List.of(java.util.Map.of("text", innerJson))
+                        ))
+                ))
+        );
+
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn(geminiBody);
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(httpResponse);
+
+        HealthInsuranceExtractionResponse result = customUrlService.extractFromImage(file);
+
+        assertThat(result.getCardNumber()).isEqualTo("SV4791234567890");
+        assertThat(result.getEffectiveDate()).isEqualTo(LocalDate.of(2026, 1, 5));
+        assertThat(result.getExpirationDate()).isNull();
+        assertThat(result.getInitialHospital()).hasSize(150);
+        assertThat(result.getIssueAt()).isNull();
+
+        ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient).send(captor.capture(), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        assertThat(captor.getValue().uri().toString()).isEqualTo("https://custom-ai.local/extract");
+    }
+
+    @Test
+    @DisplayName("Xử lý lỗi đọc file IOException, lỗi mạng, InterruptedException và JSON Gemini không hợp lệ")
+    void extractFromImage_IoErrorsAndMalformedGeminiOutput() throws Exception {
+        MultipartFile brokenFile = mock(MultipartFile.class);
+        when(brokenFile.isEmpty()).thenReturn(false);
+        when(brokenFile.getSize()).thenReturn(10L);
+        when(brokenFile.getContentType()).thenReturn("image/png");
+        when(brokenFile.getBytes()).thenThrow(new IOException("Read failed"));
+
+        assertThatThrownBy(() -> ocrService.extractFromImage(brokenFile))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không thể đọc tệp ảnh thẻ BHYT");
+
+        MockMultipartFile validFile = new MockMultipartFile("file", "ok.png", "image/png", new byte[]{1, 2, 3});
+
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenThrow(new IOException("Timeout"));
+        assertThatThrownBy(() -> ocrService.extractFromImage(validFile))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không thể kết nối");
+
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenThrow(new InterruptedException("Interrupted"));
+        assertThatThrownBy(() -> ocrService.extractFromImage(validFile))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("gián đoạn");
+        assertThat(Thread.interrupted()).isTrue();
+
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn("{\"candidates\":[]}");
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(httpResponse);
+        assertThatThrownBy(() -> ocrService.extractFromImage(validFile))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("không nhận diện được");
+
+        when(httpResponse.body()).thenReturn("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"not-json\"}]}}]}");
+        assertThatThrownBy(() -> ocrService.extractFromImage(validFile))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không thể phân tích");
+
+        GeminiHealthInsuranceOcrServiceImpl autowiredInstance = new GeminiHealthInsuranceOcrServiceImpl("key", " ", "");
+        assertThat(autowiredInstance).isNotNull();
     }
 }

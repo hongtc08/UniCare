@@ -134,7 +134,7 @@ public class CloudinaryStorageServiceImpl implements ImageStorageService {
         }
     }
 
-    // Ký các tham số upload theo thứ tự alphabet (folder, timestamp) + api_secret theo chuẩn Cloudinary
+    // Ký các tham số upload theo thứ tự alphabet (folder, timestamp) + api_secret bằng SHA-256 theo chuẩn Cloudinary
     private String generateSignature(String folder, long timestamp) {
         StringBuilder payloadToSign = new StringBuilder();
         if (!folder.isBlank()) {
@@ -143,11 +143,11 @@ public class CloudinaryStorageServiceImpl implements ImageStorageService {
         payloadToSign.append("timestamp=").append(timestamp).append(apiSecret);
 
         try {
-            MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
-            byte[] digest = sha1.digest(payloadToSign.toString().getBytes(StandardCharsets.UTF_8));
+            MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+            byte[] digest = sha256.digest(payloadToSign.toString().getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("Thuật toán SHA-1 không khả dụng", ex);
+            throw new IllegalStateException("Thuật toán SHA-256 không khả dụng", ex);
         }
     }
 
