@@ -103,10 +103,8 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
         String slotText = formatTimeRange(shift);
         String roomText = formatRoom(shift);
         String counselorName = resolveCounselorName(shift);
-        String studentLabel = resolveStudentLabel(appointment.getStudent());
 
         User studentUser = resolveStudentUser(appointment);
-        User counselorUser = resolveCounselorUser(shift);
 
         String studentTitle = "Đặt lịch hẹn tư vấn tâm lý thành công (" + code + ")";
         String studentContent = String.format(
@@ -114,13 +112,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                 code, dateText, slotText, counselorName, roomText
         );
         dispatchPersonalNotification(studentUser, TOPIC_APPOINTMENT_BOOKED, studentTitle, studentContent);
-
-        String counselorTitle = "Có lịch hẹn tư vấn tâm lý mới (" + code + ")";
-        String counselorContent = String.format(
-                "Sinh viên %s đã đặt lịch hẹn tư vấn tâm lý %s vào ngày %s, khung giờ %s tại %s.",
-                studentLabel, code, dateText, slotText, roomText
-        );
-        dispatchPersonalNotification(counselorUser, TOPIC_APPOINTMENT_BOOKED, counselorTitle, counselorContent);
     }
 
     @Override
@@ -138,10 +129,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
         String slotText = formatTimeRange(shift);
         String roomText = formatRoom(shift);
         String counselorName = resolveCounselorName(shift);
-        String studentLabel = resolveStudentLabel(appointment.getStudent());
-
         User studentUser = resolveStudentUser(appointment);
-        User counselorUser = resolveCounselorUser(shift);
 
         if (ACTOR_STUDENT.equals(normalizedActor)) {
             String studentTitle = "Xác nhận hủy lịch hẹn tư vấn (" + code + ")";
@@ -150,13 +138,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                     code, dateText, slotText, counselorName, roomText, effectiveReason
             );
             dispatchPersonalNotification(studentUser, TOPIC_APPOINTMENT_CANCELED, studentTitle, studentContent);
-
-            String counselorTitle = "Sinh viên đã hủy lịch hẹn tư vấn (" + code + ")";
-            String counselorContent = String.format(
-                    "Sinh viên %s đã hủy lịch hẹn tư vấn tâm lý %s vào ngày %s (%s) tại %s. Lý do: %s.",
-                    studentLabel, code, dateText, slotText, roomText, effectiveReason
-            );
-            dispatchPersonalNotification(counselorUser, TOPIC_APPOINTMENT_CANCELED, counselorTitle, counselorContent);
             return;
         }
 
@@ -177,13 +158,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                     code, dateText, slotText, counselorName, roomText, effectiveReason
             );
             dispatchPersonalNotification(studentUser, TOPIC_APPOINTMENT_CANCELED, studentTitle, studentContent);
-
-            String counselorTitle = "Phòng CTSV đã hủy lịch hẹn tư vấn (" + code + ")";
-            String counselorContent = String.format(
-                    "Phòng CTSV đã hủy lịch hẹn tư vấn tâm lý %s của sinh viên %s vào ngày %s (%s) tại %s. Lý do: %s.",
-                    code, studentLabel, dateText, slotText, roomText, effectiveReason
-            );
-            dispatchPersonalNotification(counselorUser, TOPIC_APPOINTMENT_CANCELED, counselorTitle, counselorContent);
             return;
         }
 
@@ -215,11 +189,8 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
         String newSlotText = formatTimeRange(newShift);
         String newRoomText = formatRoom(newShift);
         String newCounselorName = resolveCounselorName(newShift);
-        String studentLabel = resolveStudentLabel(appointment.getStudent());
 
         User studentUser = resolveStudentUser(appointment);
-        User newCounselorUser = resolveCounselorUser(newShift);
-        User oldCounselorUser = resolveCounselorUser(oldShift);
 
         String scheduleTransition = String.format(
                 "%s (%s) sang %s (%s) tại %s",
@@ -233,24 +204,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                     code, scheduleTransition, newCounselorName, effectiveReason
             );
             dispatchPersonalNotification(studentUser, TOPIC_APPOINTMENT_RESCHEDULED, studentTitle, studentContent);
-
-            notifyCounselorsOnReschedule(
-                    newCounselorUser,
-                    oldCounselorUser,
-                    "Sinh viên đã dời lịch hẹn tư vấn (" + code + ")",
-                    String.format(
-                            "Sinh viên %s đã dời lịch hẹn tư vấn %s từ %s. Lý do: %s.",
-                            studentLabel, code, scheduleTransition, effectiveReason
-                    ),
-                    code,
-                    studentLabel,
-                    oldDateText,
-                    oldSlotText,
-                    newDateText,
-                    newSlotText,
-                    "Sinh viên",
-                    effectiveReason
-            );
             return;
         }
 
@@ -271,24 +224,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                     code, scheduleTransition, newCounselorName, effectiveReason
             );
             dispatchPersonalNotification(studentUser, TOPIC_APPOINTMENT_RESCHEDULED, studentTitle, studentContent);
-
-            notifyCounselorsOnReschedule(
-                    newCounselorUser,
-                    oldCounselorUser,
-                    "Phòng CTSV đã dời lịch hẹn tư vấn (" + code + ")",
-                    String.format(
-                            "Phòng CTSV đã dời lịch hẹn tư vấn %s của sinh viên %s từ %s. Lý do: %s.",
-                            code, studentLabel, scheduleTransition, effectiveReason
-                    ),
-                    code,
-                    studentLabel,
-                    oldDateText,
-                    oldSlotText,
-                    newDateText,
-                    newSlotText,
-                    "Phòng CTSV",
-                    effectiveReason
-            );
             return;
         }
 
@@ -322,34 +257,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                 code, dateText, slotText, counselorName, roomText
         );
         dispatchPersonalNotification(studentUser, TOPIC_APPOINTMENT_REMINDER_2H, title, content);
-    }
-
-    private void notifyCounselorsOnReschedule(
-            User newCounselorUser,
-            User oldCounselorUser,
-            String newCounselorTitle,
-            String newCounselorContent,
-            String code,
-            String studentLabel,
-            String oldDateText,
-            String oldSlotText,
-            String newDateText,
-            String newSlotText,
-            String actorLabel,
-            String effectiveReason
-    ) {
-        dispatchPersonalNotification(newCounselorUser, TOPIC_APPOINTMENT_RESCHEDULED, newCounselorTitle, newCounselorContent);
-
-        if (oldCounselorUser != null
-                && oldCounselorUser.getId() != null
-                && (newCounselorUser == null || !Objects.equals(oldCounselorUser.getId(), newCounselorUser.getId()))) {
-            String oldCounselorTitle = actorLabel + " đã chuyển lịch hẹn tư vấn sang chuyên gia khác (" + code + ")";
-            String oldCounselorContent = String.format(
-                    "%s đã dời lịch hẹn tư vấn %s của sinh viên %s khỏi khung giờ %s (%s) sang khung giờ mới %s (%s). Lý do: %s.",
-                    actorLabel, code, studentLabel, oldDateText, oldSlotText, newDateText, newSlotText, effectiveReason
-            );
-            dispatchPersonalNotification(oldCounselorUser, TOPIC_APPOINTMENT_RESCHEDULED, oldCounselorTitle, oldCounselorContent);
-        }
     }
 
     private void dispatchPersonalNotification(User recipientUser, String topic, String title, String content) {
@@ -436,26 +343,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
             return counselor.getFullName().trim();
         }
         return "phụ trách";
-    }
-
-    private String resolveStudentLabel(Student student) {
-        if (student == null) {
-            return "Sinh viên";
-        }
-        String fullName = (student.getUser() != null && student.getUser().getFullName() != null)
-                ? student.getUser().getFullName().trim()
-                : "";
-        String studentCode = student.getStudentCode() != null ? student.getStudentCode().trim() : "";
-        if (!fullName.isEmpty() && !studentCode.isEmpty()) {
-            return fullName + " (" + studentCode + ")";
-        }
-        if (!fullName.isEmpty()) {
-            return fullName;
-        }
-        if (!studentCode.isEmpty()) {
-            return studentCode;
-        }
-        return "Sinh viên";
     }
 
     private String formatDate(LocalDate date) {

@@ -172,22 +172,22 @@ class NotificationDispatchServiceImplTest {
     }
 
     @Test
-    @DisplayName("notifyAppointmentBooked: Tạo 2 thông báo In-App cho Sinh viên và Chuyên gia tâm lý, kích hoạt Email hook")
-    void notifyAppointmentBooked_DispatchesToStudentAndCounselor() {
+    @DisplayName("notifyAppointmentBooked: Chỉ tạo 1 thông báo In-App cho Sinh viên, kích hoạt Email hook")
+    void notifyAppointmentBooked_DispatchesToStudentOnly() {
         dispatchService.notifyAppointmentBooked(appointment);
 
         ArgumentCaptor<Notification> notifCaptor = ArgumentCaptor.forClass(Notification.class);
         ArgumentCaptor<NotificationRecipient> recipientCaptor = ArgumentCaptor.forClass(NotificationRecipient.class);
 
-        verify(notificationRepository, times(2)).save(notifCaptor.capture());
-        verify(notificationRecipientRepository, times(2)).save(recipientCaptor.capture());
-        verify(emailNotificationSender, times(2)).sendNotificationEmailsAsync(any(Notification.class), anyList());
+        verify(notificationRepository, times(1)).save(notifCaptor.capture());
+        verify(notificationRecipientRepository, times(1)).save(recipientCaptor.capture());
+        verify(emailNotificationSender, times(1)).sendNotificationEmailsAsync(any(Notification.class), anyList());
 
         List<Notification> notifs = notifCaptor.getAllValues();
         List<NotificationRecipient> recipients = recipientCaptor.getAllValues();
 
+        assertThat(recipients).hasSize(1);
         assertThat(recipients.get(0).getUser().getId()).isEqualTo(10L);
-        assertThat(recipients.get(1).getUser().getId()).isEqualTo(20L);
         assertThat(recipients).allSatisfy(r -> {
             assertThat(r.getIsRead()).isFalse();
             assertThat(r.getIsPushed()).isFalse();
@@ -203,51 +203,48 @@ class NotificationDispatchServiceImplTest {
             assertThat(n.getContent()).doesNotContain("Bác sĩ").doesNotContain("Đa khoa");
         });
         assertThat(notifs.get(0).getContent()).contains("Chuyên gia tâm lý ThS. Nguyễn Tâm Lý");
-        assertThat(notifs.get(1).getContent()).contains("Tăng Chấn Hồng (24520579)");
     }
 
     @Test
-    @DisplayName("notifyAppointmentCanceled: Phân luồng đúng 3 actor STUDENT (2 bên), DOCTOR (SV), MANAGER (2 bên)")
+    @DisplayName("notifyAppointmentCanceled: Chỉ gửi cho Sinh viên với cả 3 actor STUDENT, DOCTOR, MANAGER")
     void notifyAppointmentCanceled_AllActors() {
-        // 1. STUDENT -> SV + Chuyên gia tâm lý
+        // 1. STUDENT -> Chỉ Sinh viên
         dispatchService.notifyAppointmentCanceled(appointment, "STUDENT", "Bận lịch thi");
         ArgumentCaptor<NotificationRecipient> studentActorRecipients = ArgumentCaptor.forClass(NotificationRecipient.class);
-        verify(notificationRecipientRepository, times(2)).save(studentActorRecipients.capture());
+        verify(notificationRecipientRepository, times(1)).save(studentActorRecipients.capture());
         assertThat(studentActorRecipients.getAllValues())
                 .extracting(r -> r.getUser().getId())
-                .containsExactly(10L, 20L);
+                .containsExactly(10L);
 
         // 2. DOCTOR -> Chỉ Sinh viên
         dispatchService.notifyAppointmentCanceled(appointment, "DOCTOR", "Bận công tác đột xuất");
         ArgumentCaptor<Notification> doctorActorNotifs = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationRepository, times(3)).save(doctorActorNotifs.capture());
-        Notification lastDoctorNotif = doctorActorNotifs.getAllValues().get(2);
+        verify(notificationRepository, times(2)).save(doctorActorNotifs.capture());
+        Notification lastDoctorNotif = doctorActorNotifs.getAllValues().get(1);
         assertThat(lastDoctorNotif.getContent()).contains("Chuyên gia tâm lý").contains("Bận công tác đột xuất");
 
-        // 3. MANAGER (Phòng CTSV) -> Cả Sinh viên và Chuyên gia tâm lý
+        // 3. MANAGER (Phòng CTSV) -> Chỉ Sinh viên
         dispatchService.notifyAppointmentCanceled(appointment, "MANAGER", "Điều phối lại phòng");
-        verify(notificationRepository, times(5)).save(any(Notification.class));
+        verify(notificationRepository, times(3)).save(any(Notification.class));
         ArgumentCaptor<NotificationRecipient> allRecipients = ArgumentCaptor.forClass(NotificationRecipient.class);
-        verify(notificationRecipientRepository, times(5)).save(allRecipients.capture());
+        verify(notificationRecipientRepository, times(3)).save(allRecipients.capture());
         List<NotificationRecipient> captured = allRecipients.getAllValues();
-        assertThat(captured.get(3).getUser().getId()).isEqualTo(10L);
-        assertThat(captured.get(4).getUser().getId()).isEqualTo(20L);
-        assertThat(captured.get(3).getNotification().getContent()).contains("Phòng CTSV").contains("Điều phối lại phòng");
-        assertThat(captured.get(4).getNotification().getContent()).contains("Phòng CTSV").contains("Điều phối lại phòng");
+        assertThat(captured).extracting(r -> r.getUser().getId()).containsExactly(10L, 10L, 10L);
+        assertThat(captured.get(2).getNotification().getContent()).contains("Phòng CTSV").contains("Điều phối lại phòng");
     }
 
     @Test
-    @DisplayName("notifyAppointmentRescheduled: Hiển thị khung giờ cũ -> mới và xử lý đổi sang chuyên gia khác")
-    void notifyAppointmentRescheduled_AllActorsAndCrossCounselor() {
+    @DisplayName("notifyAppointmentRescheduled: Hiển thị khung giờ cũ -> mới và chỉ gửi cho Sinh viên")
+    void notifyAppointmentRescheduled_StudentOnlyAcrossAllActors() {
         appointment.setShift(newShiftOtherCounselor);
 
-        // MANAGER dời sang chuyên gia mới -> báo SV, chuyên gia mới (21L), và chuyên gia cũ (20L)
+        // MANAGER dời sang chuyên gia mới -> chỉ báo Sinh viên (10L)
         dispatchService.notifyAppointmentRescheduled(appointment, shift, "MANAGER", "Hỗ trợ đổi lịch");
 
         ArgumentCaptor<NotificationRecipient> recipientCaptor = ArgumentCaptor.forClass(NotificationRecipient.class);
-        verify(notificationRecipientRepository, times(3)).save(recipientCaptor.capture());
+        verify(notificationRecipientRepository, times(1)).save(recipientCaptor.capture());
         List<NotificationRecipient> recipients = recipientCaptor.getAllValues();
-        assertThat(recipients).extracting(r -> r.getUser().getId()).containsExactly(10L, 21L, 20L);
+        assertThat(recipients).extracting(r -> r.getUser().getId()).containsExactly(10L);
         assertThat(recipients.get(0).getNotification().getTopic())
                 .isEqualTo(NotificationDispatchServiceImpl.TOPIC_APPOINTMENT_RESCHEDULED);
         assertThat(recipients.get(0).getNotification().getContent())
@@ -256,9 +253,10 @@ class NotificationDispatchServiceImplTest {
                 .contains("Phòng CTSV")
                 .contains("Hỗ trợ đổi lịch");
 
-        // DOCTOR dời lịch trên cùng chuyên gia -> chỉ báo SV
+        // DOCTOR & STUDENT dời lịch -> chỉ báo Sinh viên
         dispatchService.notifyAppointmentRescheduled(appointment, shift, "DOCTOR", null);
-        verify(notificationRecipientRepository, times(4)).save(any(NotificationRecipient.class));
+        dispatchService.notifyAppointmentRescheduled(appointment, shift, "STUDENT", "Đổi giờ học");
+        verify(notificationRecipientRepository, times(3)).save(any(NotificationRecipient.class));
     }
 
     @Test
