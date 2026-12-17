@@ -11,6 +11,7 @@ import MedicalList from "./pages/MedicalList";
 import Unauthorized from "./pages/Unauthorized";
 import Accounts from "./pages/admin/Accounts";
 import ShiftManagement from "./pages/ShiftManagement";
+import StudentConsultations from "./pages/appointments/StudentConsultations";
 import StudentBooking from "./pages/appointments/StudentBooking";
 import MyAppointments from "./pages/appointments/MyAppointments";
 import StudentMedicalHistory from "./pages/medical-history/StudentMedicalHistory";
@@ -76,9 +77,11 @@ export default function App() {
                 <Route path="/shifts" element={<ShiftManagement />} />
               </Route>
               <Route element={<ProtectedRoute allowedRoles={["SINH_VIEN"]} />}>
+                <Route element={<StudentConsultations />}>
                 <Route path="/lich-kham" element={<StudentBooking />} />
                 <Route path="/lich-hen-cua-toi" element={<MyAppointments />} />
                 <Route path="/lich-su-kham" element={<StudentMedicalHistory />} />
+                </Route>
                 <Route path="/mental-health" element={<StudentMentalHealthPage />} />
               </Route>
               <Route

@@ -54,3 +54,16 @@
 .report-insurance-statuses [data-status="expiring"] { --status-color: #d97706; }
 .report-insurance-statuses [data-status="expired"] { --status-color: #dc2626; }
 .report-insurance-undeclared { font-size: 13px; color: #475569; }
+
+.student-health-metrics { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px; }
+.student-metric { padding:24px; display:flex; align-items:flex-start; flex-direction:column; gap:12px; }
+.student-metric h2 { font-size:16px; margin:0; }.student-metric p { margin:0; color:var(--text-muted); }
+.student-metric > strong { font-size:24px; line-height:1.4; font-variant-numeric:tabular-nums; }
+.student-metric a { color:var(--primary-blue); }.metric-good,.insurance-value.is-active { color:#047857; }
+.metric-warning,.insurance-value.is-pending,.insurance-value.is-expiring { color:#a16207; }.insurance-value.is-expired { color:#b91c1c; }
+.student-dass-trend { margin-top:20px; }.student-quick-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:20px; }
+@media(max-width:640px) { .student-health-metrics { grid-template-columns:1fr; } }
+
+/* Keep chart labels readable on the student overview. */
+.student-dass-trend .text-slate-400 { color: #64748b; }
+.student-dass-trend svg text { font-size: 11px; }

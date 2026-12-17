@@ -1,6 +1,14 @@
 import axiosClient from "./axiosClient";
 
 export const healthProfileApi = {
+  uploadInsuranceImage: (file) => {
+    const body = new FormData(); body.append("file", file);
+    return axiosClient.post("/health-insurances/card-image", body, { timeout: 60000, headers: { "Content-Type": undefined } });
+  },
+  extractInsuranceImage: (file) => {
+    const body = new FormData(); body.append("file", file);
+    return axiosClient.post("/health-insurances/extract-from-image", body, { timeout: 60000, headers: { "Content-Type": undefined } });
+  },
   getPersonalInfo: (signal) => axiosClient.get("/health-profile/personal-info", { signal, timeout: 15000 }),
   savePersonalInfo: (data) => axiosClient.put("/health-profile/personal-info", data, { timeout: 15000 }),
   get: (signal) => axiosClient.get("/health-profile", { signal, timeout: 15000 }),

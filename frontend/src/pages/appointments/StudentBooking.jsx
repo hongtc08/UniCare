@@ -6,6 +6,7 @@ import { appointmentApi } from "../../api/appointmentApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import BookingCalendar from "../../components/appointments/BookingCalendar";
 import BookingSummary from "../../components/appointments/BookingSummary";
+import SlotPicker from "../../components/appointments/SlotPicker";
 import DoctorFinder from "../../components/appointments/DoctorFinder";
 import { appointmentError, filterBookingShifts, formatDay, monthRange, shouldSuggestDass21, slotUnavailableReason, timeLabel, todayInVietnam } from "../../utils/appointments";
 import "./StudentAppointments.css";
@@ -81,18 +82,18 @@ export default function StudentBooking() {
     <h2 className="booking-step-title" ref={title} tabIndex={-1}>{STEPS[step]}</h2>
     {error && <p role="alert" className="feedback feedback-error">{error}</p>}
     {appointments.error && <div role="alert" className="appointment-feedback"><p>{appointments.error}</p><button className="button secondary" onClick={appointments.reload}>Tải lại lịch hẹn</button></div>}
-    <div className={`booking-layout${step === 2 ? " is-review" : ""}`}>
-      {step < 2 && <DoctorFinder
+    <div className={`booking-layout booking-stage-${step}${step === 2 ? " is-review" : ""}`}>
+      {step === 1 && <DoctorFinder
         onlyAvailable={onlyAvailable} onAvailabilityChange={(value) => { setOnlyAvailable(value); setDoctorId(""); setSlotId(null); setError(""); }}
         doctors={doctors} doctorId={doctorId} onDoctorChange={(value) => { setDoctorId(value); setSlotId(null); setError(""); }}
         loading={shifts.loading || appointments.loading} error={Boolean(shifts.error || appointments.error)}
       />}
-      {step < 2 ? <div className="booking-panel calendar-panel">
+      {step === 0 ? <div className="booking-panel calendar-panel">
         {shifts.loading && <p role="status" className="calendar-loading">Đang tải ca tư vấn…</p>}
         {shifts.error && <div role="alert" className="appointment-feedback"><p>{shifts.error}</p><button className="button secondary" onClick={shifts.reload}>Thử lại</button></div>}
         <BookingCalendar month={month} onMonthChange={(value) => { setMonth(value); changeDate(""); }} value={date} onChange={changeDate} shifts={filteredShifts} appointments={appointments.data} />
         {!shifts.loading && !shifts.error && date && !dayShifts.length && <p className="calendar-empty" role="status">Không có ca tư vấn phù hợp ngày {formatDay(date)}. Hãy đổi ngày hoặc bộ lọc.</p>}
-      </div> : <form className="booking-panel booking-review" id="confirm-booking" onSubmit={confirm}>
+      </div> : step === 1 ? <section className="booking-panel booking-slot-panel"><h3>Khung giờ tư vấn · {formatDay(date)}</h3><p className="appointment-muted">Mỗi buổi tư vấn kéo dài 30 phút.</p>{shifts.error && <div role="alert"><p>{shifts.error}</p><button className="button secondary" onClick={shifts.reload}>Thử lại</button></div>}{doctorId ? <SlotPicker slots={doctorSlots} value={slotId} onChange={(slot) => { setSlotId(slot?.id ?? null); setError(""); }} appointments={appointments.data} disabled={!dataReady || busy} now={now} grid /> : <p role="status">Chọn chuyên gia tâm lý để xem khung giờ.</p>}</section> : <form className="booking-panel booking-review" id="confirm-booking" onSubmit={confirm}>
         <h3>Thông tin trước buổi tư vấn</h3><p className="appointment-muted">Mô tả ngắn để chuyên gia tâm lý chuẩn bị cho buổi tư vấn của bạn.</p>
         <label className="form-field"><span>Lý do tư vấn (không bắt buộc)</span><textarea rows={6} maxLength={1000} disabled={busy} value={symptoms} onChange={(event) => setSymptoms(event.target.value)} placeholder="Bạn gặp vấn đề gì và bắt đầu từ khi nào?" aria-describedby="symptom-hint" /></label>
         <p id="symptom-hint" className="appointment-muted">{symptoms.length}/1000 ký tự.</p>
@@ -101,9 +102,7 @@ export default function StudentBooking() {
       <BookingSummary
         step={step} date={date}
         doctor={doctors.find((doctor) => doctor.id === doctorId)} selected={selected}
-        slots={doctorSlots} slotId={slotId} onSlotChange={(slot) => { setSlotId(slot?.id ?? null); setError(""); }}
-        appointments={appointments.data} ready={dataReady} now={now} busy={busy} unavailable={unavailable}
-        symptoms={symptoms} onSymptomsChange={setSymptoms}
+        ready={dataReady} busy={busy} unavailable={unavailable}
         canContinue={dataReady && (step === 0 ? Boolean(date && dayShifts.length) : Boolean(selected && !unavailable))}
         onNext={() => goToStep(step + 1)} onBack={() => goToStep(step - 1)}
       />

@@ -10,6 +10,7 @@ import {
   Mail,
   GraduationCap,
 } from "lucide-react";
+import Modal from "../Modal";
 import { medicalRecordApi } from "../../api/medicalRecordApi";
 
 /**
@@ -25,6 +26,7 @@ export default function PatientOverviewWrapper({
   fallbackData = {},
   onOverviewLoaded,
 }) {
+  const [viewingInsurance, setViewingInsurance] = useState(false);
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(studentId));
   const onOverviewLoadedRef = useRef(onOverviewLoaded);
@@ -257,6 +259,7 @@ export default function PatientOverviewWrapper({
             <div className="text-slate-800 font-mono text-sm font-semibold tabular-nums">
               {healthInsurance.cardNumber || "Chưa cập nhật số thẻ"}
             </div>
+            {healthInsurance.cardImageUrl && <><button type="button" className="text-xs font-semibold text-blue-600 hover:underline" onClick={() => setViewingInsurance(true)}>Xem ảnh thẻ BHYT đã tải lên</button><Modal isOpen={viewingInsurance} onClose={() => setViewingInsurance(false)} title="Ảnh thẻ BHYT"><img src={healthInsurance.cardImageUrl} alt="Ảnh thẻ BHYT của sinh viên" style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain" }} /></Modal></>}
             {healthInsurance.initialHospital && (
               <p className="text-xs text-slate-600 truncate" title={healthInsurance.initialHospital}>
                 KCB: {healthInsurance.initialHospital}

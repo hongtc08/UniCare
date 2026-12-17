@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { Heart, Menu, X } from "lucide-react";
 import { navigation } from "../../config/navigation";
 import { useAuth } from "../../hooks/useAuth";
@@ -12,6 +12,7 @@ export default function Sidebar({
   onNavigate,
 }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   return (
     <aside
       className={`app-sidebar ${collapsed ? "is-collapsed" : ""} ${mobile ? "is-mobile" : ""}`}
@@ -44,7 +45,7 @@ export default function Sidebar({
       </div>
       <nav className="sidebar-nav" aria-label="Điều hướng chính">
         <p className="nav-label sidebar-label">{ROLE_LABELS[user?.role]}</p>
-        {(navigation[user?.role] || []).map(({ to, label, icon: Icon }) => (
+        {(navigation[user?.role] || []).map(({ to, label, icon: Icon, activePaths }) => (
           <NavLink
             key={to}
             to={to}
@@ -52,7 +53,7 @@ export default function Sidebar({
             title={collapsed ? label : undefined}
             onClick={onNavigate}
             className={({ isActive }) =>
-              `sidebar-link ${isActive ? "selected" : ""}`
+              `sidebar-link ${(isActive || activePaths?.includes(pathname)) ? "selected" : ""}`
             }
           >
             <Icon size={19} />

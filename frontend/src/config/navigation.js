@@ -17,9 +17,7 @@ export const navigation = {
   SINH_VIEN: [
     { to: "/dashboard", label: "Bảng điều khiển", icon: LayoutDashboard },
     { to: "/profile", label: "Hồ sơ sức khỏe", icon: Heart },
-    { to: "/lich-kham", label: "Đặt lịch tư vấn", icon: CalendarRange },
-    { to: "/lich-hen-cua-toi", label: "Lịch hẹn của tôi", icon: Clock },
-    { to: "/lich-su-kham", label: "Lịch sử tư vấn", icon: ClipboardList },
+    { to: "/lich-kham", label: "Tư vấn & Lịch hẹn", icon: CalendarRange, activePaths: ["/lich-kham", "/lich-hen-cua-toi", "/lich-su-kham"] },
     { to: "/mental-health", label: "Sức khỏe tinh thần", icon: Activity },
     {
       to: "/health-knowledge",

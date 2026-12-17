@@ -8,6 +8,7 @@
 .insurance-disclosure-label { font-size: 11px; color: var(--text-muted); font-weight: 400; }
 .electronic-insurance-body[hidden] { display: none; }
 .electronic-insurance-body { padding: 24px; background: var(--surface, #fff); }
+.electronic-insurance-body > .insurance-image-action { display: flex; margin: 0 0 16px auto; }
 .insurance-notice { display: flex; gap: 11px; padding: 15px 17px; margin-bottom: 20px; border-radius: 8px; background: #fff6dc; color: #79520d; }
 .insurance-notice > svg { flex-shrink: 0; margin-top: 2px; }
 .insurance-notice strong { font-size: 14px; font-weight: 600; }
@@ -20,6 +21,8 @@
 .insurance-edit-action { background: #fff; border-color: var(--border-light, #d8e1ec); color: #253b56; }
 .insurance-edit-action:hover { background: #f5f8fc; border-color: #b7ccf6; color: #2855b7; }
 .insurance-edit-modal { width: min(680px, calc(100vw - 32px)); }
+.insurance-edit-modal .record-form { gap: 14px; }
+.insurance-edit-modal .record-form > .dialog-actions { border-top: 0; padding-top: 0; margin-top: 0; }
 .insurance-modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border: 0; padding: 0; margin: 0; }
 .insurance-modal-grid small { font-weight: 400; color: var(--text-muted); }
 @media (max-width: 600px) {
