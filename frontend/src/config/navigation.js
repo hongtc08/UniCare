@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   ClipboardList,
   ChartColumn,
-  FileChartColumn,
   Bell,
   Users,
   CalendarRange,
@@ -38,7 +37,6 @@ export const navigation = {
     { to: "/shifts", label: "Quản lý lịch trực & ca", icon: CalendarRange },
     { to: "/health-knowledge", label: "Cẩm nang sức khỏe tinh thần", icon: BookOpen },
     { to: "/admin/accounts", label: "Quản lý tài khoản", icon: Users },
-    { to: "/admin/reports", label: "Thống kê & báo cáo", icon: FileChartColumn },
     { to: "/admin/notifications", label: "Thông báo & Cẩm nang", icon: Bell },
   ],
 };
