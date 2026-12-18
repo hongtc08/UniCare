@@ -6,7 +6,8 @@ import lombok.*;
 import java.time.OffsetDateTime;
 
 /**
- * Entity đại diện cho bảng handbooks (Cẩm nang y tế & Sơ cứu)
+ * Entity đại diện cho bảng handbooks (Cẩm nang Sức khỏe Tinh thần).
+ * Luồng duyệt: Bác sĩ/Chuyên gia (author) soạn bài (PENDING) -> Phòng CTSV (publisher) duyệt (PUBLISHED) hoặc từ chối (REJECTED).
  */
 @Entity
 @Table(name = "handbooks")
@@ -36,26 +37,28 @@ public class Handbook {
     @Column(name = "topic", nullable = false, length = 30)
     private String topic;
 
-    @Column(name = "status", nullable = false, length = 10)
+    @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
-    private String status = "PUBLISHED";
+    private String status = "PENDING";
 
-    @Column(name = "published_at", nullable = false)
-    @Builder.Default
-    private OffsetDateTime publishedAt = OffsetDateTime.now();
+    @Column(name = "published_at")
+    private OffsetDateTime publishedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "publisher_id", referencedColumnName = "user_id", nullable = false)
+    @JoinColumn(name = "publisher_id", referencedColumnName = "user_id")
     private ManagementStaff publisher;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "author_id", referencedColumnName = "user_id")
+    private User author;
+
+    @Column(name = "reject_reason", columnDefinition = "TEXT")
+    private String rejectReason;
 
     @PrePersist
     public void prePersist() {
-        if (this.status == null) {
-            this.status = "PUBLISHED";
-        }
-        if (this.publishedAt == null) {
-            this.publishedAt = OffsetDateTime.now();
+        if (this.status == null || this.status.isBlank()) {
+            this.status = "PENDING";
         }
     }
 }
-

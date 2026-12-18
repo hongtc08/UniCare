@@ -86,6 +86,7 @@ public class MoodLogServiceImpl implements MoodLogService {
                 .notes(cleanNotes)
                 .logTime(effectiveLogTime)
                 .build();
+        applyPressureFields(moodLog, request);
 
         MoodLog saved = moodLogRepository.save(moodLog);
         return MoodLogResponse.fromEntity(saved);
@@ -112,6 +113,7 @@ public class MoodLogServiceImpl implements MoodLogService {
 
         moodLog.setMoodLevel(request.getMoodLevel());
         moodLog.setNotes(cleanNotes);
+        applyPressureFields(moodLog, request);
 
         MoodLog saved = moodLogRepository.save(moodLog);
         return MoodLogResponse.fromEntity(saved);
@@ -151,6 +153,7 @@ public class MoodLogServiceImpl implements MoodLogService {
 
         moodLog.setMoodLevel(request.getMoodLevel());
         moodLog.setNotes(cleanNotes);
+        applyPressureFields(moodLog, request);
         if (effectiveLogTime != null) {
             moodLog.setLogTime(effectiveLogTime);
         }
@@ -187,14 +190,38 @@ public class MoodLogServiceImpl implements MoodLogService {
                 ? Collections.emptyList()
                 : entities.stream().map(MoodLogResponse::fromEntity).toList();
 
+        MoodLogHistoryResponse.PressureAverages pressureAverages = MoodLogHistoryResponse.computePressureAverages(logs);
+
         return MoodLogHistoryResponse.builder()
                 .period(range.period())
                 .fromDate(range.fromDate())
                 .toDate(range.toDate())
                 .totalLogs(logs.size())
                 .averageMoodLevel(calculateAverageMoodLevel(logs))
+                .averageStudyPressure(pressureAverages.getStudyPressure())
+                .averageFinancialPressure(pressureAverages.getFinancialPressure())
+                .averageFamilyPressure(pressureAverages.getFamilyPressure())
+                .averageSocialPressure(pressureAverages.getSocialPressure())
+                .averageHealthSleepPressure(pressureAverages.getHealthSleepPressure())
+                .averageFuturePressure(pressureAverages.getFuturePressure())
+                .averagePressures(pressureAverages)
                 .logs(logs)
                 .build();
+    }
+
+    private void applyPressureFields(MoodLog target, MoodLogRequest request) {
+        target.setStudyPressure(request.getStudyPressure());
+        target.setFinancialPressure(request.getFinancialPressure());
+        target.setFamilyPressure(request.getFamilyPressure());
+        target.setSocialPressure(request.getSocialPressure());
+        target.setHealthSleepPressure(request.getHealthSleepPressure());
+        target.setFuturePressure(request.getFuturePressure());
+    }
+
+    private void validateOptionalPressure(Integer value, String label) {
+        if (value != null && (value < 1 || value > 5)) {
+            throw new BadRequestException("Chỉ số " + label + " phải nằm trong thang điểm từ 1 đến 5");
+        }
     }
 
     private String validateAndNormalizeRequest(MoodLogRequest request) {
@@ -207,6 +234,12 @@ public class MoodLogServiceImpl implements MoodLogService {
         if (!MoodLevel.isValid(request.getMoodLevel())) {
             throw new BadRequestException("Mức tâm trạng phải nằm trong thang điểm từ 1 đến 5");
         }
+        validateOptionalPressure(request.getStudyPressure(), "áp lực học tập");
+        validateOptionalPressure(request.getFinancialPressure(), "áp lực tài chính/học phí");
+        validateOptionalPressure(request.getFamilyPressure(), "áp lực gia đình");
+        validateOptionalPressure(request.getSocialPressure(), "áp lực quan hệ xã hội");
+        validateOptionalPressure(request.getHealthSleepPressure(), "áp lực giấc ngủ/sức khỏe");
+        validateOptionalPressure(request.getFuturePressure(), "áp lực định hướng tương lai");
         if (request.getNotes() == null) {
             return null;
         }

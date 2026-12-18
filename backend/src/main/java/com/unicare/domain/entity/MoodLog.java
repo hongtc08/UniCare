@@ -6,7 +6,8 @@ import lombok.*;
 import java.time.OffsetDateTime;
 
 /**
- * Entity đại diện cho bảng mood_logs (Nhật ký tâm trạng hằng ngày của sinh viên)
+ * Entity đại diện cho bảng mood_logs (Nhật ký tâm trạng hằng ngày của sinh viên,
+ * kèm 6 chỉ số áp lực cố định thang điểm 1–5).
  */
 @Entity
 @Table(name = "mood_logs")
@@ -35,6 +36,24 @@ public class MoodLog {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    @Column(name = "study_pressure")
+    private Integer studyPressure;
+
+    @Column(name = "financial_pressure")
+    private Integer financialPressure;
+
+    @Column(name = "family_pressure")
+    private Integer familyPressure;
+
+    @Column(name = "social_pressure")
+    private Integer socialPressure;
+
+    @Column(name = "health_sleep_pressure")
+    private Integer healthSleepPressure;
+
+    @Column(name = "future_pressure")
+    private Integer futurePressure;
+
     @PrePersist
     public void prePersist() {
         if (this.logTime == null) {
@@ -42,4 +61,3 @@ public class MoodLog {
         }
     }
 }
-

@@ -15,7 +15,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
 /**
- * DTO trả về thông tin chi tiết một bản ghi nhật ký tâm trạng.
+ * DTO trả về thông tin chi tiết một bản ghi nhật ký tâm trạng kèm 6 chỉ số áp lực (1–5).
  */
 @Getter
 @Setter
@@ -33,6 +33,12 @@ public class MoodLogResponse {
     private Integer moodLevel;
     private String moodLabel;
     private String notes;
+    private Integer studyPressure;
+    private Integer financialPressure;
+    private Integer familyPressure;
+    private Integer socialPressure;
+    private Integer healthSleepPressure;
+    private Integer futurePressure;
     private OffsetDateTime logTime;
     private LocalDate logDate;
 
@@ -66,6 +72,12 @@ public class MoodLogResponse {
                 .moodLevel(entity.getMoodLevel())
                 .moodLabel(MoodLevel.labelOf(entity.getMoodLevel()))
                 .notes(entity.getNotes())
+                .studyPressure(entity.getStudyPressure())
+                .financialPressure(entity.getFinancialPressure())
+                .familyPressure(entity.getFamilyPressure())
+                .socialPressure(entity.getSocialPressure())
+                .healthSleepPressure(entity.getHealthSleepPressure())
+                .futurePressure(entity.getFuturePressure())
                 .logTime(logTime)
                 .logDate(logDate)
                 .build();

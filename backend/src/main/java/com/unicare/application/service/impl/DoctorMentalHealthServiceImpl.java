@@ -264,12 +264,21 @@ public class DoctorMentalHealthServiceImpl implements DoctorMentalHealthService 
             resolvedFrom = logs.get(logs.size() - 1).getLogDate();
         }
 
+        MoodLogHistoryResponse.PressureAverages pressureAverages = MoodLogHistoryResponse.computePressureAverages(logs);
+
         return MoodLogHistoryResponse.builder()
                 .period(effectivePeriod)
                 .fromDate(resolvedFrom)
                 .toDate(resolvedTo)
                 .totalLogs(logs.size())
                 .averageMoodLevel(calculateAverageMoodLevel(logs))
+                .averageStudyPressure(pressureAverages.getStudyPressure())
+                .averageFinancialPressure(pressureAverages.getFinancialPressure())
+                .averageFamilyPressure(pressureAverages.getFamilyPressure())
+                .averageSocialPressure(pressureAverages.getSocialPressure())
+                .averageHealthSleepPressure(pressureAverages.getHealthSleepPressure())
+                .averageFuturePressure(pressureAverages.getFuturePressure())
+                .averagePressures(pressureAverages)
                 .logs(logs)
                 .build();
     }
