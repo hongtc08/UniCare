@@ -66,6 +66,9 @@ class MedicalCheckupServiceImplTest {
     @Mock
     private HealthInsuranceRepository healthInsuranceRepository;
 
+    @Mock
+    private NotificationDispatchService notificationDispatchService;
+
     private MedicalCheckupServiceImpl medicalCheckupService;
 
     private User studentUser;
@@ -93,7 +96,8 @@ class MedicalCheckupServiceImplTest {
                 medicalStaffRepository,
                 transferRecordRepository,
                 healthRecordRepository,
-                healthInsuranceRepository
+                healthInsuranceRepository,
+                notificationDispatchService
         );
 
         Faculty faculty = Faculty.builder()
@@ -795,5 +799,18 @@ class MedicalCheckupServiceImplTest {
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(1L, validTr, "admin"))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("Hoàn tất phiếu tư vấn kích hoạt notifyCounselingCompleted, lưu nháp thì không")
+    void completeCheckup_TriggersCounselingCompletedNotificationOnlyWhenCompleted() {
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+        when(medicalCheckupRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(draftCheckup));
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        draftCheckup.setPriorityLevel("MEDIUM");
+        medicalCheckupService.completeCheckup(1L, "cg001");
+
+        verify(notificationDispatchService, times(1)).notifyCounselingCompleted(draftCheckup);
     }
 }

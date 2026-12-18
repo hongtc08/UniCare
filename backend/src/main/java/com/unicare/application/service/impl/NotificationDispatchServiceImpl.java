@@ -2,13 +2,19 @@ package com.unicare.application.service.impl;
 
 import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.entity.Handbook;
+import com.unicare.domain.entity.MedicalCheckup;
+import com.unicare.domain.entity.MedicalStaff;
 import com.unicare.domain.entity.Notification;
 import com.unicare.domain.entity.NotificationRecipient;
 import com.unicare.domain.entity.Shift;
 import com.unicare.domain.entity.Student;
 import com.unicare.domain.entity.User;
+import com.unicare.domain.enums.Role;
+import com.unicare.domain.enums.UserStatus;
 import com.unicare.domain.repository.NotificationRecipientRepository;
 import com.unicare.domain.repository.NotificationRepository;
+import com.unicare.domain.repository.UserRepository;
 import com.unicare.infrastructure.notification.EmailNotificationSender;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,8 +29,11 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -38,10 +47,15 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
 
     public static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     public static final String TYPE_APPOINTMENT_REMINDER = "APPOINTMENT_REMINDER";
+    public static final String TYPE_COUNSELING_RESULT = "COUNSELING_RESULT";
+    public static final String TYPE_HANDBOOK_REVIEW = "HANDBOOK_REVIEW";
     public static final String TOPIC_APPOINTMENT_BOOKED = "APPOINTMENT_BOOKED";
     public static final String TOPIC_APPOINTMENT_CANCELED = "APPOINTMENT_CANCELED";
     public static final String TOPIC_APPOINTMENT_RESCHEDULED = "APPOINTMENT_RESCHEDULED";
     public static final String TOPIC_APPOINTMENT_REMINDER_2H = "APPOINTMENT_REMINDER_2H";
+    public static final String TOPIC_COUNSELING_COMPLETED = "COUNSELING_COMPLETED";
+    public static final String TOPIC_COUNSELING_RESULT_CTSV = "COUNSELING_RESULT_CTSV";
+    public static final String TOPIC_HANDBOOK_REVIEWED = "HANDBOOK_REVIEWED";
     public static final String SCOPE_PERSONAL = "PERSONAL";
     public static final String STATUS_SENT = "SENT";
     public static final String ACTOR_STUDENT = "STUDENT";
@@ -54,6 +68,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
 
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientRepository notificationRecipientRepository;
+    private final UserRepository userRepository;
     private final EmailNotificationSender emailNotificationSender;
     private final Clock clock;
 
@@ -61,11 +76,13 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
     public NotificationDispatchServiceImpl(
             NotificationRepository notificationRepository,
             NotificationRecipientRepository notificationRecipientRepository,
+            ObjectProvider<UserRepository> userRepositoryProvider,
             ObjectProvider<EmailNotificationSender> emailNotificationSenderProvider
     ) {
         this(
                 notificationRepository,
                 notificationRecipientRepository,
+                userRepositoryProvider != null ? userRepositoryProvider.getIfAvailable() : null,
                 emailNotificationSenderProvider != null ? emailNotificationSenderProvider.getIfAvailable() : null,
                 Clock.system(VIETNAM_ZONE)
         );
@@ -75,7 +92,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
             NotificationRepository notificationRepository,
             NotificationRecipientRepository notificationRecipientRepository
     ) {
-        this(notificationRepository, notificationRecipientRepository, null, Clock.system(VIETNAM_ZONE));
+        this(notificationRepository, notificationRecipientRepository, null, null, Clock.system(VIETNAM_ZONE));
     }
 
     public NotificationDispatchServiceImpl(
@@ -84,8 +101,19 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
             EmailNotificationSender emailNotificationSender,
             Clock clock
     ) {
+        this(notificationRepository, notificationRecipientRepository, null, emailNotificationSender, clock);
+    }
+
+    public NotificationDispatchServiceImpl(
+            NotificationRepository notificationRepository,
+            NotificationRecipientRepository notificationRecipientRepository,
+            UserRepository userRepository,
+            EmailNotificationSender emailNotificationSender,
+            Clock clock
+    ) {
         this.notificationRepository = notificationRepository;
         this.notificationRecipientRepository = notificationRecipientRepository;
+        this.userRepository = userRepository;
         this.emailNotificationSender = emailNotificationSender;
         this.clock = clock != null ? clock : Clock.system(VIETNAM_ZONE);
     }
@@ -259,14 +287,145 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
         dispatchPersonalNotification(studentUser, TOPIC_APPOINTMENT_REMINDER_2H, title, content);
     }
 
+    @Override
+    @Transactional
+    public void notifyCounselingCompleted(MedicalCheckup checkup) {
+        if (checkup == null) {
+            return;
+        }
+
+        String displayCode = resolveCounselingDisplayCode(checkup);
+        String counselorName = resolveCounselorNameFromCheckup(checkup);
+        User studentUser = checkup.getStudent() != null ? checkup.getStudent().getUser() : null;
+
+        String studentTitle = "Đã có kết quả & đề xuất buổi tư vấn (" + displayCode + ")";
+        String studentContent = String.format(
+                "Chuyên gia tâm lý %s đã hoàn tất buổi tư vấn %s. Bạn có thể vào mục Lịch hẹn hoặc Hồ sơ sức khỏe để xem nhận xét và đề xuất dành cho bạn.",
+                counselorName, displayCode
+        );
+        dispatchPersonalNotification(
+                studentUser,
+                TYPE_COUNSELING_RESULT,
+                TOPIC_COUNSELING_COMPLETED,
+                studentTitle,
+                studentContent
+        );
+
+        if (userRepository == null) {
+            return;
+        }
+
+        List<User> ctsvUsers = userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE);
+        if (ctsvUsers == null || ctsvUsers.isEmpty()) {
+            return;
+        }
+
+        String studentLabel = resolveStudentLabel(checkup.getStudent());
+        String priorityLabel = formatPriorityLevel(checkup.getPriorityLevel());
+        String supportSuggestion = (checkup.getSchoolSupportSuggestion() != null
+                && !checkup.getSchoolSupportSuggestion().isBlank())
+                ? checkup.getSchoolSupportSuggestion().trim()
+                : "Không có đề xuất hỗ trợ thêm";
+
+        // Chỉ gửi tóm tắt điều phối + đề xuất hỗ trợ cho CTSV, tuyệt đối không gửi triệu chứng/chẩn đoán nhạy cảm
+        String ctsvTitle = "Kết quả buổi tư vấn tâm lý mới (" + displayCode + ")";
+        String ctsvContent = String.format(
+                "Buổi tư vấn %s của sinh viên %s với Chuyên gia tâm lý %s đã hoàn tất. Mức độ ưu tiên: %s. Đề xuất hỗ trợ CTSV: %s. Vui lòng kiểm tra và xác nhận tiếp nhận.",
+                displayCode, studentLabel, counselorName, priorityLabel, supportSuggestion
+        );
+        dispatchPersonalNotifications(
+                ctsvUsers,
+                TYPE_COUNSELING_RESULT,
+                TOPIC_COUNSELING_RESULT_CTSV,
+                ctsvTitle,
+                ctsvContent
+        );
+    }
+
+    @Override
+    @Transactional
+    public void notifyHandbookReviewed(Handbook handbook, User authorUser, boolean approved, String rejectReason) {
+        if (handbook == null || authorUser == null || authorUser.getId() == null) {
+            return;
+        }
+
+        String handbookTitle = (handbook.getTitle() != null && !handbook.getTitle().isBlank())
+                ? handbook.getTitle().trim()
+                : ("#" + handbook.getId());
+
+        if (approved) {
+            String title = "Bài viết cẩm nang đã được duyệt đăng";
+            String content = String.format(
+                    "Bài viết cẩm nang \"%s\" của bạn đã được Phòng CTSV phê duyệt và xuất bản trên hệ thống.",
+                    handbookTitle
+            );
+            dispatchPersonalNotification(
+                    authorUser,
+                    TYPE_HANDBOOK_REVIEW,
+                    TOPIC_HANDBOOK_REVIEWED,
+                    title,
+                    content
+            );
+            return;
+        }
+
+        String effectiveReason = normalizeReason(rejectReason);
+        String title = "Bài viết cẩm nang cần chỉnh sửa";
+        String content = String.format(
+                "Bài viết cẩm nang \"%s\" của bạn chưa được phê duyệt. Lý do: %s. Vui lòng chỉnh sửa và gửi duyệt lại.",
+                handbookTitle, effectiveReason
+        );
+        dispatchPersonalNotification(
+                authorUser,
+                TYPE_HANDBOOK_REVIEW,
+                TOPIC_HANDBOOK_REVIEWED,
+                title,
+                content
+        );
+    }
+
     private void dispatchPersonalNotification(User recipientUser, String topic, String title, String content) {
+        dispatchPersonalNotification(recipientUser, TYPE_APPOINTMENT_REMINDER, topic, title, content);
+    }
+
+    private void dispatchPersonalNotification(
+            User recipientUser,
+            String type,
+            String topic,
+            String title,
+            String content
+    ) {
         if (recipientUser == null || recipientUser.getId() == null) {
+            log.warn("Bỏ qua gửi thông báo {} vì không xác định được người nhận hợp lệ", topic);
+            return;
+        }
+        dispatchPersonalNotifications(List.of(recipientUser), type, topic, title, content);
+    }
+
+    private void dispatchPersonalNotifications(
+            List<User> recipientUsers,
+            String type,
+            String topic,
+            String title,
+            String content
+    ) {
+        if (recipientUsers == null || recipientUsers.isEmpty()) {
+            return;
+        }
+
+        Map<Long, User> uniqueUsers = new LinkedHashMap<>();
+        for (User user : recipientUsers) {
+            if (user != null && user.getId() != null) {
+                uniqueUsers.putIfAbsent(user.getId(), user);
+            }
+        }
+        if (uniqueUsers.isEmpty()) {
             log.warn("Bỏ qua gửi thông báo {} vì không xác định được người nhận hợp lệ", topic);
             return;
         }
 
         Notification notification = Notification.builder()
-                .type(TYPE_APPOINTMENT_REMINDER)
+                .type(type)
                 .topic(topic)
                 .title(truncateTitle(title))
                 .content(content)
@@ -279,20 +438,31 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
 
         Notification savedNotification = notificationRepository.save(notification);
 
-        NotificationRecipient recipient = NotificationRecipient.builder()
-                .notification(savedNotification)
-                .user(recipientUser)
-                .isRead(false)
-                .isPushed(false)
-                .build();
+        List<NotificationRecipient> recipientsToSave = new ArrayList<>(uniqueUsers.size());
+        for (User user : uniqueUsers.values()) {
+            recipientsToSave.add(NotificationRecipient.builder()
+                    .notification(savedNotification)
+                    .user(user)
+                    .isRead(false)
+                    .isPushed(false)
+                    .build());
+        }
 
-        NotificationRecipient savedRecipient = notificationRecipientRepository.save(recipient);
+        List<NotificationRecipient> savedRecipients;
+        if (recipientsToSave.size() == 1) {
+            NotificationRecipient savedOne = notificationRecipientRepository.save(recipientsToSave.get(0));
+            savedRecipients = List.of(savedOne != null ? savedOne : recipientsToSave.get(0));
+        } else {
+            List<NotificationRecipient> batchSaved = notificationRecipientRepository.saveAll(recipientsToSave);
+            savedRecipients = (batchSaved != null && !batchSaved.isEmpty()) ? batchSaved : recipientsToSave;
+        }
 
         if (emailNotificationSender != null) {
             try {
-                emailNotificationSender.sendNotificationEmailsAsync(savedNotification, List.of(savedRecipient));
+                emailNotificationSender.sendNotificationEmailsAsync(savedNotification, savedRecipients);
             } catch (Exception ex) {
-                log.warn("Lỗi gửi email thông báo {} cho user {}: {}", topic, recipientUser.getId(), ex.getMessage());
+                log.warn("Lỗi gửi email thông báo {} tới {} người nhận: {}",
+                        topic, savedRecipients.size(), ex.getMessage());
             }
         }
     }
@@ -343,6 +513,60 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
             return counselor.getFullName().trim();
         }
         return "phụ trách";
+    }
+
+    private String resolveCounselorNameFromCheckup(MedicalCheckup checkup) {
+        MedicalStaff staff = checkup.getStaff();
+        if (staff != null && staff.getUser() != null
+                && staff.getUser().getFullName() != null && !staff.getUser().getFullName().isBlank()) {
+            return staff.getUser().getFullName().trim();
+        }
+        Appointment appointment = checkup.getAppointment();
+        return resolveCounselorName(appointment != null ? appointment.getShift() : null);
+    }
+
+    private String resolveCounselingDisplayCode(MedicalCheckup checkup) {
+        Appointment appointment = checkup.getAppointment();
+        if (appointment != null && appointment.getAppointmentCode() != null && !appointment.getAppointmentCode().isBlank()) {
+            return appointment.getAppointmentCode().trim();
+        }
+        if (checkup.getCheckupCode() != null && !checkup.getCheckupCode().isBlank()) {
+            return checkup.getCheckupCode().trim();
+        }
+        return checkup.getId() != null ? "#" + checkup.getId() : "N/A";
+    }
+
+    private String resolveStudentLabel(Student student) {
+        if (student == null) {
+            return "Sinh viên";
+        }
+        String fullName = (student.getUser() != null && student.getUser().getFullName() != null)
+                ? student.getUser().getFullName().trim()
+                : "";
+        String studentCode = student.getStudentCode() != null ? student.getStudentCode().trim() : "";
+        if (!fullName.isEmpty() && !studentCode.isEmpty()) {
+            return fullName + " (" + studentCode + ")";
+        }
+        if (!fullName.isEmpty()) {
+            return fullName;
+        }
+        if (!studentCode.isEmpty()) {
+            return studentCode;
+        }
+        return "Sinh viên";
+    }
+
+    private String formatPriorityLevel(String priorityLevel) {
+        if (priorityLevel == null || priorityLevel.isBlank()) {
+            return "Chưa phân loại";
+        }
+        return switch (priorityLevel.trim().toUpperCase(Locale.ROOT)) {
+            case "LOW" -> "Thấp (LOW)";
+            case "MEDIUM" -> "Trung bình (MEDIUM)";
+            case "HIGH" -> "Cao (HIGH)";
+            case "CRITICAL" -> "Khẩn cấp (CRITICAL)";
+            default -> priorityLevel.trim();
+        };
     }
 
     private String formatDate(LocalDate date) {

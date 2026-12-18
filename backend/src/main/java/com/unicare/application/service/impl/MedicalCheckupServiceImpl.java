@@ -6,6 +6,7 @@ import com.unicare.application.dto.request.UpdateMedicalCheckupRequest;
 import com.unicare.application.dto.response.MedicalCheckupDetailResponse;
 import com.unicare.application.dto.response.TransferReferralPrintResponse;
 import com.unicare.application.service.MedicalCheckupService;
+import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
@@ -71,11 +72,12 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     private final TransferRecordRepository transferRecordRepository;
     private final HealthRecordRepository healthRecordRepository;
     private final HealthInsuranceRepository healthInsuranceRepository;
+    private final NotificationDispatchService notificationDispatchService;
 
     public MedicalCheckupServiceImpl(
             MedicalCheckupRepository medicalCheckupRepository,
             UserRepository userRepository) {
-        this(medicalCheckupRepository, userRepository, null, null, null, null, null);
+        this(medicalCheckupRepository, userRepository, null, null, null, null, null, null);
     }
 
     public MedicalCheckupServiceImpl(
@@ -83,7 +85,27 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
             UserRepository userRepository,
             AppointmentRepository appointmentRepository,
             MedicalStaffRepository medicalStaffRepository) {
-        this(medicalCheckupRepository, userRepository, appointmentRepository, medicalStaffRepository, null, null, null);
+        this(medicalCheckupRepository, userRepository, appointmentRepository, medicalStaffRepository, null, null, null, null);
+    }
+
+    public MedicalCheckupServiceImpl(
+            MedicalCheckupRepository medicalCheckupRepository,
+            UserRepository userRepository,
+            AppointmentRepository appointmentRepository,
+            MedicalStaffRepository medicalStaffRepository,
+            TransferRecordRepository transferRecordRepository,
+            HealthRecordRepository healthRecordRepository,
+            HealthInsuranceRepository healthInsuranceRepository) {
+        this(
+                medicalCheckupRepository,
+                userRepository,
+                appointmentRepository,
+                medicalStaffRepository,
+                transferRecordRepository,
+                healthRecordRepository,
+                healthInsuranceRepository,
+                null
+        );
     }
 
     @Autowired
@@ -94,7 +116,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
             MedicalStaffRepository medicalStaffRepository,
             TransferRecordRepository transferRecordRepository,
             HealthRecordRepository healthRecordRepository,
-            HealthInsuranceRepository healthInsuranceRepository) {
+            HealthInsuranceRepository healthInsuranceRepository,
+            NotificationDispatchService notificationDispatchService) {
         this.medicalCheckupRepository = medicalCheckupRepository;
         this.userRepository = userRepository;
         this.appointmentRepository = appointmentRepository;
@@ -102,6 +125,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         this.transferRecordRepository = transferRecordRepository;
         this.healthRecordRepository = healthRecordRepository;
         this.healthInsuranceRepository = healthInsuranceRepository;
+        this.notificationDispatchService = notificationDispatchService;
     }
 
     @Override
@@ -189,6 +213,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         }
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
+        notifyIfCompleted(savedCheckup);
         return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
     }
 
@@ -226,6 +251,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         }
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
+        notifyIfCompleted(savedCheckup);
         return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
     }
 
@@ -245,7 +271,16 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         applyCompletion(checkup);
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
+        notifyIfCompleted(savedCheckup);
         return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
+    }
+
+    private void notifyIfCompleted(MedicalCheckup savedCheckup) {
+        if (notificationDispatchService != null
+                && savedCheckup != null
+                && STATUS_COMPLETED.equalsIgnoreCase(savedCheckup.getStatus())) {
+            notificationDispatchService.notifyCounselingCompleted(savedCheckup);
+        }
     }
 
     @Override

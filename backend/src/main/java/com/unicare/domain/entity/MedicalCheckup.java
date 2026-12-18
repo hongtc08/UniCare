@@ -99,6 +99,12 @@ public class MedicalCheckup {
         this.completedAt = completedTime != null ? completedTime : OffsetDateTime.now(VIETNAM_ZONE);
     }
 
+    public void markCtsvVerified(User verifier, String note, OffsetDateTime verifiedTime) {
+        this.ctsvVerifiedBy = verifier;
+        this.ctsvNote = note;
+        this.ctsvVerifiedAt = verifiedTime != null ? verifiedTime : OffsetDateTime.now(VIETNAM_ZONE);
+    }
+
     @PrePersist
     public void prePersist() {
         if (this.createdAt == null) {
