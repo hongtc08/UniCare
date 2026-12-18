@@ -104,6 +104,9 @@ class MedicalCheckupControllerTest {
                 .symptoms("Lo âu, khó ngủ trước kỳ thi")
                 .diagnosisNotes("Căng thẳng học đường mức nhẹ")
                 .treatmentSuggestions("Thực hành thở 4-7-8, nghỉ ngơi hợp lý")
+                .priorityLevel("MEDIUM")
+                .schoolSupportSuggestion("Theo dõi thêm từ cố vấn học tập")
+                .ctsvVerified(false)
                 .status("COMPLETED")
                 .completedAt(OffsetDateTime.now())
                 .build();
@@ -146,6 +149,8 @@ class MedicalCheckupControllerTest {
                 .symptoms("Lo âu kéo dài")
                 .diagnosisNotes("Rối loạn lo âu nhẹ")
                 .treatmentSuggestions("Tập thư giãn, duy trì ngủ đủ giấc")
+                .priorityLevel("MEDIUM")
+                .schoolSupportSuggestion("Theo dõi thêm từ cố vấn học tập")
                 .status("COMPLETED")
                 .build();
 
@@ -156,7 +161,10 @@ class MedicalCheckupControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Tiếp nhận và hoàn tất phiếu tư vấn tâm lý thành công"))
-                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.priorityLevel").value("MEDIUM"))
+                .andExpect(jsonPath("$.data.schoolSupportSuggestion").value("Theo dõi thêm từ cố vấn học tập"))
+                .andExpect(jsonPath("$.data.ctsvVerified").value(false));
     }
 
     @Test

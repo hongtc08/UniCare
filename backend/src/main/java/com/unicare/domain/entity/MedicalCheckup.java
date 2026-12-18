@@ -62,7 +62,7 @@ public class MedicalCheckup {
     private OffsetDateTime ctsvVerifiedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "ctsv_verified_by", referencedColumnName = "user_id")
+    @JoinColumn(name = "ctsv_verified_by")
     private User ctsvVerifiedBy;
 
     @Column(name = "ctsv_note", columnDefinition = "TEXT")
@@ -90,13 +90,13 @@ public class MedicalCheckup {
         return !isCompleted();
     }
 
+    public boolean isCtsvVerified() {
+        return this.ctsvVerifiedAt != null;
+    }
+
     public void markCompleted(OffsetDateTime completedTime) {
         this.status = "COMPLETED";
         this.completedAt = completedTime != null ? completedTime : OffsetDateTime.now(VIETNAM_ZONE);
-    }
-
-    public boolean isCtsvVerified() {
-        return this.ctsvVerifiedAt != null;
     }
 
     public void markCtsvVerified(User verifier, String note, OffsetDateTime verifiedTime) {
