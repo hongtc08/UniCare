@@ -52,6 +52,22 @@ public class MedicalCheckup {
     @Column(name = "treatment_suggestions", columnDefinition = "TEXT")
     private String treatmentSuggestions;
 
+    @Column(name = "priority_level", length = 20)
+    private String priorityLevel;
+
+    @Column(name = "school_support_suggestion", columnDefinition = "TEXT")
+    private String schoolSupportSuggestion;
+
+    @Column(name = "ctsv_verified_at")
+    private OffsetDateTime ctsvVerifiedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ctsv_verified_by")
+    private User ctsvVerifiedBy;
+
+    @Column(name = "ctsv_note", columnDefinition = "TEXT")
+    private String ctsvNote;
+
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "DRAFT";
@@ -72,6 +88,10 @@ public class MedicalCheckup {
 
     public boolean isEditable() {
         return !isCompleted();
+    }
+
+    public boolean isCtsvVerified() {
+        return this.ctsvVerifiedAt != null;
     }
 
     public void markCompleted(OffsetDateTime completedTime) {

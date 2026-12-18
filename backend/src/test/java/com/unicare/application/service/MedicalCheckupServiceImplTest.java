@@ -225,6 +225,10 @@ class MedicalCheckupServiceImplTest {
                 .symptoms("Lo âu mức vừa")
                 .diagnosisNotes("Cần theo dõi thêm giấc ngủ")
                 .treatmentSuggestions("Giữ thói quen ngủ đúng giờ")
+                .priorityLevel("MEDIUM")
+                .schoolSupportSuggestion("Hỗ trợ gia hạn nộp đồ án")
+                .ctsvVerifiedAt(OffsetDateTime.now().minusMinutes(30))
+                .ctsvNote("Đã tiếp nhận và liên hệ cố vấn học tập")
                 .status("COMPLETED")
                 .createdAt(OffsetDateTime.now().minusHours(2))
                 .completedAt(OffsetDateTime.now().minusHours(1))
@@ -324,6 +328,7 @@ class MedicalCheckupServiceImplTest {
                 .symptoms("Mất ngủ")
                 .diagnosisNotes("Lo âu nhẹ")
                 .treatmentSuggestions("   ")
+                .priorityLevel("LOW")
                 .status("COMPLETED")
                 .build();
 
@@ -337,12 +342,17 @@ class MedicalCheckupServiceImplTest {
                 .symptoms("Mất ngủ, lo âu")
                 .diagnosisNotes("Căng thẳng học đường")
                 .treatmentSuggestions("Thực hành thở 4-7-8, sắp xếp lịch học")
+                .priorityLevel("HIGH")
+                .schoolSupportSuggestion("Đề xuất hỗ trợ dời lịch thi")
                 .status("COMPLETED")
                 .build();
 
         MedicalCheckupDetailResponse completed = medicalCheckupService.updateCheckup(1L, validComplete, "cg001");
         assertThat(completed.getStatus()).isEqualTo("COMPLETED");
         assertThat(completed.getCompletedAt()).isNotNull();
+        assertThat(completed.getPriorityLevel()).isEqualTo("HIGH");
+        assertThat(completed.getSchoolSupportSuggestion()).isEqualTo("Đề xuất hỗ trợ dời lịch thi");
+        assertThat(completed.getCtsvVerified()).isFalse();
         assertThat(confirmedAppointment.getStatus()).isEqualTo("COMPLETED");
         verify(appointmentRepository).save(confirmedAppointment);
 
@@ -382,6 +392,10 @@ class MedicalCheckupServiceImplTest {
         List<MedicalCheckupDetailResponse> history = medicalCheckupService.getStudentMedicalHistory("sv001", null);
         assertThat(history).hasSize(1);
         assertThat(history.get(0).getId()).isEqualTo(2L);
+        assertThat(history.get(0).getPriorityLevel()).isEqualTo("MEDIUM");
+        assertThat(history.get(0).getSchoolSupportSuggestion()).isEqualTo("Hỗ trợ gia hạn nộp đồ án");
+        assertThat(history.get(0).getCtsvVerified()).isTrue();
+        assertThat(history.get(0).getCtsvNote()).isEqualTo("Đã tiếp nhận và liên hệ cố vấn học tập");
 
         when(userRepository.findByUsername("sv002")).thenReturn(Optional.of(otherStudentUser));
         assertThatThrownBy(() -> medicalCheckupService.getCheckupDetail(2L, "sv002"))
@@ -419,6 +433,7 @@ class MedicalCheckupServiceImplTest {
 
         MedicalCheckupDetailResponse result = medicalCheckupService.createTransferRecord(1L, trReq, "cg001");
         assertThat(result.getStatus()).isEqualTo("COMPLETED");
+        assertThat(result.getPriorityLevel()).isEqualTo("HIGH");
         assertThat(result.getTransferRecord()).isNotNull();
         assertThat(result.getTransferRecord().getTargetHospital()).isEqualTo("Bệnh viện Tâm thần TP.HCM");
 
@@ -575,6 +590,13 @@ class MedicalCheckupServiceImplTest {
                         .checkupType("TU_VAN_TAM_LY").status("INVALID_STATUS").build(), "cg001"))
                 .isInstanceOf(BadRequestException.class);
 
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder()
+                        .appointmentId(100L).studentId(10L).studentCode("24521234")
+                        .priorityLevel("URGENT_BAD").build(), "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Mức độ ưu tiên hỗ trợ không hợp lệ");
+
         confirmedAppointment.setReasonSymptoms("   ");
         when(medicalCheckupRepository.existsByCheckupCode(anyString())).thenReturn(true);
         when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> {
@@ -590,11 +612,16 @@ class MedicalCheckupServiceImplTest {
                         .symptoms("Mất ngủ kéo dài")
                         .diagnosisNotes("Lo âu mức vừa")
                         .treatmentSuggestions("Tập hít thở sâu")
+                        .priorityLevel("medium")
+                        .schoolSupportSuggestion("Hỗ trợ lịch thi")
                         .status("DA_HOAN_TAT")
                         .build(),
                 "cg001"
         );
         assertThat(createdImmediate.getStatus()).isEqualTo("COMPLETED");
+        assertThat(createdImmediate.getPriorityLevel()).isEqualTo("MEDIUM");
+        assertThat(createdImmediate.getSchoolSupportSuggestion()).isEqualTo("Hỗ trợ lịch thi");
+        assertThat(createdImmediate.getCtsvVerified()).isFalse();
         assertThat(createdImmediate.getCheckupCode()).startsWith("PK");
     }
 
@@ -645,12 +672,20 @@ class MedicalCheckupServiceImplTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("diagnosisNotes");
 
-        // completeCheckup happy path with appointment == null
+        // Missing priorityLevel on completeCheckup
         draftCheckup.setDiagnosisNotes("Tóm tắt tư vấn");
         draftCheckup.setTreatmentSuggestions("Đề xuất thư giãn");
+        draftCheckup.setPriorityLevel(null);
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("mức độ ưu tiên hỗ trợ");
+
+        // completeCheckup happy path with appointment == null
+        draftCheckup.setPriorityLevel("LOW");
         draftCheckup.setAppointment(null);
         MedicalCheckupDetailResponse done = medicalCheckupService.completeCheckup(1L, "cg001");
         assertThat(done.getStatus()).isEqualTo("COMPLETED");
+        assertThat(done.getPriorityLevel()).isEqualTo("LOW");
     }
 
     @Test

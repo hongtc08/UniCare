@@ -49,6 +49,10 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     public static final String APPOINTMENT_STATUS_CONFIRMED = "CONFIRMED";
     public static final String APPOINTMENT_STATUS_COMPLETED = "COMPLETED";
     public static final String CHECKUP_TYPE_PSYCHOLOGICAL = "PSYCHOLOGICAL";
+    public static final String PRIORITY_LOW = "LOW";
+    public static final String PRIORITY_MEDIUM = "MEDIUM";
+    public static final String PRIORITY_HIGH = "HIGH";
+    public static final String PRIORITY_CRITICAL = "CRITICAL";
 
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter CODE_DATE_FORMAT = DateTimeFormatter.ofPattern("yyMMdd");
@@ -115,15 +119,18 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         MedicalStaff currentStaff = resolveMedicalStaff(currentUser);
 
         Appointment appointment = appointmentRepository.findByIdWithDetails(request.getAppointmentId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch hẹn tư vấn với ID: " + request.getAppointmentId()));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy lịch hẹn tư vấn với ID: " + request.getAppointmentId()));
 
         if (appointment.getShift() == null
                 || appointment.getShift().getStaff() == null
                 || !appointment.getShift().getStaff().getId().equals(currentUser.getId())) {
-            throw new AccessDeniedException("Chỉ Chuyên gia tâm lý phụ trách ca tư vấn mới có quyền tiếp nhận lịch hẹn này");
+            throw new AccessDeniedException(
+                    "Chỉ Chuyên gia tâm lý phụ trách ca tư vấn mới có quyền tiếp nhận lịch hẹn này");
         }
 
-        Optional<MedicalCheckup> existingCheckup = medicalCheckupRepository.findByAppointmentIdWithDetails(appointment.getId());
+        Optional<MedicalCheckup> existingCheckup = medicalCheckupRepository
+                .findByAppointmentIdWithDetails(appointment.getId());
         if (existingCheckup.isPresent()) {
             throw new DuplicateResourceException(
                     "Lịch hẹn này đã được tiếp nhận và lập phiếu tư vấn tâm lý trước đó (Mã phiếu: "
@@ -154,11 +161,13 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         validatePsychologicalCheckupType(request.getCheckupType());
 
         String initialSymptoms = trimToNull(request.getSymptoms());
-        if (initialSymptoms == null && appointment.getReasonSymptoms() != null && !appointment.getReasonSymptoms().isBlank()) {
+        if (initialSymptoms == null && appointment.getReasonSymptoms() != null
+                && !appointment.getReasonSymptoms().isBlank()) {
             initialSymptoms = appointment.getReasonSymptoms().trim();
         }
 
         String targetStatus = normalizeStatus(request.getStatus());
+        String normalizedPriority = normalizePriorityLevel(request.getPriorityLevel());
 
         MedicalCheckup checkup = MedicalCheckup.builder()
                 .checkupCode(generateUniqueCheckupCode())
@@ -169,6 +178,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
                 .symptoms(initialSymptoms)
                 .diagnosisNotes(trimToNull(request.getDiagnosisNotes()))
                 .treatmentSuggestions(trimToNull(request.getTreatmentSuggestions()))
+                .priorityLevel(normalizedPriority)
+                .schoolSupportSuggestion(trimToNull(request.getSchoolSupportSuggestion()))
                 .status(STATUS_DRAFT)
                 .createdAt(OffsetDateTime.now(VIETNAM_ZONE))
                 .build();
@@ -183,7 +194,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
     @Override
     @Transactional
-    public MedicalCheckupDetailResponse updateCheckup(Long checkupId, UpdateMedicalCheckupRequest request, String currentUsername) {
+    public MedicalCheckupDetailResponse updateCheckup(Long checkupId, UpdateMedicalCheckupRequest request,
+            String currentUsername) {
         if (request == null) {
             throw new BadRequestException("Dữ liệu cập nhật phiếu tư vấn tâm lý không được để trống");
         }
@@ -192,7 +204,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         validateCounselorRole(currentUser, "cập nhật phiếu tư vấn tâm lý");
 
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
 
         validateAssignedCounselor(checkup, currentUser, "cập nhật phiếu tư vấn tâm lý này");
         validateCheckupEditable(checkup, "chỉnh sửa");
@@ -202,6 +215,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         checkup.setSymptoms(trimToNull(request.getSymptoms()));
         checkup.setDiagnosisNotes(trimToNull(request.getDiagnosisNotes()));
         checkup.setTreatmentSuggestions(trimToNull(request.getTreatmentSuggestions()));
+        checkup.setPriorityLevel(normalizePriorityLevel(request.getPriorityLevel()));
+        checkup.setSchoolSupportSuggestion(trimToNull(request.getSchoolSupportSuggestion()));
 
         String targetStatus = normalizeStatus(request.getStatus());
         if (STATUS_COMPLETED.equals(targetStatus)) {
@@ -221,7 +236,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         validateCounselorRole(currentUser, "hoàn tất phiếu tư vấn tâm lý");
 
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
 
         validateAssignedCounselor(checkup, currentUser, "hoàn tất phiếu tư vấn tâm lý này");
         validateCheckupEditable(checkup, "hoàn tất lại hoặc chỉnh sửa");
@@ -239,7 +255,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         validateCounselorRole(currentUser, "xóa phiếu tư vấn tâm lý");
 
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
 
         validateAssignedCounselor(checkup, currentUser, "xóa phiếu tư vấn tâm lý này");
         validateCheckupEditable(checkup, "xóa");
@@ -253,11 +270,13 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         User currentUser = resolveCurrentUser(currentUsername);
 
         MedicalCheckup checkup = medicalCheckupRepository.findByAppointmentIdWithDetails(appointmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý cho lịch hẹn với ID: " + appointmentId));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy phiếu tư vấn tâm lý cho lịch hẹn với ID: " + appointmentId));
 
         if (currentUser.getRole() == Role.SINH_VIEN) {
             if (checkup.getStudent() == null || !checkup.getStudent().getId().equals(currentUser.getId())) {
-                throw new AccessDeniedException("Sinh viên chỉ được phép xem thông tin phiếu tư vấn tâm lý của chính mình");
+                throw new AccessDeniedException(
+                        "Sinh viên chỉ được phép xem thông tin phiếu tư vấn tâm lý của chính mình");
             }
         }
 
@@ -270,11 +289,13 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         User currentUser = resolveCurrentUser(currentUsername);
 
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
 
         if (currentUser.getRole() == Role.SINH_VIEN) {
             if (checkup.getStudent() == null || !checkup.getStudent().getId().equals(currentUser.getId())) {
-                throw new AccessDeniedException("Sinh viên chỉ được phép xem thông tin phiếu tư vấn tâm lý của chính mình");
+                throw new AccessDeniedException(
+                        "Sinh viên chỉ được phép xem thông tin phiếu tư vấn tâm lý của chính mình");
             }
         }
 
@@ -283,22 +304,26 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MedicalCheckupDetailResponse> getStudentMedicalHistory(String currentUsername, Long requestedStudentId) {
+    public List<MedicalCheckupDetailResponse> getStudentMedicalHistory(String currentUsername,
+            Long requestedStudentId) {
         User currentUser = resolveCurrentUser(currentUsername);
 
         Long targetStudentId;
         if (currentUser.getRole() == Role.SINH_VIEN) {
             if (requestedStudentId != null && !requestedStudentId.equals(currentUser.getId())) {
-                throw new AccessDeniedException("Sinh viên tuyệt đối không được phép xem lịch sử tư vấn của sinh viên khác");
+                throw new AccessDeniedException(
+                        "Sinh viên tuyệt đối không được phép xem lịch sử tư vấn của sinh viên khác");
             }
             targetStudentId = currentUser.getId();
         } else if (currentUser.getRole() == Role.BAN_QUAN_LY) {
             if (requestedStudentId == null) {
-                throw new BadRequestException("Phòng CTSV vui lòng truyền mã ID sinh viên (studentId) để xem lịch sử tư vấn tâm lý");
+                throw new BadRequestException(
+                        "Phòng CTSV vui lòng truyền mã ID sinh viên (studentId) để xem lịch sử tư vấn tâm lý");
             }
             targetStudentId = requestedStudentId;
         } else {
-            throw new AccessDeniedException("Chỉ tài khoản sinh viên hoặc Phòng CTSV mới có quyền xem lịch sử tư vấn tâm lý");
+            throw new AccessDeniedException(
+                    "Chỉ tài khoản sinh viên hoặc Phòng CTSV mới có quyền xem lịch sử tư vấn tâm lý");
         }
 
         List<MedicalCheckup> checkups = medicalCheckupRepository
@@ -321,8 +346,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     public MedicalCheckupDetailResponse createTransferRecord(
             Long checkupId,
             CreateTransferRecordRequest request,
-            String currentUsername
-    ) {
+            String currentUsername) {
         if (request == null) {
             throw new BadRequestException("Dữ liệu lập phiếu đề xuất khám chuyên sâu không được để trống");
         }
@@ -353,7 +377,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         validateCounselorRole(currentUser, "lập phiếu đề xuất khám chuyên sâu");
 
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
 
         validateAssignedCounselor(checkup, currentUser, "lập phiếu đề xuất khám chuyên sâu cho phiếu tư vấn này");
 
@@ -371,6 +396,9 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         }
         if (checkup.getDiagnosisNotes() == null || checkup.getDiagnosisNotes().isBlank()) {
             checkup.setDiagnosisNotes(cleanTransferReason);
+        }
+        if (checkup.getPriorityLevel() == null || checkup.getPriorityLevel().isBlank()) {
+            checkup.setPriorityLevel(PRIORITY_HIGH);
         }
 
         TransferRecord transferRecord = TransferRecord.builder()
@@ -406,11 +434,13 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         User currentUser = resolveCurrentUser(currentUsername);
 
         MedicalCheckup checkup = medicalCheckupRepository.findByIdWithDetails(checkupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy phiếu tư vấn tâm lý với ID: " + checkupId));
 
         if (currentUser.getRole() == Role.SINH_VIEN) {
             if (checkup.getStudent() == null || !checkup.getStudent().getId().equals(currentUser.getId())) {
-                throw new AccessDeniedException("Sinh viên chỉ được phép xem hoặc xuất phiếu đề xuất khám chuyên sâu của chính mình");
+                throw new AccessDeniedException(
+                        "Sinh viên chỉ được phép xem hoặc xuất phiếu đề xuất khám chuyên sâu của chính mình");
             }
         }
 
@@ -419,7 +449,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
             transferRecord = transferRecordRepository.findByMedicalCheckupId(checkupId).orElse(null);
         }
         if (transferRecord == null) {
-            throw new ResourceNotFoundException("Phiếu tư vấn tâm lý (ID: " + checkupId + ") chưa có phiếu đề xuất khám chuyên sâu");
+            throw new ResourceNotFoundException(
+                    "Phiếu tư vấn tâm lý (ID: " + checkupId + ") chưa có phiếu đề xuất khám chuyên sâu");
         }
 
         Long studentId = checkup.getStudent() != null ? checkup.getStudent().getId() : null;
@@ -451,14 +482,35 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
     private void validateRequiredFieldsForCompletion(MedicalCheckup checkup) {
         if (checkup.getSymptoms() == null || checkup.getSymptoms().isBlank()) {
-            throw new BadRequestException("Vui lòng nhập tình trạng / biểu hiện tâm lý (symptoms) trước khi hoàn tất phiếu tư vấn tâm lý");
+            throw new BadRequestException(
+                    "Vui lòng nhập tình trạng / biểu hiện tâm lý (symptoms) trước khi hoàn tất phiếu tư vấn tâm lý");
         }
         if (checkup.getDiagnosisNotes() == null || checkup.getDiagnosisNotes().isBlank()) {
-            throw new BadRequestException("Vui lòng nhập tóm tắt buổi tư vấn (diagnosisNotes) trước khi hoàn tất phiếu tư vấn tâm lý");
+            throw new BadRequestException(
+                    "Vui lòng nhập tóm tắt buổi tư vấn (diagnosisNotes) trước khi hoàn tất phiếu tư vấn tâm lý");
         }
         if (checkup.getTreatmentSuggestions() == null || checkup.getTreatmentSuggestions().isBlank()) {
-            throw new BadRequestException("Vui lòng nhập đề xuất hướng giải tỏa / hỗ trợ (treatmentSuggestions) trước khi hoàn tất phiếu tư vấn tâm lý");
+            throw new BadRequestException(
+                    "Vui lòng nhập đề xuất hướng giải tỏa / hỗ trợ (treatmentSuggestions) trước khi hoàn tất phiếu tư vấn tâm lý");
         }
+        if (checkup.getPriorityLevel() == null || checkup.getPriorityLevel().isBlank()) {
+            throw new BadRequestException("Vui lòng chọn mức độ ưu tiên hỗ trợ trước khi hoàn tất phiếu tư vấn tâm lý");
+        }
+    }
+
+    private String normalizePriorityLevel(String rawPriority) {
+        if (rawPriority == null || rawPriority.isBlank()) {
+            return null;
+        }
+        String upper = rawPriority.trim().toUpperCase(Locale.ROOT);
+        if (PRIORITY_LOW.equals(upper)
+                || PRIORITY_MEDIUM.equals(upper)
+                || PRIORITY_HIGH.equals(upper)
+                || PRIORITY_CRITICAL.equals(upper)) {
+            return upper;
+        }
+        throw new BadRequestException("Mức độ ưu tiên hỗ trợ không hợp lệ: "
+                + rawPriority + ". Chỉ chấp nhận LOW, MEDIUM, HIGH hoặc CRITICAL");
     }
 
     private void validatePsychologicalCheckupType(String rawType) {
@@ -491,7 +543,9 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
     private void validateCheckupEditable(MedicalCheckup checkup, String actionText) {
         if (!checkup.isEditable()) {
-            throw new BadRequestException("Phiếu tư vấn tâm lý đã hoàn tất (COMPLETED), hồ sơ đã bị khóa Read-only vĩnh viễn và không thể " + actionText);
+            throw new BadRequestException(
+                    "Phiếu tư vấn tâm lý đã hoàn tất (COMPLETED), hồ sơ đã bị khóa Read-only vĩnh viễn và không thể "
+                            + actionText);
         }
     }
 
@@ -504,7 +558,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Không tìm thấy hồ sơ Chuyên gia tâm lý của tài khoản: " + currentUser.getUsername()));
         }
-        throw new ResourceNotFoundException("Không tìm thấy hồ sơ Chuyên gia tâm lý của tài khoản: " + currentUser.getUsername());
+        throw new ResourceNotFoundException(
+                "Không tìm thấy hồ sơ Chuyên gia tâm lý của tài khoản: " + currentUser.getUsername());
     }
 
     private String normalizeStatus(String rawStatus) {
@@ -518,7 +573,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         if (STATUS_COMPLETED.equals(upper) || "DA_HOAN_TAT".equals(upper)) {
             return STATUS_COMPLETED;
         }
-        throw new BadRequestException("Trạng thái phiếu tư vấn tâm lý không hợp lệ: " + rawStatus + ". Chỉ chấp nhận DRAFT hoặc COMPLETED");
+        throw new BadRequestException(
+                "Trạng thái phiếu tư vấn tâm lý không hợp lệ: " + rawStatus + ". Chỉ chấp nhận DRAFT hoặc COMPLETED");
     }
 
     private String generateUniqueCheckupCode() {

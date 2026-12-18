@@ -37,6 +37,12 @@ public class CreateMedicalCheckupRequest {
     @JsonAlias({"treatment_suggestions", "deXuatGiaiToa", "de_xuat_giai_toa", "deXuatGiaiTo", "reliefSuggestions", "relief_suggestions", "counselingRecommendations"})
     private String treatmentSuggestions;
 
+    @JsonAlias({"priority_level", "mucDoUuTien"})
+    private String priorityLevel;
+
+    @JsonAlias({"school_support_suggestion", "deXuatHoTroCTSV", "deXuatHoTroNhaTruong"})
+    private String schoolSupportSuggestion;
+
     @JsonAlias({"trangThai"})
     private String status;
 }

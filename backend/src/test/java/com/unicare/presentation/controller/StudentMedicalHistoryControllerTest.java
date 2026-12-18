@@ -96,6 +96,9 @@ class StudentMedicalHistoryControllerTest {
                 .symptoms("Áp lực thi cử")
                 .diagnosisNotes("Căng thẳng học đường mức nhẹ")
                 .treatmentSuggestions("Sắp xếp lại thời gian biểu, thư giãn")
+                .priorityLevel("LOW")
+                .schoolSupportSuggestion("Hỗ trợ dời lịch thi")
+                .ctsvVerified(true)
                 .status("COMPLETED")
                 .completedAt(OffsetDateTime.now().minusDays(2))
                 .doctorName("Chuyên gia tâm lý A")
@@ -114,6 +117,9 @@ class StudentMedicalHistoryControllerTest {
                 .andExpect(jsonPath("$.data[0].transferRecord.recordCode").value("CV2611040001"))
                 .andExpect(jsonPath("$.data[0].transferRecord.targetHospital").value("Bệnh viện Tâm thần TP.HCM"))
                 .andExpect(jsonPath("$.data[1].checkupCode").value("PK2611040001"))
+                .andExpect(jsonPath("$.data[1].priorityLevel").value("LOW"))
+                .andExpect(jsonPath("$.data[1].schoolSupportSuggestion").value("Hỗ trợ dời lịch thi"))
+                .andExpect(jsonPath("$.data[1].ctsvVerified").value(true))
                 .andExpect(jsonPath("$.data[1].transferRecord").doesNotExist());
     }
 
