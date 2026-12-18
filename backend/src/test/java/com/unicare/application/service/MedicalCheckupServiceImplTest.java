@@ -595,7 +595,7 @@ class MedicalCheckupServiceImplTest {
                         .appointmentId(100L).studentId(10L).studentCode("24521234")
                         .priorityLevel("URGENT_BAD").build(), "cg001"))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("priorityLevel");
+                .hasMessageContaining("Mức độ ưu tiên hỗ trợ không hợp lệ");
 
         confirmedAppointment.setReasonSymptoms("   ");
         when(medicalCheckupRepository.existsByCheckupCode(anyString())).thenReturn(true);
@@ -678,7 +678,7 @@ class MedicalCheckupServiceImplTest {
         draftCheckup.setPriorityLevel(null);
         assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "cg001"))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("priorityLevel");
+                .hasMessageContaining("mức độ ưu tiên hỗ trợ");
 
         // completeCheckup happy path with appointment == null
         draftCheckup.setPriorityLevel("LOW");
