@@ -8,6 +8,7 @@ import com.unicare.application.service.impl.DoctorMentalHealthServiceImpl;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.AcademicClass;
+import com.unicare.domain.entity.Dass21AiAnalysis;
 import com.unicare.domain.entity.Dass21Result;
 import com.unicare.domain.entity.Faculty;
 import com.unicare.domain.entity.MoodLog;
@@ -455,5 +456,50 @@ class DoctorMentalHealthServiceImplTest {
 
         verifyNoInteractions(dass21ResultRepository);
         verify(moodLogRepository, org.mockito.Mockito.never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("Expert Pre-Session Brief: Chuyên gia & CTSV nhận đủ expertBrief, riskFlags, suggestedQuestions; mặc định Sinh viên bị ẩn")
+    void doctorAndCtsvReceiveExpertAiFields_WhileDefaultHidesThem() {
+        Dass21AiAnalysis aiAnalysis = Dass21AiAnalysis.builder()
+                .id(77L)
+                .overview("Tổng quan cảm xúc")
+                .emotionalTrend("Xu hướng tăng căng thẳng")
+                .selfCareAdvice("Nghỉ ngơi hợp lý")
+                .recommendationLevel("URGENT")
+                .isFallback(false)
+                .expertBrief("[\"Cụm triệu chứng mất ngủ và kiệt sức học tập\",\"Điểm trầm cảm tăng nhanh\"]")
+                .riskFlags("[\"Biểu hiện tuyệt vọng mức cao\"]")
+                .suggestedQuestions("[\"Bạn gặp khó khăn giấc ngủ từ bao lâu rồi?\"]")
+                .build();
+        newerTest.setAiAnalysis(aiAnalysis);
+
+        // Mặc định (phía Sinh viên) phải ẩn các trường chuyên gia
+        Dass21ResultResponse studentDefaultView = Dass21ResultResponse.fromEntity(newerTest);
+        assertThat(studentDefaultView.getAiAnalysis().getExpertBrief()).isNull();
+        assertThat(studentDefaultView.getAiAnalysis().getRiskFlags()).isNull();
+        assertThat(studentDefaultView.getAiAnalysis().getSuggestedQuestions()).isNull();
+
+        // Chuyên gia & CTSV nhận đầy đủ Expert View qua cả 2 API
+        when(userRepository.findByUsername("CG001")).thenReturn(Optional.of(specialistUser));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(studentUser));
+        when(studentRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(studentEntity));
+        when(dass21ResultRepository.findByStudentIdWithStudentOrderByTestDateDesc(2L))
+                .thenReturn(List.of(newerTest));
+        when(moodLogRepository.findByStudentIdAndLogTimeRange(eq(2L), any(), any()))
+                .thenReturn(List.of(logDay1));
+
+        StudentMentalHealthHistoryResponse overview = doctorMentalHealthService.getStudentMentalHealthHistory(
+                "CG001", 2L, null, null, null);
+        assertThat(overview.getLatestDass21().getAiAnalysis().getExpertBrief())
+                .containsExactly("Cụm triệu chứng mất ngủ và kiệt sức học tập", "Điểm trầm cảm tăng nhanh");
+        assertThat(overview.getLatestDass21().getAiAnalysis().getRiskFlags())
+                .containsExactly("Biểu hiện tuyệt vọng mức cao");
+        assertThat(overview.getLatestDass21().getAiAnalysis().getSuggestedQuestions())
+                .containsExactly("Bạn gặp khó khăn giấc ngủ từ bao lâu rồi?");
+
+        List<Dass21ResultResponse> dassList = doctorMentalHealthService.getStudentDass21History("CG001", 2L, null, null);
+        assertThat(dassList).hasSize(1);
+        assertThat(dassList.get(0).getAiAnalysis().getRiskFlags()).containsExactly("Biểu hiện tuyệt vọng mức cao");
     }
 }

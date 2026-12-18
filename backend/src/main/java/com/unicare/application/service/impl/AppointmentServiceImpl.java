@@ -4,19 +4,24 @@ import com.unicare.application.dto.request.CancelAppointmentRequest;
 import com.unicare.application.dto.request.CreateAppointmentRequest;
 import com.unicare.application.dto.request.RescheduleAppointmentRequest;
 import com.unicare.application.dto.response.AppointmentResponse;
+import com.unicare.application.dto.response.Dass21AiAnalysisResponse;
 import com.unicare.application.service.AppointmentService;
 import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.entity.Dass21AiAnalysis;
+import com.unicare.domain.entity.Dass21Result;
 import com.unicare.domain.entity.Shift;
 import com.unicare.domain.entity.Student;
 import com.unicare.domain.entity.User;
+import com.unicare.domain.enums.Dass21Severity;
 import com.unicare.domain.enums.Role;
 import com.unicare.domain.enums.ServiceType;
 import com.unicare.domain.enums.ShiftStatus;
 import com.unicare.domain.repository.AppointmentRepository;
+import com.unicare.domain.repository.Dass21ResultRepository;
 import com.unicare.domain.repository.ShiftRepository;
 import com.unicare.domain.repository.UserRepository;
 import com.unicare.infrastructure.scheduler.AppointmentScheduler;
@@ -33,8 +38,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Dùng chung cho STUDENT, DOCTOR và MANAGER (Phòng CTSV)
@@ -55,12 +63,21 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final ShiftRepository shiftRepository;
     private final UserRepository userRepository;
     private final NotificationDispatchService notificationDispatchService;
+    private final Dass21ResultRepository dass21ResultRepository;
 
     public AppointmentServiceImpl(
             AppointmentRepository appointmentRepository,
             ShiftRepository shiftRepository,
             UserRepository userRepository) {
-        this(appointmentRepository, shiftRepository, userRepository, null);
+        this(appointmentRepository, shiftRepository, userRepository, null, null);
+    }
+
+    public AppointmentServiceImpl(
+            AppointmentRepository appointmentRepository,
+            ShiftRepository shiftRepository,
+            UserRepository userRepository,
+            NotificationDispatchService notificationDispatchService) {
+        this(appointmentRepository, shiftRepository, userRepository, notificationDispatchService, null);
     }
 
     @Autowired
@@ -68,11 +85,13 @@ public class AppointmentServiceImpl implements AppointmentService {
             AppointmentRepository appointmentRepository,
             ShiftRepository shiftRepository,
             UserRepository userRepository,
-            NotificationDispatchService notificationDispatchService) {
+            NotificationDispatchService notificationDispatchService,
+            Dass21ResultRepository dass21ResultRepository) {
         this.appointmentRepository = appointmentRepository;
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.notificationDispatchService = notificationDispatchService;
+        this.dass21ResultRepository = dass21ResultRepository;
     }
 
     @Override
@@ -354,12 +373,14 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         List<Appointment> appointments = appointmentRepository.findByStaffIdWithDetails(currentUser.getId());
 
-        return appointments.stream()
+        List<AppointmentResponse> responses = appointments.stream()
                 .filter(a -> date == null || date.equals(a.getShift().getShiftDate()))
                 .filter(a -> serviceType == null || serviceType == a.getShift().getShiftType())
                 .filter(a -> normalizedStatus == null || normalizedStatus.equalsIgnoreCase(a.getStatus()))
                 .map(AppointmentResponse::fromEntity)
                 .toList();
+        enrichWithLatestRiskFlags(responses);
+        return responses;
     }
 
     @Override
@@ -416,7 +437,7 @@ public class AppointmentServiceImpl implements AppointmentService {
             return Collections.emptyList();
         }
 
-        return allAppointments.stream()
+        List<AppointmentResponse> responses = allAppointments.stream()
                 .filter(a -> matchesAdminKeyword(a, cleanKeyword))
                 .filter(a -> doctorId == null || (a.getShift() != null
                         && a.getShift().getStaff() != null
@@ -427,6 +448,71 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .filter(a -> normalizedStatus == null || normalizedStatus.equalsIgnoreCase(a.getStatus()))
                 .map(AppointmentResponse::fromEntity)
                 .toList();
+        enrichWithLatestRiskFlags(responses);
+        return responses;
+    }
+
+    private void enrichWithLatestRiskFlags(List<AppointmentResponse> responses) {
+        if (dass21ResultRepository == null || responses.isEmpty()) {
+            return;
+        }
+        List<Long> studentIds = responses.stream()
+                .map(AppointmentResponse::getStudentId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (studentIds.isEmpty()) {
+            return;
+        }
+
+        List<Dass21Result> results = dass21ResultRepository
+                .findAllByStudentIdInWithAnalysisOrderByTestDateDesc(studentIds);
+        Map<Long, Dass21Result> latestByStudent = new HashMap<>();
+        for (Dass21Result result : results) {
+            if (result.getStudent() != null && result.getStudent().getId() != null) {
+                latestByStudent.putIfAbsent(result.getStudent().getId(), result);
+            }
+        }
+
+        for (AppointmentResponse response : responses) {
+            Dass21Result latest = response.getStudentId() != null
+                    ? latestByStudent.get(response.getStudentId())
+                    : null;
+            applyRiskMetadata(response, latest);
+        }
+    }
+
+    private void applyRiskMetadata(AppointmentResponse response, Dass21Result latest) {
+        if (latest == null) {
+            response.setHasRiskFlag(false);
+            response.setLatestRiskFlags(Collections.emptyList());
+            response.setLatestRecommendationLevel(null);
+            return;
+        }
+        Dass21AiAnalysis analysis = latest.getAiAnalysis();
+        List<String> flags = analysis != null
+                ? Dass21AiAnalysisResponse.parseStringList(analysis.getRiskFlags())
+                : Collections.emptyList();
+        String recommendationLevel = analysis != null ? analysis.getRecommendationLevel() : null;
+        boolean hasFlag = !flags.isEmpty()
+                || "URGENT".equalsIgnoreCase(recommendationLevel)
+                || hasUrgentDass21Severity(latest);
+
+        response.setHasRiskFlag(hasFlag);
+        response.setLatestRiskFlags(flags);
+        response.setLatestRecommendationLevel(recommendationLevel);
+    }
+
+    private boolean hasUrgentDass21Severity(Dass21Result result) {
+        return isUrgentLevel(result.getDepressionLevel())
+                || isUrgentLevel(result.getAnxietyLevel())
+                || isUrgentLevel(result.getStressLevel());
+    }
+
+    private boolean isUrgentLevel(String rawLevel) {
+        return Dass21Severity.fromLabelOrCode(rawLevel)
+                .map(Dass21Severity::isCounselingUrgent)
+                .orElse(false);
     }
 
     private boolean matchesAdminKeyword(Appointment appointment, String cleanKeyword) {

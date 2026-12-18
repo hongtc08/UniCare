@@ -102,7 +102,7 @@ public class DoctorMentalHealthServiceImpl implements DoctorMentalHealthService 
 
         List<Dass21Result> dassEntities = queryDass21Entities(studentId, fromDate, toDate);
         List<Dass21ResultResponse> dassResultsDesc = dassEntities.stream()
-                .map(Dass21ResultResponse::fromEntity)
+                .map(result -> Dass21ResultResponse.fromEntity(result, true))
                 .toList();
         Dass21ResultResponse latestDass21 = dassResultsDesc.isEmpty() ? null : dassResultsDesc.get(0);
         List<Dass21ScorePointResponse> dassScoreTrendAsc = dassEntities.stream()
@@ -134,7 +134,7 @@ public class DoctorMentalHealthServiceImpl implements DoctorMentalHealthService 
         validateOptionalDateOrder(fromDate, toDate);
 
         return queryDass21Entities(targetUser.getId(), fromDate, toDate).stream()
-                .map(Dass21ResultResponse::fromEntity)
+                .map(result -> Dass21ResultResponse.fromEntity(result, true))
                 .toList();
     }
 

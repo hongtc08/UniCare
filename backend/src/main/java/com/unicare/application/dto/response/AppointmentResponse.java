@@ -14,6 +14,7 @@ import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 /**
  * DTO trả về thông tin chi tiết của lịch hẹn khám (Appointment).
@@ -65,6 +66,11 @@ public class AppointmentResponse {
     private String canceledBy;
     private OffsetDateTime createdAt;
     private Boolean isReminded;
+
+    // Cờ cảnh báo rủi ro DASS-21/AI mới nhất (chỉ nạp cho Chuyên gia & CTSV, luôn null với Sinh viên)
+    private Boolean hasRiskFlag;
+    private List<String> latestRiskFlags;
+    private String latestRecommendationLevel;
 
     public static AppointmentResponse fromEntity(Appointment appointment) {
         if (appointment == null) {
