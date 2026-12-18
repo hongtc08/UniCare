@@ -2,6 +2,8 @@ package com.unicare.application.service;
 
 import com.unicare.application.service.impl.NotificationDispatchServiceImpl;
 import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.entity.Handbook;
+import com.unicare.domain.entity.MedicalCheckup;
 import com.unicare.domain.entity.MedicalStaff;
 import com.unicare.domain.entity.Notification;
 import com.unicare.domain.entity.NotificationRecipient;
@@ -13,6 +15,7 @@ import com.unicare.domain.enums.ServiceType;
 import com.unicare.domain.enums.UserStatus;
 import com.unicare.domain.repository.NotificationRecipientRepository;
 import com.unicare.domain.repository.NotificationRepository;
+import com.unicare.domain.repository.UserRepository;
 import com.unicare.infrastructure.notification.EmailNotificationSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +41,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationDispatchServiceImplTest {
@@ -49,6 +53,9 @@ class NotificationDispatchServiceImplTest {
     private NotificationRecipientRepository notificationRecipientRepository;
 
     @Mock
+    private UserRepository userRepository;
+
+    @Mock
     private EmailNotificationSender emailNotificationSender;
 
     private NotificationDispatchServiceImpl dispatchService;
@@ -56,6 +63,8 @@ class NotificationDispatchServiceImplTest {
     private User studentUser;
     private User counselorUser;
     private User otherCounselorUser;
+    private User ctsvUser1;
+    private User ctsvUser2;
     private Student student;
     private Shift shift;
     private Shift newShiftOtherCounselor;
@@ -70,6 +79,7 @@ class NotificationDispatchServiceImplTest {
         dispatchService = new NotificationDispatchServiceImpl(
                 notificationRepository,
                 notificationRecipientRepository,
+                userRepository,
                 emailNotificationSender,
                 fixedClock
         );
@@ -91,6 +101,32 @@ class NotificationDispatchServiceImplTest {
             }
             return r;
         });
+        lenient().when(notificationRecipientRepository.saveAll(anyList())).thenAnswer(inv -> {
+            List<NotificationRecipient> list = inv.getArgument(0);
+            for (NotificationRecipient r : list) {
+                if (r.getId() == null) {
+                    r.setId(recipientIdSeq.incrementAndGet());
+                }
+            }
+            return list;
+        });
+
+        ctsvUser1 = User.builder()
+                .id(30L)
+                .username("ctsv01")
+                .fullName("Cán bộ CTSV 1")
+                .email("ctsv01@uit.edu.vn")
+                .role(Role.BAN_QUAN_LY)
+                .status(UserStatus.ACTIVE)
+                .build();
+        ctsvUser2 = User.builder()
+                .id(31L)
+                .username("ctsv02")
+                .fullName("Cán bộ CTSV 2")
+                .email("ctsv02@uit.edu.vn")
+                .role(Role.BAN_QUAN_LY)
+                .status(UserStatus.ACTIVE)
+                .build();
 
         studentUser = User.builder()
                 .id(10L)
@@ -311,5 +347,90 @@ class NotificationDispatchServiceImplTest {
         // Kiểm tra không bỏ qua nếu emailSender null
         verify(notificationRepository, times(2)).save(any(Notification.class));
         verify(notificationRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("notifyCounselingCompleted: Gửi thông báo cho Sinh viên và tóm tắt ẩn bệnh án cho Phòng CTSV")
+    void notifyCounselingCompleted_DispatchesToStudentAndCtsvWithoutSensitiveClinicalNotes() {
+        MedicalCheckup checkup = MedicalCheckup.builder()
+                .id(77L)
+                .checkupCode("PK26120077")
+                .student(student)
+                .staff(shift.getStaff())
+                .appointment(appointment)
+                .symptoms("Triệu chứng mất ngủ kéo dài nhạy cảm")
+                .diagnosisNotes("Chẩn đoán rối loạn lo âu mức nặng nhạy cảm")
+                .treatmentSuggestions("Tập hít thở sâu mỗi tối")
+                .priorityLevel("HIGH")
+                .schoolSupportSuggestion("Đề xuất xem xét gia hạn deadline đồ án")
+                .status("COMPLETED")
+                .build();
+
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE))
+                .thenReturn(List.of(ctsvUser1, ctsvUser2, ctsvUser1));
+
+        dispatchService.notifyCounselingCompleted(checkup);
+
+        ArgumentCaptor<Notification> notifCaptor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).save(notifCaptor.capture());
+
+        Notification studentNotif = notifCaptor.getAllValues().get(0);
+        Notification ctsvNotif = notifCaptor.getAllValues().get(1);
+
+        assertThat(studentNotif.getType()).isEqualTo(NotificationDispatchServiceImpl.TYPE_COUNSELING_RESULT);
+        assertThat(studentNotif.getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_COUNSELING_COMPLETED);
+        assertThat(studentNotif.getContent()).contains("LH2612100001").contains("ThS. Nguyễn Tâm Lý");
+
+        assertThat(ctsvNotif.getType()).isEqualTo(NotificationDispatchServiceImpl.TYPE_COUNSELING_RESULT);
+        assertThat(ctsvNotif.getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_COUNSELING_RESULT_CTSV);
+        assertThat(ctsvNotif.getContent())
+                .contains("LH2612100001")
+                .contains("Tăng Chấn Hồng (24520579)")
+                .contains("Cao (HIGH)")
+                .contains("Đề xuất xem xét gia hạn deadline đồ án")
+                .doesNotContain("Triệu chứng mất ngủ kéo dài nhạy cảm")
+                .doesNotContain("Chẩn đoán rối loạn lo âu mức nặng nhạy cảm");
+
+        verify(notificationRecipientRepository, times(1)).save(any(NotificationRecipient.class));
+        ArgumentCaptor<List<NotificationRecipient>> batchCaptor = ArgumentCaptor.forClass(List.class);
+        verify(notificationRecipientRepository, times(1)).saveAll(batchCaptor.capture());
+        assertThat(batchCaptor.getValue())
+                .extracting(r -> r.getUser().getId())
+                .containsExactly(30L, 31L);
+        verify(emailNotificationSender, times(2)).sendNotificationEmailsAsync(any(Notification.class), anyList());
+    }
+
+    @Test
+    @DisplayName("notifyHandbookReviewed: Gửi thông báo duyệt và từ chối bài Cẩm nang cho Bác sĩ tác giả")
+    void notifyHandbookReviewed_ApprovedAndRejected() {
+        Handbook handbook = Handbook.builder()
+                .id(55L)
+                .title("Kỹ thuật hít thở giảm căng thẳng")
+                .topic("STRESS_MANAGEMENT")
+                .content("Nội dung")
+                .build();
+
+        dispatchService.notifyHandbookReviewed(handbook, counselorUser, true, null);
+        dispatchService.notifyHandbookReviewed(handbook, counselorUser, false, "Thiếu nguồn tham khảo chuyên môn");
+        dispatchService.notifyHandbookReviewed(null, counselorUser, true, null);
+        dispatchService.notifyHandbookReviewed(handbook, null, true, null);
+
+        ArgumentCaptor<Notification> notifCaptor = ArgumentCaptor.forClass(Notification.class);
+        ArgumentCaptor<NotificationRecipient> recipientCaptor = ArgumentCaptor.forClass(NotificationRecipient.class);
+
+        verify(notificationRepository, times(2)).save(notifCaptor.capture());
+        verify(notificationRecipientRepository, times(2)).save(recipientCaptor.capture());
+
+        List<Notification> notifs = notifCaptor.getAllValues();
+        assertThat(notifs.get(0).getType()).isEqualTo(NotificationDispatchServiceImpl.TYPE_HANDBOOK_REVIEW);
+        assertThat(notifs.get(0).getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_HANDBOOK_REVIEWED);
+        assertThat(notifs.get(0).getTitle()).contains("duyệt đăng");
+        assertThat(notifs.get(0).getContent()).contains("Kỹ thuật hít thở giảm căng thẳng");
+
+        assertThat(notifs.get(1).getTitle()).contains("cần chỉnh sửa");
+        assertThat(notifs.get(1).getContent()).contains("Thiếu nguồn tham khảo chuyên môn");
+        assertThat(recipientCaptor.getAllValues())
+                .extracting(r -> r.getUser().getId())
+                .containsExactly(20L, 20L);
     }
 }

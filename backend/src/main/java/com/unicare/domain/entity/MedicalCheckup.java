@@ -52,6 +52,22 @@ public class MedicalCheckup {
     @Column(name = "treatment_suggestions", columnDefinition = "TEXT")
     private String treatmentSuggestions;
 
+    @Column(name = "priority_level", length = 20)
+    private String priorityLevel;
+
+    @Column(name = "school_support_suggestion", columnDefinition = "TEXT")
+    private String schoolSupportSuggestion;
+
+    @Column(name = "ctsv_verified_at")
+    private OffsetDateTime ctsvVerifiedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ctsv_verified_by", referencedColumnName = "user_id")
+    private User ctsvVerifiedBy;
+
+    @Column(name = "ctsv_note", columnDefinition = "TEXT")
+    private String ctsvNote;
+
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "DRAFT";
@@ -77,6 +93,16 @@ public class MedicalCheckup {
     public void markCompleted(OffsetDateTime completedTime) {
         this.status = "COMPLETED";
         this.completedAt = completedTime != null ? completedTime : OffsetDateTime.now(VIETNAM_ZONE);
+    }
+
+    public boolean isCtsvVerified() {
+        return this.ctsvVerifiedAt != null;
+    }
+
+    public void markCtsvVerified(User verifier, String note, OffsetDateTime verifiedTime) {
+        this.ctsvVerifiedBy = verifier;
+        this.ctsvNote = note;
+        this.ctsvVerifiedAt = verifiedTime != null ? verifiedTime : OffsetDateTime.now(VIETNAM_ZONE);
     }
 
     @PrePersist
