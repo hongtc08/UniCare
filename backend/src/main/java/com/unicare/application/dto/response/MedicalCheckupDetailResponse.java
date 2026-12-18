@@ -32,6 +32,11 @@ public class MedicalCheckupDetailResponse {
     private String symptoms;
     private String diagnosisNotes;
     private String treatmentSuggestions;
+    private String priorityLevel;
+    private String schoolSupportSuggestion;
+    private Boolean ctsvVerified;
+    private OffsetDateTime ctsvVerifiedAt;
+    private String ctsvNote;
 
     private String status;
     private OffsetDateTime createdAt;
@@ -85,6 +90,11 @@ public class MedicalCheckupDetailResponse {
                 .symptoms(entity.getSymptoms())
                 .diagnosisNotes(entity.getDiagnosisNotes())
                 .treatmentSuggestions(entity.getTreatmentSuggestions())
+                .priorityLevel(entity.getPriorityLevel())
+                .schoolSupportSuggestion(entity.getSchoolSupportSuggestion())
+                .ctsvVerified(entity.isCtsvVerified())
+                .ctsvVerifiedAt(entity.getCtsvVerifiedAt())
+                .ctsvNote(entity.getCtsvNote())
                 .status(entity.getStatus())
                 .createdAt(entity.getCreatedAt())
                 .completedAt(entity.getCompletedAt())

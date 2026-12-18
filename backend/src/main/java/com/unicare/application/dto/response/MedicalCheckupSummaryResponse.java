@@ -18,6 +18,8 @@ public class MedicalCheckupSummaryResponse {
     private String symptoms;
     private String diagnosisNotes;
     private String treatmentSuggestions;
+    private String priorityLevel;
+    private String schoolSupportSuggestion;
     private Long staffId;
     private String staffCode;
     private String doctorName;
@@ -44,6 +46,8 @@ public class MedicalCheckupSummaryResponse {
         response.setSymptoms(entity.getSymptoms());
         response.setDiagnosisNotes(entity.getDiagnosisNotes());
         response.setTreatmentSuggestions(entity.getTreatmentSuggestions());
+        response.setPriorityLevel(entity.getPriorityLevel());
+        response.setSchoolSupportSuggestion(entity.getSchoolSupportSuggestion());
         response.setStatus(entity.getStatus());
         response.setCreatedAt(entity.getCreatedAt());
         response.setCompletedAt(entity.getCompletedAt());
@@ -122,6 +126,22 @@ public class MedicalCheckupSummaryResponse {
 
     public void setTreatmentSuggestions(String treatmentSuggestions) {
         this.treatmentSuggestions = treatmentSuggestions;
+    }
+
+    public String getPriorityLevel() {
+        return priorityLevel;
+    }
+
+    public void setPriorityLevel(String priorityLevel) {
+        this.priorityLevel = priorityLevel;
+    }
+
+    public String getSchoolSupportSuggestion() {
+        return schoolSupportSuggestion;
+    }
+
+    public void setSchoolSupportSuggestion(String schoolSupportSuggestion) {
+        this.schoolSupportSuggestion = schoolSupportSuggestion;
     }
 
     public Long getStaffId() {
