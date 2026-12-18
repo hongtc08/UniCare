@@ -25,10 +25,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.beans.factory.ObjectProvider;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -36,8 +40,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -414,12 +420,16 @@ class NotificationDispatchServiceImplTest {
         dispatchService.notifyHandbookReviewed(handbook, counselorUser, false, "Thiếu nguồn tham khảo chuyên môn");
         dispatchService.notifyHandbookReviewed(null, counselorUser, true, null);
         dispatchService.notifyHandbookReviewed(handbook, null, true, null);
+        dispatchService.notifyHandbookReviewed(handbook, User.builder().build(), true, null);
+
+        Handbook blankTitleHandbook = Handbook.builder().id(56L).title("   ").build();
+        dispatchService.notifyHandbookReviewed(blankTitleHandbook, counselorUser, false, "   ");
 
         ArgumentCaptor<Notification> notifCaptor = ArgumentCaptor.forClass(Notification.class);
         ArgumentCaptor<NotificationRecipient> recipientCaptor = ArgumentCaptor.forClass(NotificationRecipient.class);
 
-        verify(notificationRepository, times(2)).save(notifCaptor.capture());
-        verify(notificationRecipientRepository, times(2)).save(recipientCaptor.capture());
+        verify(notificationRepository, times(3)).save(notifCaptor.capture());
+        verify(notificationRecipientRepository, times(3)).save(recipientCaptor.capture());
 
         List<Notification> notifs = notifCaptor.getAllValues();
         assertThat(notifs.get(0).getType()).isEqualTo(NotificationDispatchServiceImpl.TYPE_HANDBOOK_REVIEW);
@@ -429,8 +439,112 @@ class NotificationDispatchServiceImplTest {
 
         assertThat(notifs.get(1).getTitle()).contains("cần chỉnh sửa");
         assertThat(notifs.get(1).getContent()).contains("Thiếu nguồn tham khảo chuyên môn");
+        assertThat(notifs.get(2).getContent()).contains("#56").contains("Không nêu lý do");
         assertThat(recipientCaptor.getAllValues())
                 .extracting(r -> r.getUser().getId())
-                .containsExactly(20L, 20L);
+                .containsExactly(20L, 20L, 20L);
+    }
+
+    @Test
+    @DisplayName("Bao phủ các nhánh biên constructor, actor alias, student/shift/priority fallback và CTSV batch edge cases")
+    @SuppressWarnings("unchecked")
+    void fullBranchCoverageForConstructorsAndDispatchEdgeCases() {
+        // 1. @Autowired constructor với ObjectProvider non-null & null
+        ObjectProvider<UserRepository> userRepoProvider = mock(ObjectProvider.class);
+        ObjectProvider<EmailNotificationSender> emailProvider = mock(ObjectProvider.class);
+        when(userRepoProvider.getIfAvailable()).thenReturn(userRepository);
+        when(emailProvider.getIfAvailable()).thenReturn(emailNotificationSender);
+        NotificationDispatchServiceImpl autowiredSvc = new NotificationDispatchServiceImpl(
+                notificationRepository, notificationRecipientRepository, userRepoProvider, emailProvider);
+        NotificationDispatchServiceImpl nullProviderSvc = new NotificationDispatchServiceImpl(
+                notificationRepository, notificationRecipientRepository, (ObjectProvider<UserRepository>) null, null);
+        NotificationDispatchServiceImpl nullClockSvc = new NotificationDispatchServiceImpl(
+                notificationRepository, notificationRecipientRepository, emailNotificationSender, null);
+        assertThat(autowiredSvc).isNotNull();
+
+        // 2. Actor aliases SINH_VIEN / NHAN_VIEN_Y_TE / BAN_QUAN_LY / UNKNOWN & blank reason & appointment id fallback
+        Appointment minimalApp = Appointment.builder()
+                .id(88L)
+                .appointmentCode("  ")
+                .student(Student.builder().id(10L).user(studentUser).build())
+                .shift(Shift.builder().startTime(LocalTime.of(9, 0)).endTime(null).room("  ").build())
+                .build();
+        autowiredSvc.notifyAppointmentRescheduled(minimalApp, null, "UNKNOWN_ACTOR", "  ");
+        autowiredSvc.notifyAppointmentRescheduled(minimalApp, null, null, null);
+        autowiredSvc.notifyAppointmentCanceled(minimalApp, "SINH_VIEN", null);
+        autowiredSvc.notifyAppointmentCanceled(minimalApp, "NHAN_VIEN_Y_TE", "Bận");
+        autowiredSvc.notifyAppointmentCanceled(minimalApp, "BAN_QUAN_LY", "Đổi lịch");
+
+        Appointment noIdOrCodeApp = Appointment.builder()
+                .student(student)
+                .shift(Shift.builder().shiftDate(LocalDate.of(2026, 12, 20)).build())
+                .build();
+        autowiredSvc.notifyAppointmentBooked(noIdOrCodeApp);
+
+        // 3. notifyCounselingCompleted: null checkup, null userRepository, null/empty/invalid ctsvUsers
+        dispatchService.notifyCounselingCompleted(null);
+        nullProviderSvc.notifyCounselingCompleted(MedicalCheckup.builder().id(1L).build());
+        nullClockSvc.notifyCounselingCompleted(MedicalCheckup.builder().checkupCode("PK1").build());
+
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE)).thenReturn(null);
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder().id(2L).student(student).build());
+
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE)).thenReturn(Collections.emptyList());
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder().id(3L).student(student).build());
+
+        // ctsvUsers chứa phần tử null và user không có id -> skip dispatch
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE))
+                .thenReturn(Arrays.asList(null, User.builder().username("noid").build()));
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder().id(4L).student(student).build());
+
+        // 4. Bao phủ toàn bộ formatPriorityLevel, resolveStudentLabel, resolveCounselorNameFromCheckup, resolveCounselingDisplayCode
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE))
+                .thenReturn(List.of(ctsvUser1, ctsvUser2));
+
+        // saveAll trả về empty -> fallback sang recipientsToSave + email failure trong batch
+        when(notificationRecipientRepository.saveAll(anyList())).thenReturn(Collections.emptyList());
+        doThrow(new RuntimeException("Batch SMTP error"))
+                .when(emailNotificationSender).sendNotificationEmailsAsync(any(Notification.class), anyList());
+
+        Student nameOnlyStudent = Student.builder()
+                .user(User.builder().id(11L).fullName("Nguyễn Văn A").build())
+                .studentCode("  ")
+                .build();
+        Student codeOnlyStudent = Student.builder()
+                .user(User.builder().id(12L).fullName("  ").build())
+                .studentCode("24520001")
+                .build();
+        Student blankStudent = Student.builder().user(null).studentCode(null).build();
+
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder()
+                .id(5L).checkupCode("PK5").student(nameOnlyStudent)
+                .staff(MedicalStaff.builder().user(User.builder().fullName(" ").build()).build())
+                .appointment(Appointment.builder().appointmentCode(" ").shift(shift).build())
+                .priorityLevel("LOW").schoolSupportSuggestion("  ").build());
+
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder()
+                .id(6L).checkupCode(" ").student(codeOnlyStudent)
+                .staff(null).appointment(null)
+                .priorityLevel("MEDIUM").schoolSupportSuggestion("Hỗ trợ").build());
+
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder()
+                .id(null).checkupCode(null).student(blankStudent)
+                .priorityLevel("CRITICAL").build());
+
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder()
+                .id(7L).student(null).priorityLevel("CUSTOM_URGENT").build());
+
+        dispatchService.notifyCounselingCompleted(MedicalCheckup.builder()
+                .id(8L).student(student).priorityLevel("   ").build());
+
+        ArgumentCaptor<Notification> allSaved = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, atLeastOnce()).save(allSaved.capture());
+        assertThat(allSaved.getAllValues())
+                .extracting(Notification::getContent)
+                .anySatisfy(c -> assertThat(c).contains("Thấp (LOW)").contains("Không có đề xuất hỗ trợ thêm"))
+                .anySatisfy(c -> assertThat(c).contains("Trung bình (MEDIUM)").contains("#6"))
+                .anySatisfy(c -> assertThat(c).contains("Khẩn cấp (CRITICAL)").contains("N/A"))
+                .anySatisfy(c -> assertThat(c).contains("CUSTOM_URGENT"))
+                .anySatisfy(c -> assertThat(c).contains("Chưa phân loại"));
     }
 }

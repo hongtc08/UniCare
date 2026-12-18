@@ -139,5 +139,18 @@ class AdminCounselingResultControllerTest {
                         .principal(managerPrincipal))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
+
+        // Kiểm tra nhánh principal == null ở cả GET và PATCH
+        when(counselingResultService.getCompletedCounselingResults(null, null, null))
+                .thenReturn(List.of());
+        mockMvc.perform(get("/api/admin/counseling-results"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        when(counselingResultService.verifyCounselingResult(101L, null, null))
+                .thenReturn(verifiedResponse);
+        mockMvc.perform(patch("/api/admin/counseling-results/101/verify"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ctsvVerified").value(true));
     }
 }

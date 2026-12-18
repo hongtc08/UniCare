@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -209,5 +210,89 @@ class CounselingResultServiceImplTest {
         when(medicalCheckupRepository.findByIdForCtsvWithDetails(102L)).thenReturn(Optional.of(verifiedLow));
         assertThatThrownBy(() -> service.verifyCounselingResult(102L, null, "ctsv01"))
                 .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    @DisplayName("Bao phủ các nhánh biên constructor, null/blank filters, save fallback, DTO fromEntity và MedicalCheckup entity")
+    void fullBranchCoverageForServiceDtoAndEntity() {
+        CounselingResultServiceImpl defaultClockSvc = new CounselingResultServiceImpl(medicalCheckupRepository, userRepository);
+        CounselingResultServiceImpl nullClockSvc = new CounselingResultServiceImpl(medicalCheckupRepository, userRepository, null);
+        assertThat(defaultClockSvc).isNotNull();
+
+        assertThatThrownBy(() -> nullClockSvc.getCompletedCounselingResults("   ", null, null))
+                .isInstanceOf(AccessDeniedException.class);
+
+        when(userRepository.findByUsername("unknown")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> nullClockSvc.getCompletedCounselingResults("unknown", null, null))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
+
+        when(medicalCheckupRepository.findAllCompletedForCtsvWithDetails()).thenReturn(null);
+        assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, null)).isEmpty();
+
+        when(medicalCheckupRepository.findAllCompletedForCtsvWithDetails()).thenReturn(Collections.emptyList());
+        assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, "   ")).isEmpty();
+
+        MedicalCheckup noPriorityCompleted = MedicalCheckup.builder()
+                .id(104L)
+                .checkupCode("PK26120104")
+                .priorityLevel(null)
+                .status("COMPLETED")
+                .build();
+        when(medicalCheckupRepository.findAllCompletedForCtsvWithDetails())
+                .thenReturn(List.of(unverifiedHigh, noPriorityCompleted));
+        assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, "HIGH")).hasSize(1);
+        assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, "ALL")).hasSize(2);
+
+        // verify với checkupId null, request null, blank note, save trả null & verifiedTime null
+        assertThatThrownBy(() -> nullClockSvc.verifyCounselingResult(null, null, "ctsv01"))
+                .isInstanceOf(BadRequestException.class);
+
+        when(medicalCheckupRepository.findByIdForCtsvWithDetails(104L)).thenReturn(Optional.of(noPriorityCompleted));
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenReturn(null);
+        CounselingResultResponse blankNoteVerified = nullClockSvc.verifyCounselingResult(
+                104L, VerifyCounselingResultRequest.builder().ctsvNote("   ").build(), "ctsv01");
+        assertThat(blankNoteVerified.isCtsvVerified()).isTrue();
+        assertThat(blankNoteVerified.getCtsvNote()).isNull();
+
+        MedicalCheckup nullTimeVerify = MedicalCheckup.builder().id(105L).status("COMPLETED").build();
+        nullTimeVerify.markCtsvVerified(managerUser, "OK", null);
+        assertThat(nullTimeVerify.getCtsvVerifiedAt()).isNotNull();
+
+        // DTO fromEntity với các nhánh nested null
+        assertThat(CounselingResultResponse.fromEntity(null)).isNull();
+        MedicalCheckup nestedPartial = MedicalCheckup.builder()
+                .id(106L)
+                .student(Student.builder().id(1L).user(null)
+                        .academicClass(AcademicClass.builder().id(2).className("SE").faculty(null).build())
+                        .build())
+                .staff(MedicalStaff.builder().id(3L).user(null).build())
+                .appointment(Appointment.builder().id(4L).shift(null).build())
+                .build();
+        CounselingResultResponse partialRes = CounselingResultResponse.fromEntity(nestedPartial);
+        assertThat(partialRes.getStudentName()).isNull();
+        assertThat(partialRes.getFacultyName()).isNull();
+        assertThat(partialRes.getDoctorName()).isNull();
+        assertThat(partialRes.getShiftDate()).isNull();
+
+        // MedicalCheckup.prePersist các nhánh mặc định và đã có giá trị
+        MedicalCheckup blankPrePersist = new MedicalCheckup();
+        blankPrePersist.setStatus("   ");
+        blankPrePersist.setCheckupType("   ");
+        blankPrePersist.setCreatedAt(null);
+        blankPrePersist.prePersist();
+        assertThat(blankPrePersist.getStatus()).isEqualTo("DRAFT");
+        assertThat(blankPrePersist.getCheckupType()).isEqualTo("PSYCHOLOGICAL");
+        assertThat(blankPrePersist.getCreatedAt()).isNotNull();
+
+        OffsetDateTime fixedTime = OffsetDateTime.now(fixedClock);
+        MedicalCheckup filledPrePersist = MedicalCheckup.builder()
+                .status("COMPLETED")
+                .checkupType("PSYCHOLOGICAL")
+                .createdAt(fixedTime)
+                .build();
+        filledPrePersist.prePersist();
+        assertThat(filledPrePersist.getCreatedAt()).isEqualTo(fixedTime);
     }
 }
