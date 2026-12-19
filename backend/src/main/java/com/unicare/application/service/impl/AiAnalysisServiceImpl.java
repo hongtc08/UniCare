@@ -64,7 +64,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     private static final int MAX_PREVIOUS_RESULTS = 3;
     private static final int MAX_MOOD_LOGS = 7;
     private static final int MAX_NOTE_LENGTH = 120;
-    private static final String DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+    private static final String DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
     private static final String GEMINI_URL_TEMPLATE =
             "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
     private static final int SCORE_SPIKE_THRESHOLD = 10;

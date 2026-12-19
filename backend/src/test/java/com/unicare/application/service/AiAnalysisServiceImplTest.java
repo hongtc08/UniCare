@@ -129,7 +129,7 @@ class AiAnalysisServiceImplTest {
                 JsonMapper.builder().build(),
                 fixedClock,
                 "test-secret-api-key",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash-lite",
                 ""
         );
 
@@ -216,7 +216,7 @@ class AiAnalysisServiceImplTest {
                 JsonMapper.builder().build(),
                 fixedClock,
                 "test-secret-api-key",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash-lite",
                 ""
         );
 
@@ -293,7 +293,7 @@ class AiAnalysisServiceImplTest {
                 JsonMapper.builder().build(),
                 fixedClock,
                 "",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash-lite",
                 ""
         );
 
@@ -615,7 +615,7 @@ class AiAnalysisServiceImplTest {
         AiAnalysisServiceImpl geminiService = new AiAnalysisServiceImpl(
                 dass21ResultRepository, dass21AiAnalysisRepository, moodLogRepository,
                 null, mockHttpClient, JsonMapper.builder().build(), fixedClock,
-                "secret-api-key", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+                "secret-api-key", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
 
         when(dass21ResultRepository.findById(10L)).thenReturn(Optional.of(severeResult));
         when(dass21ResultRepository.findByStudentIdOrderByTestDateDesc(2L)).thenReturn(List.of(severeResult));
@@ -683,7 +683,7 @@ class AiAnalysisServiceImplTest {
                 JsonMapper.builder().build(),
                 fixedClock,
                 "",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash-lite",
                 ""
         );
 
@@ -750,7 +750,7 @@ class AiAnalysisServiceImplTest {
                 JsonMapper.builder().build(),
                 fixedClock,
                 "test-secret-api-key",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash-lite",
                 ""
         );
 
