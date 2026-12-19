@@ -3,10 +3,10 @@
  */
 
 const PERFORMANCE_STATUS_META = [
-  { key: "completed", rateKey: "completedRate", label: "Hoàn tất", color: "#10b981", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  { key: "confirmed", rateKey: null, label: "Đã xác nhận", color: "#2563eb", badgeClass: "bg-blue-50 text-blue-700 border-blue-200" },
-  { key: "canceled", rateKey: "canceledRate", label: "Đã hủy", color: "#94a3b8", badgeClass: "bg-slate-100 text-slate-700 border-slate-200" },
-  { key: "noShow", rateKey: "noShowRate", label: "Vắng mặt (No-Show)", color: "#e11d48", badgeClass: "bg-rose-50 text-rose-700 border-rose-200" },
+  { key: "completed", rateKey: "completedRate", label: "Hoàn tất", color: "#34D399", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  { key: "confirmed", rateKey: null, label: "Đã xác nhận", color: "#60A5FA", badgeClass: "bg-blue-50 text-blue-700 border-blue-200" },
+  { key: "canceled", rateKey: "canceledRate", label: "Đã hủy", color: "#CBD5E1", badgeClass: "bg-slate-100 text-slate-600 border-slate-200" },
+  { key: "noShow", rateKey: "noShowRate", label: "Vắng mặt", color: "#FB7185", badgeClass: "bg-rose-50 text-rose-700 border-rose-200" },
 ];
 
 /**

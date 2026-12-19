@@ -25,14 +25,14 @@ import InsuranceReportCard from "../../components/reports/InsuranceReportCard";
 import Toast from "../../components/common/Toast";
 import "../Dashboard.css";
 
-const KPI_CONFIG = [
+const DASS_KPI_ITEMS = [
   {
     key: "totalStudents",
     label: "Tổng sinh viên",
     Icon: Users,
     hint: "Trong phạm vi đã chọn",
-    cardClass: "border-t-blue-500 bg-gradient-to-br from-white via-white to-blue-50/70",
-    iconClass: "bg-blue-100/80 text-blue-600",
+    tileClass: "bg-blue-50/60 border-blue-200/70",
+    iconClass: "bg-blue-100/90 text-blue-600",
     valueClass: "text-slate-900",
   },
   {
@@ -40,25 +40,28 @@ const KPI_CONFIG = [
     label: "Lượt đánh giá DASS-21",
     Icon: Activity,
     hint: "Số lượt làm bài trong kỳ",
-    cardClass: "border-t-indigo-500 bg-gradient-to-br from-white via-white to-indigo-50/70",
-    iconClass: "bg-indigo-100/80 text-indigo-600",
+    tileClass: "bg-indigo-50/60 border-indigo-200/70",
+    iconClass: "bg-indigo-100/90 text-indigo-600",
     valueClass: "text-indigo-700",
   },
   {
     key: "highRiskStudentCount",
     label: "Mức Nặng / Rất nặng",
     Icon: TriangleAlert,
-    hint: "Sinh viên cần quan tâm",
-    cardClass: "border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50/70",
-    iconClass: "bg-rose-100/80 text-rose-600",
+    hint: "Sinh viên cần quan tâm ưu tiên",
+    tileClass: "bg-rose-50/70 border-rose-200/80 border-l-4 border-l-rose-500 sm:col-span-2",
+    iconClass: "bg-rose-100/90 text-rose-600",
     valueClass: "text-rose-600",
   },
+];
+
+const SERVICE_KPI_ITEMS = [
   {
     key: "totalAppointments",
     label: "Tổng lịch hẹn",
     Icon: CalendarDays,
-    cardClass: "border-t-sky-500 bg-gradient-to-br from-white via-white to-sky-50/70",
-    iconClass: "bg-sky-100/80 text-sky-600",
+    tileClass: "bg-sky-50/60 border-sky-200/70",
+    iconClass: "bg-sky-100/90 text-sky-600",
     valueClass: "text-slate-900",
   },
   {
@@ -66,8 +69,8 @@ const KPI_CONFIG = [
     label: "Tỷ lệ vắng mặt",
     Icon: Clock3,
     percent: true,
-    cardClass: "border-t-amber-500 bg-gradient-to-br from-white via-white to-amber-50/70",
-    iconClass: "bg-amber-100/80 text-amber-600",
+    tileClass: "bg-amber-50/60 border-amber-200/70",
+    iconClass: "bg-amber-100/90 text-amber-600",
     valueClass: "text-amber-700",
   },
   {
@@ -75,8 +78,8 @@ const KPI_CONFIG = [
     label: "Đề xuất khám sâu",
     Icon: FilePlus2,
     hint: "Phiếu khám chuyên khoa",
-    cardClass: "border-t-purple-500 bg-gradient-to-br from-white via-white to-purple-50/70",
-    iconClass: "bg-purple-100/80 text-purple-600",
+    tileClass: "bg-purple-50/60 border-purple-200/70",
+    iconClass: "bg-purple-100/90 text-purple-600",
     valueClass: "text-purple-700",
   },
   {
@@ -84,13 +87,33 @@ const KPI_CONFIG = [
     label: "Tỷ lệ phủ BHYT",
     Icon: ShieldCheck,
     percent: true,
-    cardClass: "border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50/70",
-    iconClass: "bg-emerald-100/80 text-emerald-600",
+    tileClass: "bg-emerald-50/60 border-emerald-200/70",
+    iconClass: "bg-emerald-100/90 text-emerald-600",
     valueClass: "text-emerald-700",
   },
 ];
 
 const numberFormatter = new Intl.NumberFormat("vi-VN");
+
+function KpiMetricTile({ item, value, hint }) {
+  const { label, Icon, percent, tileClass, iconClass, valueClass } = item;
+  return (
+    <div
+      className={`rounded-xl border p-3.5 transition-all duration-200 hover:shadow-xs flex items-start gap-3 ${tileClass}`}
+    >
+      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${iconClass}`}>
+        <Icon className="w-4 h-4" aria-hidden="true" />
+      </div>
+      <div className="min-w-0">
+        <dt className="text-xs font-medium text-slate-600 truncate">{label}</dt>
+        <dd className={`text-2xl font-bold tabular-nums leading-tight mt-0.5 ${valueClass}`}>
+          {value == null ? "—" : `${numberFormatter.format(value)}${percent ? "%" : ""}`}
+        </dd>
+        <dd className="text-xs text-slate-500 mt-0.5 truncate">{hint}</dd>
+      </div>
+    </div>
+  );
+}
 
 function ReportKpis({ report }) {
   const {
@@ -115,32 +138,51 @@ function ReportKpis({ report }) {
   };
 
   return (
-    <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      {KPI_CONFIG.map(({ key, label, Icon, percent, hint, cardClass, iconClass, valueClass }) => {
-        const value = summary[key];
-        return (
-          <div
-            key={key}
-            className={`rounded-2xl border border-slate-200/90 border-t-[3px] p-4 shadow-card hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-start gap-3.5 ${cardClass}`}
-          >
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconClass}`}>
-              <Icon className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <dt className="text-xs font-medium text-slate-600 truncate">{label}</dt>
-              <dd className={`text-2xl font-bold tabular-nums leading-tight mt-1 ${valueClass}`}>
-                {value == null
-                  ? "—"
-                  : `${numberFormatter.format(value)}${percent ? "%" : ""}`}
-              </dd>
-              <dd className="text-xs text-slate-500 mt-1 truncate">
-                {hint ?? dynamicHints[key]}
-              </dd>
-            </div>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Nhóm 1: Quy mô & Sàng lọc DASS-21 */}
+      <section className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-indigo-100 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-white border border-indigo-100 text-indigo-600 shadow-xs flex items-center justify-center shrink-0">
+            <Activity className="w-4 h-4" aria-hidden="true" />
           </div>
-        );
-      })}
-    </dl>
+          <h2 className="text-sm font-bold text-indigo-950">
+            Quy mô &amp; Sàng lọc DASS-21
+          </h2>
+        </div>
+        <dl className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 m-0">
+          {DASS_KPI_ITEMS.map((item) => (
+            <KpiMetricTile
+              key={item.key}
+              item={item}
+              value={summary[item.key]}
+              hint={item.hint ?? dynamicHints[item.key]}
+            />
+          ))}
+        </dl>
+      </section>
+
+      {/* Nhóm 2: Hiệu suất Tư vấn & Độ phủ BHYT */}
+      <section className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-sky-50/50 flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-white border border-emerald-100 text-emerald-600 shadow-xs flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <h2 className="text-sm font-bold text-emerald-950">
+            Hiệu suất Tư vấn &amp; Độ phủ BHYT
+          </h2>
+        </div>
+        <dl className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 m-0">
+          {SERVICE_KPI_ITEMS.map((item) => (
+            <KpiMetricTile
+              key={item.key}
+              item={item}
+              value={summary[item.key]}
+              hint={item.hint ?? dynamicHints[item.key]}
+            />
+          ))}
+        </dl>
+      </section>
+    </div>
   );
 }
 
@@ -289,15 +331,31 @@ export default function AdminReportsPage() {
         <>
           <ReportKpis report={data} />
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-            <Dass21RiskReportCard distribution={data?.dass21Distribution}
-              highRiskStudents={data?.dass21Distribution?.highRiskStudents ?? data?.highRiskStudents} />
-            <SpecialistReferralReportCard referrals={data?.specialistReferrals} />
-            <AppointmentPerformanceReportCard performance={data?.appointmentPerformance} />
-            <InsuranceReportCard
-              stats={data?.healthInsuranceStats}
-              rate={data?.summaryKpis?.insuranceCoverageRate}
-            />
+          {/* Đan xen 1 cột full-width -> 2 cột cân đối -> 1 cột full-width */}
+          <div className="space-y-6">
+            {/* Hàng 1 (1 cột full-width): Phân bố mức độ DASS-21 */}
+            <div className="grid grid-cols-1">
+              <Dass21RiskReportCard
+                distribution={data?.dass21Distribution}
+                highRiskStudents={
+                  data?.dass21Distribution?.highRiskStudents ?? data?.highRiskStudents
+                }
+              />
+            </div>
+
+            {/* Hàng 2 (2 cột cân đối): Đề xuất khám chuyên sâu + Hiệu suất lịch hẹn & Vắng mặt */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <SpecialistReferralReportCard referrals={data?.specialistReferrals} />
+              <AppointmentPerformanceReportCard performance={data?.appointmentPerformance} />
+            </div>
+
+            {/* Hàng 3 (1 cột full-width): Độ phủ bảo hiểm y tế */}
+            <div className="grid grid-cols-1">
+              <InsuranceReportCard
+                stats={data?.healthInsuranceStats}
+                rate={data?.summaryKpis?.insuranceCoverageRate}
+              />
+            </div>
           </div>
         </>
       )}
