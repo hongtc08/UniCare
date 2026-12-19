@@ -45,7 +45,7 @@ class GeminiHealthInsuranceOcrServiceImplTest {
                 httpClient,
                 JsonMapper.builder().build(),
                 "test-api-key",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash-lite",
                 ""
         );
     }
@@ -142,7 +142,7 @@ class GeminiHealthInsuranceOcrServiceImplTest {
                 .hasMessageContaining("10MB");
 
         GeminiHealthInsuranceOcrServiceImpl missingKeyService = new GeminiHealthInsuranceOcrServiceImpl(
-                httpClient, JsonMapper.builder().build(), "", "gemini-2.5-flash", "");
+                httpClient, JsonMapper.builder().build(), "", "gemini-3.5-flash-lite", "");
         MockMultipartFile validFile = new MockMultipartFile("file", "ok.webp", "image/webp", new byte[]{1, 2, 3});
         assertThatThrownBy(() -> missingKeyService.extractFromImage(validFile))
                 .isInstanceOf(BadRequestException.class)
