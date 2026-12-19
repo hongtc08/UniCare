@@ -1,6 +1,9 @@
 package com.unicare.application.service;
 
 import com.unicare.application.dto.response.DashboardReportResponse;
+import com.unicare.application.dto.response.Dass21HighRiskStudentResponse;
+
+import java.util.List;
 
 /**
  * Service tổng hợp Dashboard 4 nhóm Báo cáo Không Ẩn danh dành cho Phòng CTSV (UC-14).
@@ -9,6 +12,14 @@ import com.unicare.application.dto.response.DashboardReportResponse;
 public interface DashboardReportService {
 
     DashboardReportResponse getDashboardReport(
+            String periodType,
+            Integer year,
+            Integer month,
+            String semester,
+            Integer facultyId
+    );
+
+    List<Dass21HighRiskStudentResponse> getHighRiskDass21Students(
             String periodType,
             Integer year,
             Integer month,

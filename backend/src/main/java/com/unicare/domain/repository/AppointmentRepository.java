@@ -153,4 +153,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             @Param("endDate") LocalDate endDate,
             @Param("facultyId") Integer facultyId
     );
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.shift s " +
+           "JOIN FETCH a.student std " +
+           "WHERE std.id IN :studentIds " +
+           "ORDER BY s.shiftDate DESC, s.startTime DESC, a.id DESC")
+    List<Appointment> findLatestByStudentIdsForReport(@Param("studentIds") List<Long> studentIds);
 }

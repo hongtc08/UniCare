@@ -1,6 +1,7 @@
 package com.unicare.presentation.controller;
 
 import com.unicare.application.dto.response.DashboardReportResponse;
+import com.unicare.application.dto.response.Dass21HighRiskStudentResponse;
 import com.unicare.application.dto.response.ExportedReportFile;
 import com.unicare.application.service.DashboardReportService;
 import com.unicare.application.service.ReportExportService;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * REST Controller phục vụ Dashboard 4 Báo cáo Không Ẩn danh & Xuất Excel/PDF
@@ -56,6 +58,28 @@ public class DashboardReportController {
                                 semester,
                                 facultyId);
                 return ResponseEntity.ok(ApiResponse.success("Tổng hợp báo cáo Dashboard thành công", report));
+        }
+
+        /**
+         * Danh sách định danh sinh viên có kết quả DASS-21 mức Nặng / Rất nặng
+         * kèm trạng thái phân tích AI và lịch hẹn tư vấn.
+         * GET /api/admin/reports/dass21-high-risk?periodType=...&year=...&month=...&semester=...&facultyId=...
+         */
+        @GetMapping("/dass21-high-risk")
+        public ResponseEntity<ApiResponse<List<Dass21HighRiskStudentResponse>>> getHighRiskDass21Students(
+                        @RequestParam(required = false, defaultValue = "MONTH") String periodType,
+                        @RequestParam(required = false) Integer year,
+                        @RequestParam(required = false) Integer month,
+                        @RequestParam(required = false) String semester,
+                        @RequestParam(required = false) Integer facultyId) {
+                List<Dass21HighRiskStudentResponse> students = dashboardReportService.getHighRiskDass21Students(
+                                periodType,
+                                year,
+                                month,
+                                semester,
+                                facultyId);
+                return ResponseEntity.ok(ApiResponse.success(
+                                "Lấy danh sách sinh viên nguy cơ cao DASS-21 thành công", students));
         }
 
         /**

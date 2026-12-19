@@ -49,8 +49,10 @@ public interface Dass21ResultRepository extends JpaRepository<Dass21Result, Long
 
     @Query("SELECT d FROM Dass21Result d " +
            "JOIN FETCH d.student s " +
+           "LEFT JOIN FETCH s.user u " +
            "LEFT JOIN FETCH s.academicClass ac " +
            "LEFT JOIN FETCH ac.faculty f " +
+           "LEFT JOIN FETCH d.aiAnalysis ai " +
            "WHERE d.testDate >= :startTime " +
            "AND d.testDate < :endTime " +
            "AND (:facultyId IS NULL OR f.id = :facultyId)")

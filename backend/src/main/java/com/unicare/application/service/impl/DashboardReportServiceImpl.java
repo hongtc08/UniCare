@@ -12,17 +12,22 @@ import com.unicare.application.dto.response.DashboardReportResponse.LevelBucket;
 import com.unicare.application.dto.response.DashboardReportResponse.MonthCountItem;
 import com.unicare.application.dto.response.DashboardReportResponse.SpecialistReferrals;
 import com.unicare.application.dto.response.DashboardReportResponse.SummaryKpis;
+import com.unicare.application.dto.response.Dass21HighRiskStudentResponse;
 import com.unicare.application.service.DashboardReportService;
 import com.unicare.application.service.ReportDateRangeHelper;
 import com.unicare.application.service.ReportDateRangeHelper.DateRange;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.AcademicClass;
+import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.entity.Dass21AiAnalysis;
 import com.unicare.domain.entity.Dass21Result;
 import com.unicare.domain.entity.Faculty;
 import com.unicare.domain.entity.HealthInsurance;
 import com.unicare.domain.entity.MedicalCheckup;
+import com.unicare.domain.entity.Shift;
 import com.unicare.domain.entity.Student;
 import com.unicare.domain.entity.TransferRecord;
+import com.unicare.domain.entity.User;
 import com.unicare.domain.enums.Dass21Severity;
 import com.unicare.domain.repository.AppointmentRepository;
 import com.unicare.domain.repository.Dass21ResultRepository;
@@ -174,7 +179,155 @@ public class DashboardReportServiceImpl implements DashboardReportService {
                 .specialistReferrals(referrals)
                 .appointmentPerformance(appointmentPerf)
                 .healthInsuranceStats(insuranceAgg.stats())
+                .highRiskStudents(buildHighRiskStudents(dass21Results))
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Dass21HighRiskStudentResponse> getHighRiskDass21Students(
+            String periodType,
+            Integer year,
+            Integer month,
+            String semester,
+            Integer facultyId
+    ) {
+        DateRange range = ReportDateRangeHelper.resolve(periodType, year, month, semester, clock);
+        if (facultyId != null) {
+            resolveScopedFaculties(facultyId);
+        }
+        List<Dass21Result> dass21Results = dass21ResultRepository.findForDashboardReport(
+                range.startDateTime(), range.endDateTimeExclusive(), facultyId
+        );
+        return buildHighRiskStudents(dass21Results);
+    }
+
+    private List<Dass21HighRiskStudentResponse> buildHighRiskStudents(List<Dass21Result> dass21Results) {
+        if (dass21Results == null || dass21Results.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, HighRiskEntry> latestByStudent = new LinkedHashMap<>();
+        for (Dass21Result result : dass21Results) {
+            if (result == null || result.getStudent() == null || result.getStudent().getId() == null) {
+                continue;
+            }
+            Dass21Severity dep = parseSeverity(result.getDepressionLevel());
+            Dass21Severity anx = parseSeverity(result.getAnxietyLevel());
+            Dass21Severity str = parseSeverity(result.getStressLevel());
+            Dass21Severity overall = Dass21Severity.maxOf(dep, anx, str);
+            if (!overall.isCounselingUrgent()) {
+                continue;
+            }
+
+            Long studentId = result.getStudent().getId();
+            HighRiskEntry existing = latestByStudent.get(studentId);
+            if (existing == null || isNewerResult(result, existing.result())) {
+                latestByStudent.put(studentId, new HighRiskEntry(result, overall));
+            }
+        }
+
+        if (latestByStudent.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, Appointment> preferredAppointments = resolvePreferredAppointments(
+                new ArrayList<>(latestByStudent.keySet())
+        );
+
+        return latestByStudent.values().stream()
+                .sorted(Comparator
+                        .comparingInt((HighRiskEntry e) -> e.severity().getRank()).reversed()
+                        .thenComparing(e -> e.result().getTestDate(), Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(e -> e.result().getStudent().getId()))
+                .map(entry -> toHighRiskStudentResponse(
+                        entry.result(),
+                        entry.severity(),
+                        preferredAppointments.get(entry.result().getStudent().getId())
+                ))
+                .toList();
+    }
+
+    private Map<Long, Appointment> resolvePreferredAppointments(List<Long> studentIds) {
+        List<Appointment> appointments = appointmentRepository.findLatestByStudentIdsForReport(studentIds);
+        Map<Long, Appointment> preferred = new LinkedHashMap<>();
+        if (appointments == null || appointments.isEmpty()) {
+            return preferred;
+        }
+        for (Appointment appointment : appointments) {
+            if (appointment == null || appointment.getStudent() == null || appointment.getStudent().getId() == null) {
+                continue;
+            }
+            Long studentId = appointment.getStudent().getId();
+            Appointment existing = preferred.get(studentId);
+            if (existing == null || (!isConfirmed(existing) && isConfirmed(appointment))) {
+                preferred.put(studentId, appointment);
+            }
+        }
+        return preferred;
+    }
+
+    private static boolean isConfirmed(Appointment appointment) {
+        return appointment.getStatus() != null
+                && "CONFIRMED".equalsIgnoreCase(appointment.getStatus().trim());
+    }
+
+    private static boolean isNewerResult(Dass21Result candidate, Dass21Result existing) {
+        if (candidate.getTestDate() != null && existing.getTestDate() != null) {
+            int dateCmp = candidate.getTestDate().compareTo(existing.getTestDate());
+            if (dateCmp != 0) {
+                return dateCmp > 0;
+            }
+        } else if (candidate.getTestDate() != null) {
+            return true;
+        } else if (existing.getTestDate() != null) {
+            return false;
+        }
+        long candidateId = candidate.getId() != null ? candidate.getId() : 0L;
+        long existingId = existing.getId() != null ? existing.getId() : 0L;
+        return candidateId > existingId;
+    }
+
+    private static Dass21HighRiskStudentResponse toHighRiskStudentResponse(
+            Dass21Result result,
+            Dass21Severity highestSeverity,
+            Appointment appointment
+    ) {
+        Student student = result.getStudent();
+        User studentUser = student.getUser();
+        AcademicClass academicClass = student.getAcademicClass();
+        Faculty faculty = academicClass != null ? academicClass.getFaculty() : null;
+        Dass21AiAnalysis ai = result.getAiAnalysis();
+        Shift shift = appointment != null ? appointment.getShift() : null;
+
+        return Dass21HighRiskStudentResponse.builder()
+                .studentId(student.getId())
+                .studentCode(student.getStudentCode())
+                .studentName(studentUser != null ? studentUser.getFullName() : null)
+                .className(academicClass != null ? academicClass.getClassName() : null)
+                .facultyName(faculty != null ? faculty.getFacultyName() : null)
+                .latestResultId(result.getId())
+                .testDate(result.getTestDate())
+                .depressionScore(result.getDepressionScore())
+                .depressionLevel(result.getDepressionLevel())
+                .anxietyScore(result.getAnxietyScore())
+                .anxietyLevel(result.getAnxietyLevel())
+                .stressScore(result.getStressScore())
+                .stressLevel(result.getStressLevel())
+                .highestSeverity(highestSeverity.getLabel())
+                .highestSeverityCode(highestSeverity.name())
+                .aiAnalyzed(ai != null)
+                .aiRecommendationLevel(ai != null ? ai.getRecommendationLevel() : null)
+                .aiFallback(ai != null ? ai.getIsFallback() : null)
+                .aiAnalyzedAt(ai != null ? ai.getAnalyzedAt() : null)
+                .hasAppointment(appointment != null)
+                .latestAppointmentStatus(appointment != null ? appointment.getStatus() : "NONE")
+                .latestAppointmentCode(appointment != null ? appointment.getAppointmentCode() : null)
+                .latestAppointmentDate(shift != null ? shift.getShiftDate() : null)
+                .build();
+    }
+
+    private record HighRiskEntry(Dass21Result result, Dass21Severity severity) {
     }
 
     private List<Faculty> resolveScopedFaculties(Integer facultyId) {
