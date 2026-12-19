@@ -49,7 +49,7 @@ public class Handbook {
     private ManagementStaff publisher;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "author_id", referencedColumnName = "user_id")
+    @JoinColumn(name = "author_id", referencedColumnName = "id")
     private User author;
 
     @Column(name = "reject_reason", columnDefinition = "TEXT")
