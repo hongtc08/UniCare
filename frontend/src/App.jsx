@@ -22,6 +22,7 @@ import GeneralExaminationPage from "./pages/doctor/GeneralExaminationPage";
 import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
 import AdminNotificationsAndHandbooks from "./pages/admin/AdminNotificationsAndHandbooks";
 import AdminAppointmentsPage from "./pages/admin/AdminAppointmentsPage";
+import AdminCounselingResultsPage from "./pages/admin/AdminCounselingResultsPage";
 import AdminReportsPage from "./pages/admin/AdminReportsPage";
 
 function HomeRedirect() {
@@ -88,6 +89,7 @@ export default function App() {
                 element={<ProtectedRoute allowedRoles={["BAN_QUAN_LY"]} />}
               >
                 <Route path="/admin/appointments" element={<AdminAppointmentsPage />} />
+                <Route path="/admin/counseling-results" element={<AdminCounselingResultsPage />} />
                 <Route path="/admin/reports" element={<AdminReportsPage />} />
                 <Route path="/admin/notifications" element={<AdminNotificationsAndHandbooks />} />
                 <Route path="/admin/settings" element={<UpcomingFeature />} />

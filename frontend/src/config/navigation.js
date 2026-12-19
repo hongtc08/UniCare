@@ -5,6 +5,7 @@ import {
   Heart,
   LayoutDashboard,
   ClipboardList,
+  ClipboardCheck,
   ChartColumn,
   Bell,
   Users,
@@ -34,9 +35,10 @@ export const navigation = {
   BAN_QUAN_LY: [
     { to: "/dashboard", label: "Bảng điều hành", icon: ChartColumn },
     { to: "/admin/appointments", label: "Quản lý lịch hẹn", icon: CalendarCheck },
+    { to: "/admin/counseling-results", label: "Tiếp nhận kết quả tư vấn", icon: ClipboardCheck },
     { to: "/shifts", label: "Quản lý lịch trực & ca", icon: CalendarRange },
     { to: "/health-knowledge", label: "Cẩm nang sức khỏe tinh thần", icon: BookOpen },
     { to: "/admin/accounts", label: "Quản lý tài khoản", icon: Users },
-    { to: "/admin/notifications", label: "Thông báo & Cẩm nang", icon: Bell },
+    { to: "/admin/notifications", label: "Thông báo toàn trường", icon: Bell },
   ],
 };
