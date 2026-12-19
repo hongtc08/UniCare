@@ -8,15 +8,20 @@ import com.unicare.application.dto.response.DashboardReportResponse.FacultyInsur
 import com.unicare.application.dto.response.DashboardReportResponse.HealthInsuranceStats;
 import com.unicare.application.dto.response.DashboardReportResponse.LevelBucket;
 import com.unicare.application.dto.response.DashboardReportResponse.SpecialistReferrals;
+import com.unicare.application.dto.response.Dass21HighRiskStudentResponse;
 import com.unicare.application.service.impl.DashboardReportServiceImpl;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.AcademicClass;
+import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.entity.Dass21AiAnalysis;
 import com.unicare.domain.entity.Dass21Result;
 import com.unicare.domain.entity.Faculty;
 import com.unicare.domain.entity.HealthInsurance;
 import com.unicare.domain.entity.MedicalCheckup;
+import com.unicare.domain.entity.Shift;
 import com.unicare.domain.entity.Student;
 import com.unicare.domain.entity.TransferRecord;
+import com.unicare.domain.entity.User;
 import com.unicare.domain.repository.AppointmentRepository;
 import com.unicare.domain.repository.Dass21ResultRepository;
 import com.unicare.domain.repository.FacultyRepository;
@@ -338,5 +343,114 @@ class DashboardReportServiceImplTest {
         assertThat(res1.getSummaryKpis().getHighRiskStudentCount()).isZero();
         assertThat(res1.getSpecialistReferrals().getTotalCount()).isEqualTo(2L);
         assertThat(res2.getFilter().getYear()).isEqualTo(2026);
+        assertThat(res1.getHighRiskStudents()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("getHighRiskDass21Students: Lọc SV Nặng/Rất nặng, khử trùng lấy bài mới nhất, gắn trạng thái AI & ưu tiên lịch CONFIRMED")
+    void getHighRiskDass21Students_FiltersDedupsAndEnrichesAiAndAppointments() {
+        User u1 = User.builder().id(101L).fullName("Nguyễn Văn A").build();
+        User u2 = User.builder().id(102L).fullName("Trần Thị B").build();
+        AcademicClass c1 = AcademicClass.builder().id(10).className("SE100.O11").faculty(itFaculty).build();
+        Student s1 = Student.builder().id(101L).studentCode("24520001").user(u1).academicClass(c1).build();
+        Student s2 = Student.builder().id(102L).studentCode("24520002").user(u2).academicClass(c1).build();
+        Student s3NoMeta = Student.builder().id(103L).studentCode("24520003").user(null)
+                .academicClass(AcademicClass.builder().id(11).className("SE100.O12").faculty(null).build()).build();
+
+        OffsetDateTime tOlder = OffsetDateTime.of(2026, 12, 1, 9, 0, 0, 0, ZoneOffset.ofHours(7));
+        OffsetDateTime tNewer = OffsetDateTime.of(2026, 12, 10, 9, 0, 0, 0, ZoneOffset.ofHours(7));
+
+        Dass21AiAnalysis ai1 = Dass21AiAnalysis.builder()
+                .recommendationLevel("URGENT").isFallback(false).analyzedAt(tNewer).build();
+
+        // s1 có 2 bài Nặng -> giữ bài mới hơn (id 202); s2 Rất nặng -> đứng trước s1
+        // s3 testDate null; bài id 205 NORMAL bị loại; result null & student null bị bỏ qua
+        Dass21Result r1Older = Dass21Result.builder().id(201L).student(s1).testDate(tOlder)
+                .depressionLevel("Nặng").anxietyLevel("Bình thường").stressLevel("Nhẹ").build();
+        Dass21Result r1Newer = Dass21Result.builder().id(202L).student(s1).testDate(tNewer)
+                .depressionScore(24).depressionLevel("Nặng")
+                .anxietyScore(14).anxietyLevel("Vừa")
+                .stressScore(22).stressLevel("Vừa")
+                .aiAnalysis(ai1).build();
+        Dass21Result r2ExtremelySevere = Dass21Result.builder().id(203L).student(s2).testDate(tOlder)
+                .depressionScore(30).depressionLevel("Rất nặng")
+                .anxietyScore(20).anxietyLevel("Rất nặng")
+                .stressScore(28).stressLevel("Nặng").build();
+        Dass21Result r2SameDateLowerId = Dass21Result.builder().id(200L).student(s2).testDate(tOlder)
+                .depressionLevel("Nặng").anxietyLevel("Nặng").stressLevel("Nặng").build();
+        Dass21Result r3NullDate = Dass21Result.builder().id(204L).student(s3NoMeta).testDate(null)
+                .depressionLevel("Nặng").anxietyLevel("Bình thường").stressLevel("Bình thường").build();
+        Dass21Result r3NewerWithDate = Dass21Result.builder().id(205L).student(s3NoMeta).testDate(tOlder)
+                .depressionLevel("Nặng").anxietyLevel("Bình thường").stressLevel("Bình thường").build();
+        Dass21Result r3OlderNullDate = Dass21Result.builder().id(206L).student(s3NoMeta).testDate(null)
+                .depressionLevel("Nặng").anxietyLevel("Bình thường").stressLevel("Bình thường").build();
+        Dass21Result rNormal = Dass21Result.builder().id(207L).student(s1).testDate(tNewer)
+                .depressionLevel("Vừa").anxietyLevel("Nhẹ").stressLevel("Bình thường").build();
+
+        when(facultyRepository.findById(1)).thenReturn(Optional.of(itFaculty));
+        when(dass21ResultRepository.findForDashboardReport(any(), any(), eq(1))).thenReturn(Arrays.asList(
+                null,
+                Dass21Result.builder().id(99L).student(null).build(),
+                Dass21Result.builder().id(100L).student(Student.builder().id(null).build()).build(),
+                r1Older, r1Newer, r2ExtremelySevere, r2SameDateLowerId,
+                r3NullDate, r3NewerWithDate, r3OlderNullDate, rNormal
+        ));
+
+        // s1 có 1 lịch CANCELED mới hơn và 1 lịch CONFIRMED cũ hơn -> ưu tiên CONFIRMED
+        // s2 có 1 lịch COMPLETED (shift null)
+        // s3 không có lịch hẹn -> status NONE
+        Appointment s1Canceled = Appointment.builder().id(1L).student(s1).appointmentCode("LH001")
+                .status("CANCELED").shift(Shift.builder().shiftDate(LocalDate.of(2026, 12, 15)).build()).build();
+        Appointment s1Confirmed = Appointment.builder().id(2L).student(s1).appointmentCode("LH002")
+                .status("CONFIRMED").shift(Shift.builder().shiftDate(LocalDate.of(2026, 12, 12)).build()).build();
+        Appointment s2Completed = Appointment.builder().id(3L).student(s2).appointmentCode("LH003")
+                .status("COMPLETED").shift(null).build();
+
+        when(appointmentRepository.findLatestByStudentIdsForReport(any())).thenReturn(Arrays.asList(
+                null,
+                Appointment.builder().id(4L).student(null).build(),
+                s1Canceled, s1Confirmed, s2Completed
+        ));
+
+        List<Dass21HighRiskStudentResponse> result = service.getHighRiskDass21Students("MONTH", 2026, 12, null, 1);
+
+        assertThat(result).hasSize(3);
+        // Sắp xếp: Rất nặng (s2) đứng đầu, tiếp theo Nặng (s1 có testDate mới nhất), cuối cùng s3
+        assertThat(result.get(0).getStudentId()).isEqualTo(102L);
+        assertThat(result.get(0).getHighestSeverityCode()).isEqualTo("EXTREMELY_SEVERE");
+        assertThat(result.get(0).getHighestSeverity()).isEqualTo("Rất nặng");
+        assertThat(result.get(0).isAiAnalyzed()).isFalse();
+        assertThat(result.get(0).isHasAppointment()).isTrue();
+        assertThat(result.get(0).getLatestAppointmentStatus()).isEqualTo("COMPLETED");
+        assertThat(result.get(0).getLatestAppointmentDate()).isNull();
+
+        assertThat(result.get(1).getStudentId()).isEqualTo(101L);
+        assertThat(result.get(1).getLatestResultId()).isEqualTo(202L);
+        assertThat(result.get(1).isAiAnalyzed()).isTrue();
+        assertThat(result.get(1).getAiRecommendationLevel()).isEqualTo("URGENT");
+        assertThat(result.get(1).getAiFallback()).isFalse();
+        assertThat(result.get(1).getLatestAppointmentStatus()).isEqualTo("CONFIRMED");
+        assertThat(result.get(1).getLatestAppointmentCode()).isEqualTo("LH002");
+        assertThat(result.get(1).getLatestAppointmentDate()).isEqualTo(LocalDate.of(2026, 12, 12));
+
+        assertThat(result.get(2).getStudentId()).isEqualTo(103L);
+        assertThat(result.get(2).getStudentName()).isNull();
+        assertThat(result.get(2).getFacultyName()).isNull();
+        assertThat(result.get(2).isHasAppointment()).isFalse();
+        assertThat(result.get(2).getLatestAppointmentStatus()).isEqualTo("NONE");
+
+        // Kiểm tra thêm trường hợp null list / empty list / appointmentRepository trả null / facultyId 404
+        when(dass21ResultRepository.findForDashboardReport(any(), any(), eq(null))).thenReturn(null);
+        assertThat(service.getHighRiskDass21Students("MONTH", 2026, 12, null, null)).isEmpty();
+
+        when(dass21ResultRepository.findForDashboardReport(any(), any(), eq(null))).thenReturn(List.of(r2ExtremelySevere));
+        when(appointmentRepository.findLatestByStudentIdsForReport(any())).thenReturn(null);
+        assertThat(service.getHighRiskDass21Students("MONTH", 2026, 12, null, null))
+                .singleElement()
+                .satisfies(item -> assertThat(item.getLatestAppointmentStatus()).isEqualTo("NONE"));
+
+        when(facultyRepository.findById(404)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.getHighRiskDass21Students("MONTH", 2026, 12, null, 404))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

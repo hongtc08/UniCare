@@ -22,6 +22,7 @@ public class DashboardReportResponse {
     private SpecialistReferrals specialistReferrals;
     private AppointmentPerformance appointmentPerformance;
     private HealthInsuranceStats healthInsuranceStats;
+    private List<Dass21HighRiskStudentResponse> highRiskStudents;
 
     @Data
     @Builder

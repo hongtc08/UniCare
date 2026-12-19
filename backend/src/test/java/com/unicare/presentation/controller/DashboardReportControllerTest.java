@@ -12,6 +12,7 @@ import com.unicare.application.dto.response.DashboardReportResponse.LevelBucket;
 import com.unicare.application.dto.response.DashboardReportResponse.MonthCountItem;
 import com.unicare.application.dto.response.DashboardReportResponse.SpecialistReferrals;
 import com.unicare.application.dto.response.DashboardReportResponse.SummaryKpis;
+import com.unicare.application.dto.response.Dass21HighRiskStudentResponse;
 import com.unicare.application.dto.response.ExportedReportFile;
 import com.unicare.application.service.DashboardReportService;
 import com.unicare.application.service.ReportExportService;
@@ -224,5 +225,50 @@ class DashboardReportControllerTest {
                         .param("format", "csv"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    @DisplayName("GET /api/admin/reports/dass21-high-risk - Trả danh sách SV nguy cơ cao kèm trạng thái AI & lịch hẹn")
+    void getHighRiskDass21Students_Success() throws Exception {
+        Dass21HighRiskStudentResponse studentItem = Dass21HighRiskStudentResponse.builder()
+                .studentId(101L)
+                .studentCode("24520001")
+                .studentName("Nguyễn Văn A")
+                .className("SE100.O11")
+                .facultyName("CNTT")
+                .latestResultId(202L)
+                .depressionScore(24)
+                .depressionLevel("Nặng")
+                .highestSeverity("Nặng")
+                .highestSeverityCode("SEVERE")
+                .aiAnalyzed(true)
+                .aiRecommendationLevel("URGENT")
+                .hasAppointment(true)
+                .latestAppointmentStatus("CONFIRMED")
+                .latestAppointmentCode("LH002")
+                .build();
+
+        when(dashboardReportService.getHighRiskDass21Students("SEMESTER", 2026, null, "1", 1))
+                .thenReturn(List.of(studentItem));
+
+        mockMvc.perform(get("/api/admin/reports/dass21-high-risk")
+                        .param("periodType", "SEMESTER")
+                        .param("year", "2026")
+                        .param("semester", "1")
+                        .param("facultyId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].studentCode").value("24520001"))
+                .andExpect(jsonPath("$.data[0].highestSeverityCode").value("SEVERE"))
+                .andExpect(jsonPath("$.data[0].aiAnalyzed").value(true))
+                .andExpect(jsonPath("$.data[0].latestAppointmentStatus").value("CONFIRMED"));
+
+        when(dashboardReportService.getHighRiskDass21Students("MONTH", null, null, null, null))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/admin/reports/dass21-high-risk"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").isEmpty());
     }
 }
