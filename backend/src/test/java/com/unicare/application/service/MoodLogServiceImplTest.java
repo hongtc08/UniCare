@@ -568,4 +568,83 @@ class MoodLogServiceImplTest {
         assertThat(resNoStudent.getStudentCode()).isNull();
         assertThat(resNoStudent.getStudentName()).isNull();
     }
+
+    @Test
+    @DisplayName("6 chỉ số áp lực (1–5): Lưu, cập nhật, validate ranh giới 1..5 và tính trung bình bỏ qua dữ liệu cũ null")
+    void sixPressureMetrics_SaveValidateAndComputeAverages() {
+        when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
+        when(studentRepository.findById(2L)).thenReturn(Optional.of(studentEntity));
+
+        MoodLogRequest createWithPressures = MoodLogRequest.builder()
+                .moodLevel(3)
+                .notes("Ôn thi cuối kỳ khá căng thẳng")
+                .studyPressure(5)
+                .financialPressure(3)
+                .familyPressure(2)
+                .socialPressure(1)
+                .healthSleepPressure(4)
+                .futurePressure(5)
+                .build();
+
+        MoodLogResponse created = moodLogService.createMoodLog(createWithPressures, "24520579");
+        assertThat(created.getStudyPressure()).isEqualTo(5);
+        assertThat(created.getFinancialPressure()).isEqualTo(3);
+        assertThat(created.getFamilyPressure()).isEqualTo(2);
+        assertThat(created.getSocialPressure()).isEqualTo(1);
+        assertThat(created.getHealthSleepPressure()).isEqualTo(4);
+        assertThat(created.getFuturePressure()).isEqualTo(5);
+
+        // Validate ngoài thang 1..5 -> BadRequestException
+        assertThatThrownBy(() -> moodLogService.createMoodLog(
+                MoodLogRequest.builder().moodLevel(3).studyPressure(0).build(), "24520579"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> moodLogService.createMoodLog(
+                MoodLogRequest.builder().moodLevel(3).financialPressure(6).build(), "24520579"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> moodLogService.createMoodLog(
+                MoodLogRequest.builder().moodLevel(3).familyPressure(0).build(), "24520579"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> moodLogService.createMoodLog(
+                MoodLogRequest.builder().moodLevel(3).socialPressure(6).build(), "24520579"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> moodLogService.createMoodLog(
+                MoodLogRequest.builder().moodLevel(3).healthSleepPressure(0).build(), "24520579"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> moodLogService.createMoodLog(
+                MoodLogRequest.builder().moodLevel(3).futurePressure(6).build(), "24520579"))
+                .isInstanceOf(BadRequestException.class);
+
+        // Tính trung bình 6 chỉ số khi trộn 2 bản ghi mới + 1 bản ghi cũ có giá trị null
+        MoodLog logNew1 = MoodLog.builder()
+                .id(61L).student(studentEntity).moodLevel(3)
+                .studyPressure(5).financialPressure(2).familyPressure(4)
+                .socialPressure(2).healthSleepPressure(5).futurePressure(4)
+                .logTime(OffsetDateTime.parse("2026-11-22T09:00:00+07:00")).build();
+        MoodLog logNew2 = MoodLog.builder()
+                .id(62L).student(studentEntity).moodLevel(4)
+                .studyPressure(4).financialPressure(3).familyPressure(2)
+                .socialPressure(3).healthSleepPressure(4).futurePressure(null)
+                .logTime(OffsetDateTime.parse("2026-11-21T09:00:00+07:00")).build();
+        MoodLog logLegacy = MoodLog.builder()
+                .id(63L).student(studentEntity).moodLevel(5)
+                .logTime(OffsetDateTime.parse("2026-11-20T09:00:00+07:00")).build();
+
+        when(moodLogRepository.findByStudentIdAndLogTimeRange(
+                eq(2L),
+                eq(OffsetDateTime.parse("2026-11-16T00:00:00+07:00")),
+                eq(OffsetDateTime.parse("2026-11-23T00:00:00+07:00"))
+        )).thenReturn(List.of(logNew1, logNew2, logLegacy));
+
+        MoodLogHistoryResponse history = moodLogService.getMyMoodLogs(
+                "24520579", 2L, "WEEK", null, null, null, null, null);
+        assertThat(history.getAverageStudyPressure()).isEqualTo(4.5);
+        assertThat(history.getAverageFinancialPressure()).isEqualTo(2.5);
+        assertThat(history.getAverageFamilyPressure()).isEqualTo(3.0);
+        assertThat(history.getAverageSocialPressure()).isEqualTo(2.5);
+        assertThat(history.getAverageHealthSleepPressure()).isEqualTo(4.5);
+        assertThat(history.getAverageFuturePressure()).isEqualTo(4.0);
+        assertThat(history.getAveragePressures()).isNotNull();
+        assertThat(history.getAveragePressures().getStudyPressure()).isEqualTo(4.5);
+        assertThat(MoodLogHistoryResponse.averageOf(null, MoodLogResponse::getStudyPressure)).isNull();
+    }
 }

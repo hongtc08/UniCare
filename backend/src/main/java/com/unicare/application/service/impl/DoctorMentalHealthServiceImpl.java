@@ -102,7 +102,7 @@ public class DoctorMentalHealthServiceImpl implements DoctorMentalHealthService 
 
         List<Dass21Result> dassEntities = queryDass21Entities(studentId, fromDate, toDate);
         List<Dass21ResultResponse> dassResultsDesc = dassEntities.stream()
-                .map(Dass21ResultResponse::fromEntity)
+                .map(result -> Dass21ResultResponse.fromEntity(result, true))
                 .toList();
         Dass21ResultResponse latestDass21 = dassResultsDesc.isEmpty() ? null : dassResultsDesc.get(0);
         List<Dass21ScorePointResponse> dassScoreTrendAsc = dassEntities.stream()
@@ -134,7 +134,7 @@ public class DoctorMentalHealthServiceImpl implements DoctorMentalHealthService 
         validateOptionalDateOrder(fromDate, toDate);
 
         return queryDass21Entities(targetUser.getId(), fromDate, toDate).stream()
-                .map(Dass21ResultResponse::fromEntity)
+                .map(result -> Dass21ResultResponse.fromEntity(result, true))
                 .toList();
     }
 
@@ -264,12 +264,21 @@ public class DoctorMentalHealthServiceImpl implements DoctorMentalHealthService 
             resolvedFrom = logs.get(logs.size() - 1).getLogDate();
         }
 
+        MoodLogHistoryResponse.PressureAverages pressureAverages = MoodLogHistoryResponse.computePressureAverages(logs);
+
         return MoodLogHistoryResponse.builder()
                 .period(effectivePeriod)
                 .fromDate(resolvedFrom)
                 .toDate(resolvedTo)
                 .totalLogs(logs.size())
                 .averageMoodLevel(calculateAverageMoodLevel(logs))
+                .averageStudyPressure(pressureAverages.getStudyPressure())
+                .averageFinancialPressure(pressureAverages.getFinancialPressure())
+                .averageFamilyPressure(pressureAverages.getFamilyPressure())
+                .averageSocialPressure(pressureAverages.getSocialPressure())
+                .averageHealthSleepPressure(pressureAverages.getHealthSleepPressure())
+                .averageFuturePressure(pressureAverages.getFuturePressure())
+                .averagePressures(pressureAverages)
                 .logs(logs)
                 .build();
     }

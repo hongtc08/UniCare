@@ -10,6 +10,8 @@ import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.entity.Dass21AiAnalysis;
+import com.unicare.domain.entity.Dass21Result;
 import com.unicare.domain.entity.MedicalStaff;
 import com.unicare.domain.entity.Shift;
 import com.unicare.domain.entity.Student;
@@ -19,6 +21,7 @@ import com.unicare.domain.enums.ServiceType;
 import com.unicare.domain.enums.ShiftStatus;
 import com.unicare.domain.enums.UserStatus;
 import com.unicare.domain.repository.AppointmentRepository;
+import com.unicare.domain.repository.Dass21ResultRepository;
 import com.unicare.domain.repository.ShiftRepository;
 import com.unicare.domain.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -933,5 +936,88 @@ class AppointmentServiceImplTest {
         verify(notificationDispatchService).notifyAppointmentRescheduled(any(Appointment.class), eq(currentShift), eq("STUDENT"), eq("Đổi sang ca sớm hơn"));
         verify(notificationDispatchService).notifyAppointmentReminder2Hours(any(Appointment.class));
         verify(appointmentRepository, times(2)).save(any(Appointment.class));
+    }
+
+    @Test
+    @DisplayName("AI Risk Flags: Nạp cờ cảnh báo bằng 1 batch query cho Chuyên gia & CTSV, giữ null ở phía Sinh viên")
+    void appointmentRiskFlags_BatchForDoctorAndAdmin_NullForStudent() {
+        Dass21ResultRepository dassRepo = org.mockito.Mockito.mock(Dass21ResultRepository.class);
+        AppointmentServiceImpl serviceWithDass = new AppointmentServiceImpl(
+                appointmentRepository, shiftRepository, userRepository, notificationDispatchService, dassRepo);
+
+        User student2User = new User("sv002", "pwd", "Trần Thị B", Role.SINH_VIEN, UserStatus.ACTIVE);
+        student2User.setId(11L);
+        Student student2 = Student.builder().id(11L).user(student2User).studentCode("SV002").build();
+        Appointment appt2 = Appointment.builder()
+                .id(2L)
+                .appointmentCode("LH2612180002")
+                .student(student2)
+                .shift(currentShift)
+                .status("CONFIRMED")
+                .build();
+
+        Dass21AiAnalysis urgentAnalysis = Dass21AiAnalysis.builder()
+                .recommendationLevel("URGENT")
+                .riskFlags("[\"Biểu hiện tuyệt vọng kéo dài\",\"Rối loạn giấc ngủ nặng\"]")
+                .build();
+        Dass21Result latestStudent1 = Dass21Result.builder()
+                .id(90L)
+                .student(student)
+                .depressionLevel("Nặng")
+                .anxietyLevel("Vừa")
+                .stressLevel("Nhẹ")
+                .aiAnalysis(urgentAnalysis)
+                .build();
+        Dass21Result olderStudent1 = Dass21Result.builder()
+                .id(80L)
+                .student(student)
+                .depressionLevel("Bình thường")
+                .anxietyLevel("Bình thường")
+                .stressLevel("Bình thường")
+                .build();
+
+        when(userRepository.findByUsername("bs001")).thenReturn(Optional.of(doctorUser));
+        when(appointmentRepository.findByStaffIdWithDetails(20L)).thenReturn(List.of(appointment, appt2));
+        when(dassRepo.findAllByStudentIdInWithAnalysisOrderByTestDateDesc(List.of(10L, 11L)))
+                .thenReturn(List.of(latestStudent1, olderStudent1));
+
+        List<AppointmentResponse> doctorList = serviceWithDass.getDoctorAppointments("bs001", null, null, null);
+        assertThat(doctorList).hasSize(2);
+        assertThat(doctorList.get(0).getHasRiskFlag()).isTrue();
+        assertThat(doctorList.get(0).getLatestRiskFlags())
+                .containsExactly("Biểu hiện tuyệt vọng kéo dài", "Rối loạn giấc ngủ nặng");
+        assertThat(doctorList.get(0).getLatestRecommendationLevel()).isEqualTo("URGENT");
+        assertThat(doctorList.get(1).getHasRiskFlag()).isFalse();
+        assertThat(doctorList.get(1).getLatestRiskFlags()).isEmpty();
+        assertThat(doctorList.get(1).getLatestRecommendationLevel()).isNull();
+
+        // CTSV cũng nhận được cờ cảnh báo (gồm cả trường hợp DASS-21 Nặng chưa có aiAnalysis)
+        Dass21Result severeNoAi = Dass21Result.builder()
+                .id(95L)
+                .student(student2)
+                .depressionLevel("Bình thường")
+                .anxietyLevel("Rất nặng")
+                .stressLevel("Bình thường")
+                .aiAnalysis(null)
+                .build();
+        when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
+        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(List.of(appt2));
+        when(dassRepo.findAllByStudentIdInWithAnalysisOrderByTestDateDesc(List.of(11L)))
+                .thenReturn(List.of(severeNoAi));
+
+        List<AppointmentResponse> adminList = serviceWithDass.getAdminAppointments(
+                "admin01", null, null, null, null, null, null);
+        assertThat(adminList).hasSize(1);
+        assertThat(adminList.get(0).getHasRiskFlag()).isTrue();
+        assertThat(adminList.get(0).getLatestRiskFlags()).isEmpty();
+
+        // Sinh viên (getStudentAppointments) luôn giữ null cả 3 trường cờ cảnh báo
+        when(userRepository.findByUsername("sv001")).thenReturn(Optional.of(studentUser));
+        when(appointmentRepository.findByStudentIdWithDetails(10L)).thenReturn(List.of(appointment));
+        List<AppointmentResponse> studentList = serviceWithDass.getStudentAppointments("sv001", null);
+        assertThat(studentList).hasSize(1);
+        assertThat(studentList.get(0).getHasRiskFlag()).isNull();
+        assertThat(studentList.get(0).getLatestRiskFlags()).isNull();
+        assertThat(studentList.get(0).getLatestRecommendationLevel()).isNull();
     }
 }

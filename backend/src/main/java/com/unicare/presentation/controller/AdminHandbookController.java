@@ -1,36 +1,28 @@
 package com.unicare.presentation.controller;
 
-import com.unicare.application.dto.request.HandbookRequest;
+import com.unicare.application.dto.request.RejectHandbookRequest;
 import com.unicare.application.dto.response.HandbookResponse;
-import com.unicare.application.dto.response.UploadedImageResponse;
 import com.unicare.application.service.HandbookService;
-import com.unicare.application.service.ImageStorageService;
 import com.unicare.common.response.ApiResponse;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 
 /**
- * REST Controller quản trị Cẩm nang Sức khỏe Tinh thần dành cho Phòng CTSV (/api/admin/handbooks).
+ * REST Controller kiểm duyệt Cẩm nang Sức khỏe Tinh thần dành cho Phòng CTSV (/api/admin/handbooks).
+ * Admin/CTSV chỉ duyệt/từ chối/ẩn/xóa bài do Chuyên gia soạn thảo, không tự viết bài cẩm nang mới.
  */
 @RestController
 @RequestMapping("/api/admin/handbooks")
@@ -38,37 +30,13 @@ import java.util.Map;
 public class AdminHandbookController {
 
     private final HandbookService handbookService;
-    private final ImageStorageService imageStorageService;
-    private final String handbookFolder;
 
     public AdminHandbookController(HandbookService handbookService) {
-        this(handbookService, null, "unicare/handbooks");
-    }
-
-    @Autowired
-    public AdminHandbookController(
-            HandbookService handbookService,
-            ImageStorageService imageStorageService,
-            @Value("${app.cloudinary.handbook-folder:unicare/handbooks}") String handbookFolder) {
         this.handbookService = handbookService;
-        this.imageStorageService = imageStorageService;
-        this.handbookFolder = handbookFolder;
     }
 
     /**
-     * Tải ảnh minh họa cho bài viết cẩm nang lên Cloudinary.
-     * POST /api/admin/handbooks/images
-     */
-    @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<UploadedImageResponse>> uploadHandbookImage(
-            @RequestParam("file") MultipartFile file) {
-        UploadedImageResponse uploaded = imageStorageService.uploadImage(file, handbookFolder);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Tải ảnh minh họa cẩm nang thành công", uploaded));
-    }
-
-    /**
-     * Lấy danh sách toàn bộ bài viết cẩm nang (bao gồm PUBLISHED và HIDDEN).
+     * Lấy danh sách toàn bộ bài viết cẩm nang (bao gồm PENDING, PUBLISHED, REJECTED, HIDDEN).
      * GET /api/admin/handbooks?keyword=...&topic=...&status=...
      */
     @GetMapping
@@ -81,7 +49,7 @@ public class AdminHandbookController {
     }
 
     /**
-     * Xem chi tiết bài viết cẩm nang (bao gồm bài đang ẩn).
+     * Xem chi tiết bài viết cẩm nang để kiểm duyệt (bao gồm bài PENDING / REJECTED / HIDDEN).
      * GET /api/admin/handbooks/{id}
      */
     @GetMapping("/{id:\\d+}")
@@ -91,35 +59,34 @@ public class AdminHandbookController {
     }
 
     /**
-     * Tạo mới bài viết cẩm nang sức khỏe tinh thần.
-     * POST /api/admin/handbooks
+     * Phê duyệt bài viết cẩm nang đang chờ duyệt (PENDING -> PUBLISHED).
+     * PATCH /api/admin/handbooks/{id}/approve
      */
-    @PostMapping
-    public ResponseEntity<ApiResponse<HandbookResponse>> createHandbook(
-            @Valid @RequestBody HandbookRequest request,
-            Principal principal) {
-        String currentUsername = principal != null ? principal.getName() : null;
-        HandbookResponse created = handbookService.createHandbook(request, currentUsername);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Đăng tải bài viết cẩm nang thành công", created));
-    }
-
-    /**
-     * Cập nhật nội dung bài viết cẩm nang.
-     * PUT /api/admin/handbooks/{id}
-     */
-    @PutMapping("/{id:\\d+}")
-    public ResponseEntity<ApiResponse<HandbookResponse>> updateHandbook(
+    @PatchMapping("/{id:\\d+}/approve")
+    public ResponseEntity<ApiResponse<HandbookResponse>> approveHandbook(
             @PathVariable Long id,
-            @Valid @RequestBody HandbookRequest request,
             Principal principal) {
         String currentUsername = principal != null ? principal.getName() : null;
-        HandbookResponse updated = handbookService.updateHandbook(id, request, currentUsername);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật bài viết cẩm nang thành công", updated));
+        HandbookResponse approved = handbookService.approveHandbook(id, currentUsername);
+        return ResponseEntity.ok(ApiResponse.success("Phê duyệt và xuất bản bài viết cẩm nang thành công", approved));
     }
 
     /**
-     * Chuyển đổi trạng thái bài viết cẩm nang (PUBLISHED / HIDDEN).
+     * Từ chối bài viết cẩm nang đang chờ duyệt (PENDING -> REJECTED) kèm lý do bắt buộc.
+     * PATCH /api/admin/handbooks/{id}/reject
+     */
+    @PatchMapping("/{id:\\d+}/reject")
+    public ResponseEntity<ApiResponse<HandbookResponse>> rejectHandbook(
+            @PathVariable Long id,
+            @Valid @RequestBody RejectHandbookRequest request,
+            Principal principal) {
+        String currentUsername = principal != null ? principal.getName() : null;
+        HandbookResponse rejected = handbookService.rejectHandbook(id, request.getRejectReason(), currentUsername);
+        return ResponseEntity.ok(ApiResponse.success("Từ chối bài viết cẩm nang thành công", rejected));
+    }
+
+    /**
+     * Chuyển đổi trạng thái hiển thị của bài đã xuất bản (PUBLISHED <-> HIDDEN).
      * PATCH /api/admin/handbooks/{id}/status
      */
     @PatchMapping("/{id:\\d+}/status")

@@ -31,9 +31,24 @@ public class HandbookResponse {
     private OffsetDateTime publishedAt;
     private Long publisherId;
     private String publisherName;
+    private Long authorId;
+    private String authorName;
+    private String rejectReason;
 
     public List<HandbookSectionDto> getBlocks() {
         return sections;
+    }
+
+    public Long getReviewedById() {
+        return publisherId;
+    }
+
+    public String getReviewedByName() {
+        return publisherName;
+    }
+
+    public OffsetDateTime getReviewedAt() {
+        return publishedAt;
     }
 
     public static HandbookResponse fromEntity(Handbook handbook) {
@@ -42,6 +57,7 @@ public class HandbookResponse {
         }
         ManagementStaff publisher = handbook.getPublisher();
         User publisherUser = publisher != null ? publisher.getUser() : null;
+        User author = handbook.getAuthor();
 
         List<HandbookSectionDto> parsedSections = HandbookContentUtils.fromJson(handbook.getContentBlocks());
         if (parsedSections.isEmpty()) {
@@ -67,6 +83,9 @@ public class HandbookResponse {
                 .publishedAt(handbook.getPublishedAt())
                 .publisherId(publisher != null ? publisher.getId() : null)
                 .publisherName(publisherUser != null ? publisherUser.getFullName() : null)
+                .authorId(author != null ? author.getId() : null)
+                .authorName(author != null ? author.getFullName() : null)
+                .rejectReason(handbook.getRejectReason())
                 .build();
     }
 }

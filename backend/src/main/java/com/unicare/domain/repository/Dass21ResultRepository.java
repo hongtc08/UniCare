@@ -59,4 +59,13 @@ public interface Dass21ResultRepository extends JpaRepository<Dass21Result, Long
             @Param("endTime") OffsetDateTime endTime,
             @Param("facultyId") Integer facultyId
     );
+
+    @Query("SELECT d FROM Dass21Result d " +
+           "JOIN FETCH d.student s " +
+           "LEFT JOIN FETCH d.aiAnalysis ai " +
+           "WHERE s.id IN :studentIds " +
+           "ORDER BY d.testDate DESC, d.id DESC")
+    List<Dass21Result> findAllByStudentIdInWithAnalysisOrderByTestDateDesc(
+            @Param("studentIds") List<Long> studentIds
+    );
 }
