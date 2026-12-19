@@ -94,11 +94,8 @@ export default function StudentMoodLogHistory({
             <SmilePlus className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-[15px] font-bold text-emerald-950 flex items-center gap-2">
-              <span>Nhật ký tâm trạng</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-white/80 text-emerald-700 border border-emerald-200">
-                Chỉ đọc
-              </span>
+            <h3 className="text-[15px] font-bold text-emerald-950">
+              Nhật ký tâm trạng
             </h3>
             <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
               {!loading && !error

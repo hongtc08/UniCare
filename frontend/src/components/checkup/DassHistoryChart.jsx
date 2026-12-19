@@ -180,9 +180,6 @@ export default function DassHistoryChart({
                 </span>
               )}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Thang điểm nhân hệ số 2 (0 – 42) · Chỉ đọc
-            </p>
           </div>
         </div>
 

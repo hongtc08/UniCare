@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, Clock, ArrowRight, X, CalendarDays } from "lucide-react";
 import { notificationApi } from "../../api/notificationApi";
 import { useAuth } from "../../hooks/useAuth";
+import { getNotificationVisual } from "../../utils/notificationVisual";
 
 function formatRelativeTime(dateStr) {
   if (!dateStr) return "";
@@ -28,36 +29,6 @@ function formatExactDateTime(dateStr) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function getNotificationMeta(item) {
-  const type = String(item?.type || "").toUpperCase();
-  const titleLower = String(item?.title || "").toLowerCase();
-  const isAppointment =
-    type.includes("APPOINTMENT") ||
-    titleLower.includes("lịch hẹn") ||
-    titleLower.includes("lịch tư vấn") ||
-    titleLower.includes("nhắc lịch");
-
-  if (isAppointment) {
-    return {
-      isAppointment: true,
-      label: "Lịch hẹn tư vấn",
-      badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
-    };
-  }
-  if (type.includes("BROADCAST") || type.includes("SYSTEM")) {
-    return {
-      isAppointment: false,
-      label: "Thông báo toàn trường",
-      badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    };
-  }
-  return {
-    isAppointment: false,
-    label: "Thông báo hệ thống",
-    badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
-  };
 }
 
 /**
@@ -132,7 +103,10 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
     onClose?.();
   };
 
-  const selectedMeta = selectedNotification ? getNotificationMeta(selectedNotification) : null;
+  const selectedVisual = selectedNotification
+    ? getNotificationVisual(selectedNotification)
+    : null;
+  const SelectedIcon = selectedVisual?.Icon || Bell;
 
   return (
     <div className="relative">
@@ -197,44 +171,56 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
                 </p>
               </div>
             ) : (
-              items.slice(0, 10).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleOpenNotification(item)}
-                  className={`w-full text-left px-4 py-3.5 transition-colors flex items-start gap-2.5 ${
-                    item.isRead
-                      ? "bg-white hover:bg-slate-50"
-                      : "bg-blue-50/55 hover:bg-blue-50"
-                  }`}
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full mt-2 shrink-0 ${
-                      item.isRead ? "bg-slate-200" : "bg-blue-600"
+              items.slice(0, 10).map((item) => {
+                const visual = getNotificationVisual(item);
+                const ItemIcon = visual.Icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleOpenNotification(item)}
+                    className={`w-full text-left px-4 py-3.5 transition-colors flex items-start gap-3 ${
+                      item.isRead
+                        ? "bg-white hover:bg-slate-50"
+                        : "bg-blue-50/55 hover:bg-blue-50"
                     }`}
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p
-                      className={`text-sm line-clamp-1 ${
-                        item.isRead
-                          ? "font-medium text-slate-700"
-                          : "font-bold text-slate-900"
-                      }`}
+                  >
+                    <span
+                      className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${visual.boxClass}`}
                     >
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                      {item.content}
-                    </p>
-                    {item.createdAt && (
-                      <p className="text-xs text-slate-400 flex items-center gap-1 pt-0.5 tabular-nums">
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>{formatRelativeTime(item.createdAt)}</span>
+                      <ItemIcon className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p
+                          className={`text-sm line-clamp-1 ${
+                            item.isRead
+                              ? "font-medium text-slate-700"
+                              : "font-bold text-slate-900"
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                        {!item.isRead && (
+                          <span
+                            className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0"
+                            aria-label="Chưa đọc"
+                          />
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {item.content}
                       </p>
-                    )}
-                  </div>
-                </button>
-              ))
+                      {item.createdAt && (
+                        <p className="text-xs text-slate-400 flex items-center gap-1 pt-0.5 tabular-nums">
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>{formatRelativeTime(item.createdAt)}</span>
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })
             )}
           </div>
 
@@ -267,26 +253,35 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
             <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-lg w-full overflow-hidden flex flex-col">
               {/* Header Modal */}
               <div className="px-6 py-4 bg-gradient-to-r from-sky-50 via-blue-50/90 to-indigo-50/80 border-b border-blue-200/80 flex items-start justify-between gap-3">
-                <div className="space-y-1.5 min-w-0">
-                  {selectedMeta && (
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${selectedMeta.badgeClass}`}
-                    >
-                      {selectedMeta.label}
-                    </span>
-                  )}
-                  <h3
-                    id="notification-detail-title"
-                    className="text-base font-bold text-slate-900 leading-snug"
+                <div className="flex items-start gap-3 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-xl border shadow-xs flex items-center justify-center shrink-0 mt-0.5 ${
+                      selectedVisual?.boxClass || "bg-white text-blue-600 border-blue-100"
+                    }`}
                   >
-                    {selectedNotification.title || "Chi tiết thông báo"}
-                  </h3>
-                  {selectedNotification.createdAt && (
-                    <p className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{formatExactDateTime(selectedNotification.createdAt)}</span>
-                    </p>
-                  )}
+                    <SelectedIcon className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1.5 min-w-0">
+                    {selectedVisual && (
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${selectedVisual.badgeClass}`}
+                      >
+                        {selectedVisual.label}
+                      </span>
+                    )}
+                    <h3
+                      id="notification-detail-title"
+                      className="text-base font-bold text-slate-900 leading-snug"
+                    >
+                      {selectedNotification.title || "Chi tiết thông báo"}
+                    </h3>
+                    {selectedNotification.createdAt && (
+                      <p className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{formatExactDateTime(selectedNotification.createdAt)}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -314,7 +309,7 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
                 >
                   Đóng
                 </button>
-                {isStudent && selectedMeta?.isAppointment && (
+                {isStudent && selectedVisual?.isAppointment && (
                   <button
                     type="button"
                     onClick={() => {

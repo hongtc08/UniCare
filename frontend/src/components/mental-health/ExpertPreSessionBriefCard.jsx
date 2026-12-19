@@ -62,19 +62,14 @@ const ExpertPreSessionBriefCard = ({
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
       {/* Header pastel chuẩn Phương án B */}
-      <div className="bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-white border-b border-indigo-100 rounded-t-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-white border-b border-indigo-100 rounded-t-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-white border border-indigo-100 text-indigo-600 shadow-xs flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <div className="min-w-0">
-            <h3 className="text-[15px] font-bold text-indigo-950 leading-snug">
-              AI Pre-session Brief — Tóm tắt trước buổi tư vấn
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Hỗ trợ Chuyên gia tâm lý nắm trọng tâm phiên 30 phút
-            </p>
-          </div>
+          <h3 className="text-[15px] font-bold text-indigo-950 leading-snug">
+            Tóm tắt AI trước buổi tư vấn
+          </h3>
         </div>
 
         {!loading && analysis && (
@@ -96,7 +91,7 @@ const ExpertPreSessionBriefCard = ({
       </div>
 
       {/* Body */}
-      <div className="p-5 space-y-4">
+      <div className="p-4 space-y-3">
         {loading ? (
           <div className="space-y-3 animate-pulse" aria-busy="true">
             <div className="h-4 bg-slate-200/80 rounded-lg w-2/3" />

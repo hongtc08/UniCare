@@ -33,12 +33,6 @@ export default function GeneralCheckupForm({
             Nội dung Phiếu tư vấn tâm lý
           </h2>
         </div>
-
-        {!isReadOnly && (
-          <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-1 rounded-md font-medium">
-            * Bắt buộc khi Hoàn tất buổi tư vấn
-          </span>
-        )}
       </div>
 
       <div className="p-5 space-y-5">
