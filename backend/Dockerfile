@@ -6,7 +6,9 @@ COPY src ./src
 RUN mvn -q -DskipTests package
 
 FROM eclipse-temurin:21-jre
+RUN groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build --chown=root:root --chmod=0444 /app/target/*.jar app.jar
+USER app
 EXPOSE 8080
-ENTRYPOINT ["sh","-c","java -Dserver.port=${PORT:-8080} -jar app.jar"]
+ENTRYPOINT ["sh","-c","exec java -Dserver.port=${PORT:-8080} -jar app.jar"]
