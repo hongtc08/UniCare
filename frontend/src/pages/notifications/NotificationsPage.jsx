@@ -8,7 +8,6 @@ import {
   CheckCheck,
   ChevronRight,
   Clock,
-  Megaphone,
   X,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -16,30 +15,11 @@ import { useAuth } from "../../hooks/useAuth";
 import { notificationApi } from "../../api/notificationApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { appointmentError } from "../../utils/appointments";
+import { getNotificationVisual } from "../../utils/notificationVisual";
 
 const FILTER_TYPES = {
   APPOINTMENT_REMINDER: "Nhắc lịch hẹn",
   MEDICAL_NOTICE: "Thông báo từ nhà trường",
-};
-
-const TOPIC_LABEL_MAP = {
-  APPOINTMENT_REMINDER: "Nhắc lịch hẹn",
-  MEDICAL_NOTICE: "Thông báo từ nhà trường",
-  BLOOD_DONATION: "Hiến máu nhân đạo",
-  EPIDEMIC_ALERT: "Cảnh báo dịch bệnh",
-  CAMPUS_CHECKUP: "Khám sức khỏe định kỳ",
-  HEALTH_CHECKUP: "Khám sức khỏe định kỳ",
-  MENTAL_HEALTH: "Sức khỏe tinh thần",
-  HEALTH_INSURANCE: "Bảo hiểm y tế",
-  VACCINATION: "Tiêm chủng phòng ngừa",
-  COUNSELING: "Tư vấn tâm lý",
-  GENERAL: "Thông báo chung",
-  SYSTEM: "Thông báo hệ thống",
-};
-
-const icons = {
-  APPOINTMENT_REMINDER: CalendarDays,
-  MEDICAL_NOTICE: Megaphone,
 };
 
 const timeZone = "Asia/Ho_Chi_Minh";
@@ -66,25 +46,6 @@ function notificationTime(value) {
     full,
     label: date === day.format(Date.now()) ? `Hôm nay, ${hour}` : full,
   };
-}
-
-function getNotificationBadgeLabel(item) {
-  const rawType = String(item?.type || "").trim().toUpperCase();
-  const rawTopic = String(item?.topic || "").trim().toUpperCase();
-  if (TOPIC_LABEL_MAP[rawTopic]) return TOPIC_LABEL_MAP[rawTopic];
-  if (TOPIC_LABEL_MAP[rawType]) return TOPIC_LABEL_MAP[rawType];
-  return item?.topic || "Thông báo";
-}
-
-function isAppointmentNotice(item) {
-  const rawType = String(item?.type || "").toUpperCase();
-  const titleLower = String(item?.title || "").toLowerCase();
-  return (
-    rawType === "APPOINTMENT_REMINDER" ||
-    rawType.includes("APPOINTMENT") ||
-    titleLower.includes("lịch hẹn") ||
-    titleLower.includes("lịch tư vấn")
-  );
 }
 
 export default function NotificationsPage() {
@@ -133,7 +94,8 @@ export default function NotificationsPage() {
     }
   }
 
-  const SelectedIcon = selected ? icons[selected.type] || Bell : Bell;
+  const selectedVisual = selected ? getNotificationVisual(selected) : null;
+  const SelectedIcon = selectedVisual?.Icon || Bell;
 
   return (
     <section
@@ -247,10 +209,10 @@ export default function NotificationsPage() {
         ) : items.length ? (
           <ul className="divide-y divide-slate-100">
             {items.map((item) => {
-              const Icon = icons[item.type] || Bell;
+              const visual = getNotificationVisual(item);
+              const Icon = visual.Icon;
               const timestamp = notificationTime(item.createdAt);
-              const showAppointments = isAppointmentNotice(item) && isStudent;
-              const isAppt = isAppointmentNotice(item);
+              const showAppointments = visual.isAppointment && isStudent;
 
               return (
                 <li
@@ -272,13 +234,9 @@ export default function NotificationsPage() {
                     className="flex-1 min-w-0 px-5 py-4 text-left flex items-start gap-3.5"
                   >
                     <span
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                        isAppt
-                          ? "bg-blue-100/80 text-blue-600"
-                          : "bg-indigo-100/80 text-indigo-600"
-                      }`}
+                      className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${visual.boxClass}`}
                     >
-                      <Icon className="w-5 h-5" aria-hidden="true" />
+                      <Icon className="w-4 h-4" aria-hidden="true" />
                     </span>
 
                     <div className="min-w-0 flex-1 space-y-1">
@@ -293,13 +251,9 @@ export default function NotificationsPage() {
                           {item.title}
                         </span>
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
-                            isAppt
-                              ? "bg-blue-50 text-blue-700 border-blue-200/80"
-                              : "bg-indigo-50 text-indigo-700 border-indigo-200/80"
-                          }`}
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${visual.badgeClass}`}
                         >
-                          {getNotificationBadgeLabel(item)}
+                          {visual.label}
                         </span>
                       </div>
 
@@ -387,13 +341,21 @@ export default function NotificationsPage() {
               {/* Header Modal */}
               <div className="px-6 py-4 bg-gradient-to-r from-sky-50 via-blue-50/90 to-indigo-50/80 border-b border-blue-200/80 flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-white border border-blue-200/80 text-blue-600 shadow-xs flex items-center justify-center shrink-0 mt-0.5">
-                    <SelectedIcon className="w-5 h-5" aria-hidden="true" />
+                  <div
+                    className={`w-9 h-9 rounded-xl border shadow-xs flex items-center justify-center shrink-0 mt-0.5 ${
+                      selectedVisual?.boxClass || "bg-white text-blue-600 border-blue-200/80"
+                    }`}
+                  >
+                    <SelectedIcon className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div className="space-y-1.5 min-w-0">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                      {getNotificationBadgeLabel(selected)}
-                    </span>
+                    {selectedVisual && (
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${selectedVisual.badgeClass}`}
+                      >
+                        {selectedVisual.label}
+                      </span>
+                    )}
                     <h3
                       id="notice-detail-modal-title"
                       className="text-base font-bold text-slate-900 leading-snug"
@@ -450,7 +412,7 @@ export default function NotificationsPage() {
                 >
                   Đóng
                 </button>
-                {isStudent && isAppointmentNotice(selected) && (
+                {isStudent && selectedVisual?.isAppointment && (
                   <button
                     type="button"
                     onClick={() => {

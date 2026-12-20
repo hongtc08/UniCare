@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowRight,
   Lock,
   Clock,
   AlertCircle,
@@ -10,6 +11,8 @@ import {
   FilePlus2,
   Printer,
   Building2,
+  Sparkles,
+  FileEdit,
 } from "lucide-react";
 import { medicalRecordApi, CHECKUP_TYPES } from "../../api/medicalRecordApi";
 import { doctorMentalHealthApi } from "../../api/doctorMentalHealthApi";
@@ -34,6 +37,7 @@ export default function GeneralExaminationPage() {
   const studentIdParam = searchParams.get("studentId");
 
   // State quản lý phiếu tư vấn tâm lý
+  const [activeRightTab, setActiveRightTab] = useState("overview");
   const [checkupId, setCheckupId] = useState(pathId ? Number(pathId) : null);
   const [checkupDetail, setCheckupDetail] = useState(null);
   const [appointmentData, setAppointmentData] = useState(null);
@@ -317,6 +321,7 @@ export default function GeneralExaminationPage() {
     const formVal = validateCheckupForm(formData, true);
     if (!formVal.isValid) {
       setErrors(formVal.errors || {});
+      setActiveRightTab("record");
       showToast("Vui lòng điền đầy đủ cả 3 nội dung bắt buộc trước khi hoàn tất.", "error");
       return;
     }
@@ -474,63 +479,6 @@ export default function GeneralExaminationPage() {
             </p>
           </div>
         </div>
-
-        {/* CỤM NÚT THAO TÁC ĐẦU TRANG */}
-        <div className="flex flex-wrap items-center gap-2">
-          {!isReadOnly && !hasTransferRecord && (
-            <button
-              type="button"
-              onClick={handleOpenTransferModal}
-              disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-              className="h-10 inline-flex items-center gap-1.5 px-3.5 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
-            >
-              <FilePlus2 className="w-4 h-4 text-indigo-600" />
-              <span>Đề xuất khám chuyên sâu</span>
-            </button>
-          )}
-
-          {!isReadOnly && (
-            <>
-              <button
-                type="button"
-                onClick={handleSaveDraft}
-                disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200/90 rounded-xl hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
-              >
-                {isSavingDraft ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-slate-500 border-t-transparent rounded-full animate-spin" />
-                    <span>Đang lưu nháp...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4 text-slate-500" />
-                    <span>Lưu nháp</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenCompleteModal}
-                disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] disabled:opacity-50 rounded-xl transition-all duration-200 shadow-cta"
-              >
-                {isCompleting ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Đang hoàn tất...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Hoàn tất buổi tư vấn</span>
-                  </>
-                )}
-              </button>
-            </>
-          )}
-        </div>
       </div>
 
       {/* THÔNG BÁO LỖI NẾU CÓ */}
@@ -552,166 +500,226 @@ export default function GeneralExaminationPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI (4 cols): HỒ SƠ THAM CHIẾU & PHÂN TÍCH AI DASS-21 (Sticky trên Desktop) */}
+          {/* CỘT TRÁI (4 cols): HỒ SƠ THAM CHIẾU SINH VIÊN (Sticky trên Desktop) */}
           <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
             <PatientOverviewWrapper
               studentId={effectiveStudentId}
               fallbackData={fallbackStudentData}
               onOverviewLoaded={(data) => setStudentOverview(data)}
             />
-
-            {effectiveStudentId && !mentalHealthError && (
-              <ExpertPreSessionBriefCard
-                analysis={latestAiAnalysis}
-                appointmentReason={appointmentData?.reasonSymptoms}
-                loading={mentalHealthLoading}
-              />
-            )}
           </div>
 
-          {/* CỘT PHẢI (8 cols): FORM PHIẾU TƯ VẤN TÂM LÝ & BIỂU ĐỒ TÂM LÝ */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* THẺ TÓM TẮT PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU (READ-ONLY) */}
-            {hasTransferRecord && (
-              <div className="bg-white rounded-2xl border border-indigo-200/90 shadow-card overflow-hidden">
-                <div className="px-6 py-4 bg-gradient-to-r from-indigo-50/80 to-blue-50/50 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-indigo-100 text-indigo-600 shadow-xs flex items-center justify-center shrink-0">
-                      <FilePlus2 className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-[15px] font-bold text-indigo-950 flex flex-wrap items-center gap-2">
-                        <span>Phiếu Đề xuất Khám chuyên sâu Tâm lý / Tâm thần</span>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100/80 text-indigo-700 border border-indigo-200">
-                          <Lock className="w-3 h-3" />
-                          Chỉ đọc
-                        </span>
-                      </h2>
-                      <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                        Mã phiếu đề xuất:{" "}
-                        <span className="font-semibold text-slate-900">
-                          {transferRecord.recordCode}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPrintModalOpen(true)}
-                    className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
-                  >
-                    <Printer className="w-4 h-4" />
-                    <span>Xem / In Phiếu đề xuất</span>
-                  </button>
-                </div>
-
-                <div className="p-6 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Cơ sở / Bệnh viện chuyên khoa gợi ý
-                      </p>
-                      <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5 leading-relaxed">
-                        <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                        <span>{transferRecord.targetHospital}</span>
-                      </p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Thời gian lập phiếu
-                      </p>
-                      <p className="text-sm font-semibold text-slate-900 tabular-nums leading-relaxed">
-                        {transferRecord.transferredAt
-                          ? new Date(transferRecord.transferredAt).toLocaleString("vi-VN")
-                          : "—"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Tình trạng tâm lý hiện tại
-                    </p>
-                    <p className="text-sm font-medium text-slate-900 leading-relaxed">
-                      {transferRecord.currentCondition || "—"}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Lý do đề xuất khám chuyên sâu
-                    </p>
-                    <p className="text-sm font-medium text-slate-900 leading-relaxed">
-                      {transferRecord.transferReason || "—"}
-                    </p>
-                  </div>
-                </div>
+          {/* CỘT PHẢI (8 cols): 2 TAB — HỒ SƠ & PHÂN TÍCH AI | GHI NHẬN BUỔI TƯ VẤN */}
+          <div className="lg:col-span-8 space-y-5">
+            {/* THANH TAB NGANG CHUẨN PHƯƠNG ÁN B */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-2 shadow-card flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Nội dung phiên tư vấn">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeRightTab === "overview"}
+                  onClick={() => setActiveRightTab("overview")}
+                  className={`h-10 px-4 rounded-xl text-sm font-semibold transition-all inline-flex items-center gap-2 ${
+                    activeRightTab === "overview"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>Hồ sơ & Phân tích AI</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeRightTab === "record"}
+                  onClick={() => setActiveRightTab("record")}
+                  className={`h-10 px-4 rounded-xl text-sm font-semibold transition-all inline-flex items-center gap-2 ${
+                    activeRightTab === "record"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`}
+                >
+                  <FileEdit className="w-4 h-4 shrink-0" />
+                  <span>Ghi nhận buổi tư vấn</span>
+                </button>
               </div>
-            )}
 
-            {/* Form Phiếu Tư vấn Tâm lý */}
-            <GeneralCheckupForm
-              formData={formData}
-              onChange={handleFormChange}
-              isReadOnly={isReadOnly}
-              errors={errors}
-            />
+              {activeRightTab === "overview" && (
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab("record")}
+                  className="h-9 px-3.5 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 transition-colors inline-flex items-center gap-1.5"
+                >
+                  <span>Bắt đầu ghi nhận buổi tư vấn</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-            {/* Biểu đồ diễn biến DASS-21 & Nhật ký tâm trạng chỉ đọc */}
-            {effectiveStudentId && (
-              <div className="space-y-4">
-                <DassHistoryChart
-                  scoreTrend={mentalHealthData?.dass21ScoreTrend || []}
-                  latestResult={latestDass21}
-                  loading={mentalHealthLoading}
-                  error={mentalHealthError}
-                  onRetry={handleRetryMentalHealth}
-                />
-                <StudentMoodLogHistory
-                  moodHistory={mentalHealthData?.moodHistory || null}
-                  loading={mentalHealthLoading}
-                  error={mentalHealthError}
-                  onRetry={handleRetryMentalHealth}
-                  period={moodPeriod}
-                  onPeriodChange={setMoodPeriod}
-                />
-              </div>
-            )}
-
-            {/* CỤM NÚT DƯỚI FORM — Đồng bộ 100% nhãn & thứ tự với Header */}
-            {!isReadOnly && (
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-                {!hasTransferRecord && (
-                  <button
-                    type="button"
-                    onClick={handleOpenTransferModal}
-                    disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                    className="h-10 inline-flex items-center gap-1.5 px-3.5 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
-                  >
-                    <FilePlus2 className="w-4 h-4 text-indigo-600" />
-                    <span>Đề xuất khám chuyên sâu</span>
-                  </button>
+            {activeRightTab === "overview" ? (
+              <div className="space-y-5">
+                {/* 1. AI PRE-SESSION BRIEF ĐƯA LÊN ĐẦU TAB 1 */}
+                {effectiveStudentId && !mentalHealthError && (
+                  <ExpertPreSessionBriefCard
+                    analysis={latestAiAnalysis}
+                    appointmentReason={appointmentData?.reasonSymptoms}
+                    loading={mentalHealthLoading}
+                  />
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleSaveDraft}
-                  disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                  className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200/90 rounded-xl hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
-                >
-                  <Save className="w-4 h-4 text-slate-500" />
-                  <span>{isSavingDraft ? "Đang lưu nháp..." : "Lưu nháp"}</span>
-                </button>
+                {/* 2. DIỄN BIẾN ĐIỂM DASS-21 & NHẬT KÝ TÂM TRẠNG */}
+                {effectiveStudentId && (
+                  <>
+                    <DassHistoryChart
+                      scoreTrend={mentalHealthData?.dass21ScoreTrend || []}
+                      latestResult={latestDass21}
+                      loading={mentalHealthLoading}
+                      error={mentalHealthError}
+                      onRetry={handleRetryMentalHealth}
+                    />
+                    <StudentMoodLogHistory
+                      moodHistory={mentalHealthData?.moodHistory || null}
+                      loading={mentalHealthLoading}
+                      error={mentalHealthError}
+                      onRetry={handleRetryMentalHealth}
+                      period={moodPeriod}
+                      onPeriodChange={setMoodPeriod}
+                    />
+                  </>
+                )}
 
-                <button
-                  type="button"
-                  onClick={handleOpenCompleteModal}
-                  disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                  className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] disabled:opacity-50 rounded-xl transition-all duration-200 shadow-cta"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>{isCompleting ? "Đang hoàn tất..." : "Hoàn tất buổi tư vấn"}</span>
-                </button>
+                {/* CTA CHUYỂN NHANH SANG TAB 2 */}
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveRightTab("record")}
+                    className="h-10 inline-flex items-center gap-2 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
+                  >
+                    <span>Bắt đầu ghi nhận buổi tư vấn</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {/* THẺ TÓM TẮT PHIẾU ĐỀ XUẤT KHÁM CHUYÊN SÂU */}
+                {hasTransferRecord && (
+                  <div className="bg-white rounded-2xl border border-indigo-200/90 shadow-card overflow-hidden">
+                    <div className="px-6 py-4 bg-gradient-to-r from-indigo-50/80 to-blue-50/50 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-white border border-indigo-100 text-indigo-600 shadow-xs flex items-center justify-center shrink-0">
+                          <FilePlus2 className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-[15px] font-bold text-indigo-950">
+                            Phiếu Đề xuất Khám chuyên sâu Tâm lý / Tâm thần
+                          </h2>
+                          <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                            Mã phiếu đề xuất:{" "}
+                            <span className="font-semibold text-slate-900">
+                              {transferRecord.recordCode}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPrintModalOpen(true)}
+                        className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
+                      >
+                        <Printer className="w-4 h-4" />
+                        <span>Xem / In Phiếu đề xuất</span>
+                      </button>
+                    </div>
+
+                    <div className="p-6 space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Cơ sở / Bệnh viện chuyên khoa gợi ý
+                          </p>
+                          <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5 leading-relaxed">
+                            <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
+                            <span>{transferRecord.targetHospital}</span>
+                          </p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Thời gian lập phiếu
+                          </p>
+                          <p className="text-sm font-semibold text-slate-900 tabular-nums leading-relaxed">
+                            {transferRecord.transferredAt
+                              ? new Date(transferRecord.transferredAt).toLocaleString("vi-VN")
+                              : "—"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Tình trạng tâm lý hiện tại
+                        </p>
+                        <p className="text-sm font-medium text-slate-900 leading-relaxed">
+                          {transferRecord.currentCondition || "—"}
+                        </p>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Lý do đề xuất khám chuyên sâu
+                        </p>
+                        <p className="text-sm font-medium text-slate-900 leading-relaxed">
+                          {transferRecord.transferReason || "—"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Form Phiếu Tư vấn Tâm lý */}
+                <GeneralCheckupForm
+                  formData={formData}
+                  onChange={handleFormChange}
+                  isReadOnly={isReadOnly}
+                  errors={errors}
+                />
+
+                {/* CỤM NÚT HÀNH ĐỘNG NGAY TRONG LUỒNG NHẬP LIỆU */}
+                {!isReadOnly && (
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                    {!hasTransferRecord && (
+                      <button
+                        type="button"
+                        onClick={handleOpenTransferModal}
+                        disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
+                        className="h-10 inline-flex items-center gap-1.5 px-3.5 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
+                      >
+                        <FilePlus2 className="w-4 h-4 text-indigo-600" />
+                        <span>Đề xuất khám chuyên sâu</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleSaveDraft}
+                      disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
+                      className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200/90 rounded-xl hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
+                    >
+                      <Save className="w-4 h-4 text-slate-500" />
+                      <span>{isSavingDraft ? "Đang lưu nháp..." : "Lưu nháp"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenCompleteModal}
+                      disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
+                      className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] disabled:opacity-50 rounded-xl transition-all duration-200 shadow-cta"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>{isCompleting ? "Đang hoàn tất..." : "Hoàn tất buổi tư vấn"}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

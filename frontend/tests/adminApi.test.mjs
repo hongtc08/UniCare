@@ -143,7 +143,7 @@ test("ExpertPreSessionBriefCard source satisfies Contract C+ and null-safe rules
     new URL("../src/components/mental-health/ExpertPreSessionBriefCard.jsx", import.meta.url),
     "utf8"
   );
-  assert.match(source, /AI Pre-session Brief — Tóm tắt trước buổi tư vấn/);
+  assert.match(source, /Tóm tắt AI trước buổi tư vấn/);
   assert.match(source, /Chỉ mang tính sàng lọc tham khảo, không thay thế chẩn đoán y khoa\./);
   assert.match(source, /riskFlags/);
   assert.match(source, /expertBrief/);

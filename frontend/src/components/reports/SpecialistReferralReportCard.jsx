@@ -74,7 +74,7 @@ export default function SpecialistReferralReportCard({ referrals = {} }) {
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-indigo-600 transition-all duration-300"
+                        className="h-full rounded-full bg-gradient-to-r from-indigo-300 via-violet-400 to-purple-400 transition-all duration-300"
                         style={{ width: `${row.percent}%` }}
                       />
                     </div>
@@ -103,6 +103,12 @@ export default function SpecialistReferralReportCard({ referrals = {} }) {
                   role="img"
                   aria-label="Biểu đồ cột số lượt đề xuất khám chuyên sâu theo tháng"
                 >
+                  <defs>
+                    <linearGradient id="referralBarGradient" x1="0" y1="1" x2="0" y2="0">
+                      <stop offset="0%" stopColor="#a5b4fc" />
+                      <stop offset="100%" stopColor="#a78bfa" />
+                    </linearGradient>
+                  </defs>
                   <line
                     x1="12"
                     y1={plotBottom}
@@ -127,8 +133,8 @@ export default function SpecialistReferralReportCard({ referrals = {} }) {
                           y={y}
                           width={barWidth}
                           height={barHeight}
-                          rx="4"
-                          fill="#4f46e5"
+                          rx="8"
+                          fill="url(#referralBarGradient)"
                         />
                         <text
                           x={cx}

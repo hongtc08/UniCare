@@ -92,6 +92,25 @@ export const notificationApi = {
     return unwrap(response);
   },
 
+  async approveHandbook(id) {
+    const response = await axiosClient.patch(
+      `/admin/handbooks/${encodeURIComponent(id)}/approve`
+    );
+    return unwrap(response);
+  },
+
+  async rejectHandbook(id, rejectReason) {
+    const trimmed = (rejectReason || "").trim();
+    if (!trimmed) {
+      throw new Error("Vui lòng nhập lý do từ chối bài viết.");
+    }
+    const response = await axiosClient.patch(
+      `/admin/handbooks/${encodeURIComponent(id)}/reject`,
+      { rejectReason: trimmed }
+    );
+    return unwrap(response);
+  },
+
   async deleteHandbook(id) {
     const response = await axiosClient.delete(`/admin/handbooks/${encodeURIComponent(id)}`);
     return unwrap(response);

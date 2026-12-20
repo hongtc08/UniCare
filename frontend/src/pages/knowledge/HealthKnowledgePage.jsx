@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { BookOpen, Check, Clock3, Heart, Leaf, Moon, Search, Wind, X } from "lucide-react";
+import { BookOpen, Check, CheckCircle2, Clock3, Heart, Leaf, Moon, Search, Wind, X } from "lucide-react";
 import { handbookApi } from "../../api/handbookApi";
+import { notificationApi } from "../../api/notificationApi";
+import { useAuth } from "../../hooks/useAuth";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { extractPlainExcerpt, parseMarkdownToBlocks } from "../../utils/handbookImageHelper";
+import AdminHandbookApprovalPanel from "../../components/admin/AdminHandbookApprovalPanel";
 import "./HealthKnowledgePage.css";
 
 const topics = {
@@ -186,6 +189,12 @@ function ArticleSkeleton() {
 
 
 export default function HealthKnowledgePage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "BAN_QUAN_LY";
+  const [adminTab, setAdminTab] = useState("feed");
+  const [pendingCount, setPendingCount] = useState(0);
+  const [pendingRevision, setPendingRevision] = useState(0);
+
   const [draft, setDraft] = useState("");
   const [keyword, setKeyword] = useState("");
   const [topic, setTopic] = useState("");
@@ -199,6 +208,28 @@ export default function HealthKnowledgePage() {
   const { data, loading, error, reload } = useAppointmentQuery(request);
   const filtered = Boolean(keyword || topic);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    notificationApi
+      .getAdminHandbooks({ status: "PENDING" })
+      .then((list) => {
+        if (!active) return;
+        setPendingCount(Array.isArray(list) ? list.length : 0);
+      })
+      .catch(() => {
+        // Không ảnh hưởng luồng xem cẩm nang nếu API chưa sẵn sàng
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, pendingRevision]);
+
+  const handleApprovalChanged = useCallback(() => {
+    setPendingRevision((prev) => prev + 1);
+    reload();
+  }, [reload]);
+
   function clearSearch() {
     setDraft(""); setKeyword(""); search.current?.focus();
   }
@@ -209,13 +240,69 @@ export default function HealthKnowledgePage() {
   return <section className="handbook-page" aria-labelledby="handbook-title">
     <header className="handbook-heading">
       <div><h1 id="handbook-title">Cẩm nang tinh thần</h1><p>Hiểu cảm xúc của mình. Chăm sóc bản thân mỗi ngày.</p></div>
-      <form className="handbook-search" role="search" aria-label="Tìm trong cẩm nang" onSubmit={(event) => { event.preventDefault(); setKeyword(query); }}>
-        <Search size={18} aria-hidden="true" />
-        <input ref={search} type="search" aria-label="Tìm bài viết" placeholder="Tìm bài viết, chủ đề…" value={draft}
-          onChange={(event) => { setDraft(event.target.value); if (!event.target.value.trim()) setKeyword(""); }} />
-        {draft && <button type="button" aria-label="Xóa từ khóa" onClick={clearSearch}><X size={16} /></button>}
-      </form>
+      {(!isAdmin || adminTab === "feed") && (
+        <form className="handbook-search" role="search" aria-label="Tìm trong cẩm nang" onSubmit={(event) => { event.preventDefault(); setKeyword(query); }}>
+          <Search size={18} aria-hidden="true" />
+          <input ref={search} type="search" aria-label="Tìm bài viết" placeholder="Tìm bài viết, chủ đề…" value={draft}
+            onChange={(event) => { setDraft(event.target.value); if (!event.target.value.trim()) setKeyword(""); }} />
+          {draft && <button type="button" aria-label="Xóa từ khóa" onClick={clearSearch}><X size={16} /></button>}
+        </form>
+      )}
     </header>
+
+    {isAdmin && (
+      <div className="mb-4">
+        <div
+          className="inline-flex p-1 rounded-xl bg-white border border-slate-200/80 shadow-xs gap-1"
+          role="tablist"
+          aria-label="Chế độ xem và duyệt cẩm nang"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminTab === "feed"}
+            onClick={() => setAdminTab("feed")}
+            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-sm font-semibold transition-all ${
+              adminTab === "feed"
+                ? "bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Xem cẩm nang</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminTab === "approval"}
+            onClick={() => setAdminTab("approval")}
+            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-sm font-semibold transition-all ${
+              adminTab === "approval"
+                ? "bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Duyệt cẩm nang</span>
+            {pendingCount > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+                  adminTab === "approval"
+                    ? "bg-white/20 text-white"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {pendingCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+    )}
+
+    {isAdmin && adminTab === "approval" ? (
+      <AdminHandbookApprovalPanel onStatusChanged={handleApprovalChanged} />
+    ) : (
     <div className="handbook-layout">
       <aside className="handbook-sidebar">
         <h2>Khám phá chủ đề</h2>
@@ -247,5 +334,6 @@ export default function HealthKnowledgePage() {
           </li>)}</ul>}
       </div>
     </div>
+    )}
   </section>;
 }

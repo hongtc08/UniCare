@@ -10,6 +10,8 @@ export default function AppointmentPerformanceReportCard({ performance = {} }) {
   const center = 72;
   const strokeWidth = 18;
   const { total, circumference, segments } = buildDonutSegments(performance, radius);
+  const activeSegmentCount = segments.filter((s) => s.length > 0).length;
+  const segmentGap = activeSegmentCount > 1 ? 3 : 0;
   const noShowSegment = segments.find((s) => s.key === "noShow");
   const noShowRate = noShowSegment?.rate ?? 0;
 
@@ -106,8 +108,10 @@ export default function AppointmentPerformanceReportCard({ performance = {} }) {
                 strokeWidth={strokeWidth}
               />
               <g transform={`rotate(-90 ${center} ${center})`}>
-                {segments.map((seg) =>
-                  seg.length > 0 ? (
+                {segments.map((seg) => {
+                  if (!(seg.length > 0)) return null;
+                  const visibleLength = Math.max(1, seg.length - segmentGap);
+                  return (
                     <circle
                       key={seg.key}
                       cx={center}
@@ -116,11 +120,11 @@ export default function AppointmentPerformanceReportCard({ performance = {} }) {
                       fill="none"
                       stroke={seg.color}
                       strokeWidth={strokeWidth}
-                      strokeDasharray={`${seg.length} ${circumference}`}
-                      strokeDashoffset={seg.offset}
+                      strokeDasharray={`${visibleLength} ${circumference - visibleLength}`}
+                      strokeDashoffset={seg.offset - segmentGap / 2}
                     />
-                  ) : null
-                )}
+                  );
+                })}
               </g>
               <text
                 x={center}
@@ -161,11 +165,11 @@ export default function AppointmentPerformanceReportCard({ performance = {} }) {
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-bold text-slate-900">
+                  <span className="font-bold text-slate-900 tabular-nums">
                     {seg.count.toLocaleString("vi-VN")}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${seg.badgeClass}`}
+                    className={`min-w-[58px] text-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums border ${seg.badgeClass}`}
                   >
                     {seg.rate.toLocaleString("vi-VN")}%
                   </span>
