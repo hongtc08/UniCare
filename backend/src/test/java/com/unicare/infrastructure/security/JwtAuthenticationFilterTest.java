@@ -165,4 +165,19 @@ class JwtAuthenticationFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(filterChain).doFilter(request, response);
     }
+
+    @Test
+    @DisplayName("CustomUserDetailsService tải tài khoản qua findAuthUserByUsername")
+    void customUserDetailsService_LoadsAuthUser() {
+        com.unicare.domain.repository.UserRepository repo =
+                org.mockito.Mockito.mock(com.unicare.domain.repository.UserRepository.class);
+        CustomUserDetailsService service = new CustomUserDetailsService(repo);
+        User authUser = new User(1L, "sv01", "pwd", "Sinh Viên", Role.SINH_VIEN, UserStatus.ACTIVE);
+        when(repo.findAuthUserByUsername("sv01")).thenReturn(java.util.Optional.of(authUser));
+        when(repo.findAuthUserByUsername("missing")).thenReturn(java.util.Optional.empty());
+
+        assertThat(service.loadUserByUsername("sv01").getUsername()).isEqualTo("sv01");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.loadUserByUsername("missing"))
+                .isInstanceOf(org.springframework.security.core.userdetails.UsernameNotFoundException.class);
+    }
 }

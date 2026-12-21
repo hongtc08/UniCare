@@ -1,6 +1,7 @@
 package com.unicare.domain.repository;
 
 import com.unicare.domain.entity.Appointment;
+import com.unicare.domain.enums.ServiceType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface AppointmentRepository extends JpaRepository<Appointment, Long>, AppointmentRepositoryCustom {
+public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
     @Query("SELECT a FROM Appointment a " +
            "JOIN FETCH a.shift s " +
@@ -63,6 +64,53 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
            "WHERE st.id = :staffId " +
            "ORDER BY s.shiftDate ASC, s.startTime ASC, a.id ASC")
     List<Appointment> findByStaffIdWithDetails(@Param("staffId") Long staffId);
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.shift s " +
+           "JOIN FETCH s.staff st " +
+           "JOIN FETCH st.user u " +
+           "JOIN FETCH a.student std " +
+           "JOIN FETCH std.user su " +
+           "LEFT JOIN FETCH std.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
+           "WHERE st.id = :staffId " +
+           "AND (CAST(:date AS date) IS NULL OR s.shiftDate = :date) " +
+           "AND (:serviceType IS NULL OR s.shiftType = :serviceType) " +
+           "AND (:status = '' OR UPPER(a.status) = UPPER(:status)) " +
+           "ORDER BY s.shiftDate ASC, s.startTime ASC, a.id ASC")
+    List<Appointment> searchByStaffIdWithDetails(
+            @Param("staffId") Long staffId,
+            @Param("date") LocalDate date,
+            @Param("serviceType") ServiceType serviceType,
+            @Param("status") String status
+    );
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.shift s " +
+           "JOIN FETCH s.staff st " +
+           "JOIN FETCH st.user u " +
+           "JOIN FETCH a.student std " +
+           "JOIN FETCH std.user su " +
+           "LEFT JOIN FETCH std.academicClass ac " +
+           "LEFT JOIN FETCH ac.faculty f " +
+           "WHERE (:keyword = '' OR " +
+           "LOWER(a.appointmentCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+           "LOWER(std.studentCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+           "LOWER(su.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "AND (CAST(:doctorId AS long) IS NULL OR st.id = :doctorId) " +
+           "AND (CAST(:facultyId AS integer) IS NULL OR f.id = :facultyId) " +
+           "AND (CAST(:date AS date) IS NULL OR s.shiftDate = :date) " +
+           "AND (CAST(:startTime AS time) IS NULL OR s.startTime = :startTime) " +
+           "AND (:status = '' OR UPPER(a.status) = UPPER(:status)) " +
+           "ORDER BY s.shiftDate DESC, s.startTime ASC, a.id DESC")
+    List<Appointment> searchForAdminWithDetails(
+            @Param("keyword") String keyword,
+            @Param("doctorId") Long doctorId,
+            @Param("facultyId") Integer facultyId,
+            @Param("date") LocalDate date,
+            @Param("startTime") LocalTime startTime,
+            @Param("status") String status
+    );
 
     @Query("SELECT a FROM Appointment a " +
            "JOIN FETCH a.shift s " +
