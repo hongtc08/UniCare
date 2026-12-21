@@ -102,7 +102,7 @@ public class CounselingResultServiceImpl implements CounselingResultService {
         String note = request != null ? trimToNull(request.getCtsvNote()) : null;
         checkup.markCtsvVerified(manager, note, OffsetDateTime.now(clock));
         MedicalCheckup saved = medicalCheckupRepository.save(checkup);
-        return CounselingResultResponse.fromEntity(saved != null ? saved : checkup);
+        return CounselingResultResponse.fromEntity(saved);
     }
 
     private User authorizeManager(String currentUsername) {

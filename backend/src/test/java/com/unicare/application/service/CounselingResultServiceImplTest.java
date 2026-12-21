@@ -254,7 +254,7 @@ class CounselingResultServiceImplTest {
                 .isInstanceOf(BadRequestException.class);
 
         when(medicalCheckupRepository.findByIdForCtsvWithDetails(104L)).thenReturn(Optional.of(noPriorityCompleted));
-        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenReturn(null);
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> inv.getArgument(0));
         CounselingResultResponse blankNoteVerified = nullClockSvc.verifyCounselingResult(
                 104L, VerifyCounselingResultRequest.builder().ctsvNote("   ").build(), "ctsv01");
         assertThat(blankNoteVerified.isCtsvVerified()).isTrue();
