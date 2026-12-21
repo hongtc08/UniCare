@@ -63,17 +63,16 @@ public class CounselingResultServiceImpl implements CounselingResultService {
     ) {
         authorizeManager(currentUsername);
         String normalizedPriority = normalizePriorityFilter(priorityLevel);
+        String priorityParam = normalizedPriority != null ? normalizedPriority : "";
 
-        List<MedicalCheckup> completedList = medicalCheckupRepository.findAllCompletedForCtsvWithDetails();
+        List<MedicalCheckup> completedList = medicalCheckupRepository.searchCompletedForCtsvWithDetails(
+                verified, priorityParam
+        );
         if (completedList == null || completedList.isEmpty()) {
             return Collections.emptyList();
         }
 
         return completedList.stream()
-                .filter(mc -> verified == null || mc.isCtsvVerified() == verified)
-                .filter(mc -> normalizedPriority == null
-                        || (mc.getPriorityLevel() != null
-                        && normalizedPriority.equalsIgnoreCase(mc.getPriorityLevel().trim())))
                 .map(CounselingResultResponse::fromEntity)
                 .toList();
     }

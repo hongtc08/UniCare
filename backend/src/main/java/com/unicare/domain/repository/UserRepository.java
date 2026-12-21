@@ -17,6 +17,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByUsername(String username);
 
+    @Query("SELECT new com.unicare.domain.entity.User(u.id, u.username, u.password, u.fullName, u.role, u.status) " +
+           "FROM User u WHERE u.username = :username")
+    Optional<User> findAuthUserByUsername(@Param("username") String username);
+
     boolean existsByUsername(String username);
 
     boolean existsByUsernameIgnoreCase(String username);

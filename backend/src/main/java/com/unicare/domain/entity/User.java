@@ -67,6 +67,19 @@ public class User {
         this.createdAt = OffsetDateTime.now();
     }
 
+    /**
+     * Constructor tối giản phục vụ JPQL projection cho bước xác thực JWT/Security,
+     * tránh load Entity quản lý kèm các quan hệ @OneToOne không cần thiết.
+     */
+    public User(Long id, String username, String password, String fullName, Role role, UserStatus status) {
+        this.id = id;
+        this.username = username;
+        this.password = password;
+        this.fullName = fullName;
+        this.role = role != null ? role : Role.SINH_VIEN;
+        this.status = status != null ? status : UserStatus.ACTIVE;
+    }
+
     @PrePersist
     public void prePersist() {
         if (this.createdAt == null) {

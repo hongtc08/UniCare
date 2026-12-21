@@ -124,18 +124,13 @@ public class ShiftServiceImpl implements ShiftService {
         }
 
         String cleanRoom = (room != null && !room.trim().isEmpty() && !"ALL".equalsIgnoreCase(room.trim()))
-                ? room.trim().toLowerCase(Locale.ROOT)
-                : null;
+                ? room.trim()
+                : "";
 
-        List<Shift> shifts = shiftRepository.findAllWithDoctor();
+        List<Shift> shifts = shiftRepository.searchShiftsWithDoctor(
+                date, fromDate, toDate, doctorId, serviceType, status, cleanRoom
+        );
         return shifts.stream()
-                .filter(s -> date == null || date.equals(s.getShiftDate()))
-                .filter(s -> fromDate == null || !s.getShiftDate().isBefore(fromDate))
-                .filter(s -> toDate == null || !s.getShiftDate().isAfter(toDate))
-                .filter(s -> doctorId == null || (s.getStaff() != null && doctorId.equals(s.getStaff().getId())))
-                .filter(s -> serviceType == null || serviceType == s.getShiftType())
-                .filter(s -> status == null || status == s.getStatus())
-                .filter(s -> cleanRoom == null || (s.getRoom() != null && s.getRoom().toLowerCase(Locale.ROOT).contains(cleanRoom)))
                 .map(ShiftResponse::fromEntity)
                 .filter(s -> facilityId == null || facilityId.equals(s.getFacilityId()))
                 .collect(Collectors.toList());

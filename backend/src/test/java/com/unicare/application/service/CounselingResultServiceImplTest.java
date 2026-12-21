@@ -140,8 +140,10 @@ class CounselingResultServiceImplTest {
     @DisplayName("GET counseling-results: Lọc theo verified và priorityLevel đúng, không lộ triệu chứng/chẩn đoán")
     void getCompletedCounselingResults_FiltersAndMasksClinicalDetails() {
         when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
-        when(medicalCheckupRepository.findAllCompletedForCtsvWithDetails())
-                .thenReturn(List.of(unverifiedHigh, verifiedLow));
+        when(medicalCheckupRepository.searchCompletedForCtsvWithDetails(false, "HIGH"))
+                .thenReturn(List.of(unverifiedHigh));
+        when(medicalCheckupRepository.searchCompletedForCtsvWithDetails(true, ""))
+                .thenReturn(List.of(verifiedLow));
 
         List<CounselingResultResponse> unverifiedList =
                 service.getCompletedCounselingResults("ctsv01", false, "high");
@@ -228,10 +230,10 @@ class CounselingResultServiceImplTest {
 
         when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
 
-        when(medicalCheckupRepository.findAllCompletedForCtsvWithDetails()).thenReturn(null);
+        when(medicalCheckupRepository.searchCompletedForCtsvWithDetails(null, "")).thenReturn(null);
         assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, null)).isEmpty();
 
-        when(medicalCheckupRepository.findAllCompletedForCtsvWithDetails()).thenReturn(Collections.emptyList());
+        when(medicalCheckupRepository.searchCompletedForCtsvWithDetails(null, "")).thenReturn(Collections.emptyList());
         assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, "   ")).isEmpty();
 
         MedicalCheckup noPriorityCompleted = MedicalCheckup.builder()
@@ -240,7 +242,9 @@ class CounselingResultServiceImplTest {
                 .priorityLevel(null)
                 .status("COMPLETED")
                 .build();
-        when(medicalCheckupRepository.findAllCompletedForCtsvWithDetails())
+        when(medicalCheckupRepository.searchCompletedForCtsvWithDetails(null, "HIGH"))
+                .thenReturn(List.of(unverifiedHigh));
+        when(medicalCheckupRepository.searchCompletedForCtsvWithDetails(null, ""))
                 .thenReturn(List.of(unverifiedHigh, noPriorityCompleted));
         assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, "HIGH")).hasSize(1);
         assertThat(nullClockSvc.getCompletedCounselingResults("ctsv01", null, "ALL")).hasSize(2);

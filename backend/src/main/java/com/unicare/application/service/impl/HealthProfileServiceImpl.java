@@ -138,9 +138,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
         Long studentId = targetStudent.getId();
 
-        Student student = studentRepository.findByIdWithDetails(studentId)
-                .or(() -> studentRepository.findById(studentId))
-                .orElse(null);
+        Student student = studentRepository.findByIdWithDetails(studentId).orElse(null);
 
         StudentPersonalInfoResponse studentInfo = StudentPersonalInfoResponse.fromEntities(targetStudent, student);
 
@@ -150,7 +148,6 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
         HealthInsuranceResponse healthInsurance = healthInsuranceRepository != null
                 ? healthInsuranceRepository.findByStudentIdWithDetails(studentId)
-                        .or(() -> healthInsuranceRepository.findByStudentId(studentId))
                         .map(HealthInsuranceResponse::fromEntity)
                         .orElse(null)
                 : null;

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, Long> {
+public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, Long>, MedicalCheckupRepositoryCustom {
 
     @Query("SELECT DISTINCT mc FROM MedicalCheckup mc " +
            "LEFT JOIN FETCH mc.student s " +
@@ -67,6 +67,7 @@ public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, 
            "LEFT JOIN FETCH mc.staff st " +
            "LEFT JOIN FETCH st.user tu " +
            "LEFT JOIN FETCH mc.appointment a " +
+           "LEFT JOIN FETCH mc.transferRecord tr " +
            "WHERE mc.student.id = :studentId " +
            "ORDER BY mc.createdAt DESC")
     List<MedicalCheckup> findByStudentIdWithDetailsOrderByCreatedAtDesc(@Param("studentId") Long studentId);
@@ -81,6 +82,7 @@ public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, 
            "LEFT JOIN FETCH mc.appointment a " +
            "LEFT JOIN FETCH a.shift sh " +
            "LEFT JOIN FETCH mc.ctsvVerifiedBy vb " +
+           "LEFT JOIN FETCH mc.transferRecord tr " +
            "WHERE UPPER(mc.status) = 'COMPLETED' " +
            "ORDER BY mc.completedAt DESC, mc.createdAt DESC, mc.id DESC")
     List<MedicalCheckup> findAllCompletedForCtsvWithDetails();
@@ -95,6 +97,7 @@ public interface MedicalCheckupRepository extends JpaRepository<MedicalCheckup, 
            "LEFT JOIN FETCH mc.appointment a " +
            "LEFT JOIN FETCH a.shift sh " +
            "LEFT JOIN FETCH mc.ctsvVerifiedBy vb " +
+           "LEFT JOIN FETCH mc.transferRecord tr " +
            "WHERE mc.id = :id")
     Optional<MedicalCheckup> findByIdForCtsvWithDetails(@Param("id") Long id);
 }
