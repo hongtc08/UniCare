@@ -22,6 +22,45 @@ import {
   NOTIFICATION_FILTER_TYPES,
 } from "../../utils/notificationVisual";
 
+const BROADCAST_TYPES = new Set([
+  "BROADCAST",
+  "MEDICAL_NOTICE",
+  "BLOOD_DONATION",
+  "EPIDEMIC_ALERT",
+  "CAMPUS_CHECKUP",
+  "HEALTH_CHECKUP",
+  "VACCINATION",
+  "HEALTH_INSURANCE",
+  "GENERAL",
+  "SYSTEM",
+]);
+
+function getAllowedFilterKeys(role) {
+  if (role === "SINH_VIEN") {
+    return ["APPOINTMENT_REMINDER", "BROADCAST", "COUNSELING_RESULT"];
+  }
+  if (role === "NHAN_VIEN_Y_TE") {
+    return ["APPOINTMENT_REMINDER", "BROADCAST", "HANDBOOK_REVIEW"];
+  }
+  return ["APPOINTMENT_REMINDER", "BROADCAST", "COUNSELING_RESULT", "HANDBOOK_REVIEW"];
+}
+
+function matchesNotificationTypeFilter(item, selectedType) {
+  if (!selectedType) return true;
+  const rawType = String(item?.type || "").trim().toUpperCase();
+  const rawTopic = String(item?.topic || "").trim().toUpperCase();
+  const visual = getNotificationVisual(item);
+
+  if (selectedType === "BROADCAST") {
+    return (
+      BROADCAST_TYPES.has(rawType) ||
+      BROADCAST_TYPES.has(rawTopic) ||
+      visual.category === "BROADCAST"
+    );
+  }
+  return rawType === selectedType || visual.category === selectedType;
+}
+
 export default function NotificationsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -35,11 +74,14 @@ export default function NotificationsPage() {
   const saving = useRef(false);
 
   const request = useCallback(
-    (signal) => notificationApi.getNotifications({ type }, signal),
-    [type]
+    (signal) => notificationApi.getNotifications({}, signal),
+    []
   );
   const { data, loading, error, reload } = useAppointmentQuery(request);
-  const allItems = data.items || [];
+  const allowedFilterKeys = getAllowedFilterKeys(user?.role);
+  const allItems = (data.items || []).filter((item) =>
+    matchesNotificationTypeFilter(item, type)
+  );
   const unread = allItems.filter((item) => !item.isRead);
   const read = allItems.filter((item) => item.isRead);
   const filters = [
@@ -147,9 +189,9 @@ export default function NotificationsPage() {
           className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
         >
           <option value="">Loại thông báo: Tất cả</option>
-          {Object.entries(NOTIFICATION_FILTER_TYPES).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
+          {allowedFilterKeys.map((key) => (
+            <option key={key} value={key}>
+              {NOTIFICATION_FILTER_TYPES[key]}
             </option>
           ))}
         </select>

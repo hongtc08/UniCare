@@ -43,6 +43,23 @@ const PRIORITY_META = {
   },
 };
 
+const QUICK_NOTE_CHIPS = [
+  "Đã tiếp nhận & lưu hồ sơ",
+  "Đã liên hệ cố vấn học tập",
+  "Đang phối hợp hỗ trợ sinh viên",
+];
+
+function getSuggestionBoxClass(priorityLevel) {
+  const key = String(priorityLevel || "").trim().toUpperCase();
+  if (key === "CRITICAL") {
+    return "bg-rose-50/75 border-rose-100 border-l-4 border-l-rose-500";
+  }
+  if (key === "HIGH") {
+    return "bg-amber-50/75 border-amber-100 border-l-4 border-l-amber-500";
+  }
+  return "bg-blue-50/70 border-blue-100 border-l-4 border-l-blue-500";
+}
+
 function formatDateTime(value) {
   if (!value) return "—";
   const d = new Date(value);
@@ -422,19 +439,19 @@ export default function AdminCounselingResultsPage() {
             }}
           >
             <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-lg w-full overflow-hidden flex flex-col">
-              <div className="px-6 py-4 bg-gradient-to-r from-sky-50 via-blue-50/90 to-indigo-50/80 border-b border-blue-200/80 flex items-center justify-between gap-3">
+              <div className="px-6 py-4 bg-gradient-to-r from-emerald-50 via-teal-50/80 to-green-50 border-b border-emerald-200/80 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-white border border-blue-200/80 text-blue-600 shadow-xs flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200/80 text-emerald-600 shadow-xs flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
                     <h3
                       id="verify-counseling-title"
-                      className="text-base font-bold text-slate-900"
+                      className="text-base font-bold text-emerald-950"
                     >
                       Xác nhận tiếp nhận kết quả tư vấn
                     </h3>
-                    <p className="text-xs text-blue-700 mt-0.5 tabular-nums">
+                    <p className="text-xs text-emerald-700 mt-0.5 tabular-nums">
                       Mã lịch: {verifyTarget.appointmentCode || `#${verifyTarget.appointmentId || verifyTarget.id}`}
                     </p>
                   </div>
@@ -443,7 +460,7 @@ export default function AdminCounselingResultsPage() {
                   type="button"
                   onClick={() => setVerifyTarget(null)}
                   disabled={verifying}
-                  className="w-9 h-9 text-slate-500 hover:text-slate-800 hover:bg-blue-100/70 rounded-lg flex items-center justify-center shrink-0"
+                  className="w-9 h-9 text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100/70 rounded-lg flex items-center justify-center shrink-0"
                   aria-label="Đóng"
                 >
                   <X className="w-5 h-5" />
@@ -453,19 +470,23 @@ export default function AdminCounselingResultsPage() {
               <form onSubmit={handleConfirmVerify}>
                 <div className="p-6 space-y-4">
                   {/* Tóm tắt hành chính & đề xuất hỗ trợ (không có triệu chứng/chẩn đoán) */}
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5 text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-xs text-slate-500 block">Sinh viên</span>
-                        <strong className="text-slate-900">
-                          {verifyTarget.studentName || "Sinh viên"}
-                        </strong>{" "}
-                        <span className="font-mono text-xs text-slate-500 tabular-nums">
-                          ({verifyTarget.studentCode || "—"})
+                  <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
+                          Sinh viên
                         </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-[15px] font-bold text-slate-900">
+                            {verifyTarget.studentName || "Sinh viên"}
+                          </strong>
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-xs text-slate-500 tabular-nums">
+                            {verifyTarget.studentCode || "—"}
+                          </span>
+                        </div>
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${
                           getPriorityInfo(verifyTarget.priorityLevel).badgeClass
                         }`}
                       >
@@ -478,40 +499,66 @@ export default function AdminCounselingResultsPage() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 pt-1 border-t border-slate-200/70">
-                      <div>
-                        <span className="text-slate-400">Chuyên gia: </span>
-                        <strong className="text-slate-800">
+                    <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200/70">
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
+                          Chuyên gia phụ trách
+                        </span>
+                        <span className="text-sm font-medium text-slate-800 block truncate">
                           {verifyTarget.doctorName || "Chuyên gia tâm lý"}
-                        </strong>
+                        </span>
                       </div>
-                      <div className="tabular-nums">
-                        <span className="text-slate-400">Hoàn tất: </span>
-                        <strong className="text-slate-800">
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
+                          Hoàn tất lúc
+                        </span>
+                        <span className="text-sm font-medium text-slate-800 block tabular-nums">
                           {formatDateTime(verifyTarget.completedAt || verifyTarget.updatedAt)}
-                        </strong>
+                        </span>
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-200/70">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">
+                    <div className="pt-3 border-t border-slate-200/70 space-y-1.5">
+                      <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
                         Đề xuất hỗ trợ từ nhà trường
                       </span>
-                      <p className="text-sm text-slate-800 leading-relaxed">
-                        {verifyTarget.schoolSupportSuggestion?.trim() ||
-                          "Không có đề xuất hỗ trợ đặc biệt."}
-                      </p>
+                      {verifyTarget.schoolSupportSuggestion?.trim() ? (
+                        <div
+                          className={`border rounded-xl p-3 text-sm text-slate-800 leading-relaxed ${getSuggestionBoxClass(
+                            verifyTarget.priorityLevel
+                          )}`}
+                        >
+                          {verifyTarget.schoolSupportSuggestion.trim()}
+                        </div>
+                      ) : (
+                        <p className="text-sm italic text-slate-400">
+                          Không có đề xuất hỗ trợ đặc biệt.
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {/* Ghi chú tiếp nhận của CTSV */}
-                  <div className="space-y-1.5">
+                  {/* Ghi chú tiếp nhận của CTSV + Quick-fill chips */}
+                  <div>
                     <label
                       htmlFor="ctsv-verify-note"
-                      className="block text-xs font-semibold uppercase tracking-wider text-slate-700"
+                      className="block text-sm font-semibold text-slate-800 mb-2"
                     >
-                      Ghi chú tiếp nhận của Phòng CTSV (tùy chọn)
+                      Ghi chú tiếp nhận{" "}
+                      <span className="font-normal text-slate-400">(tùy chọn)</span>
                     </label>
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {QUICK_NOTE_CHIPS.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setCtsvNote(chip)}
+                          className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
                     <textarea
                       id="ctsv-verify-note"
                       rows={3}
@@ -519,7 +566,7 @@ export default function AdminCounselingResultsPage() {
                       value={ctsvNote}
                       onChange={(e) => setCtsvNote(e.target.value)}
                       placeholder="VD: Đã liên hệ cố vấn học tập hỗ trợ gia hạn lịch thi, tiếp tục theo dõi..."
-                      className="w-full p-3.5 text-sm border border-slate-300 rounded-xl leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                      className="w-full p-3.5 text-sm border border-slate-200 rounded-xl leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500"
                     />
                   </div>
                 </div>
