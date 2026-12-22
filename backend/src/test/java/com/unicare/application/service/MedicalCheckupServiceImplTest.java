@@ -813,4 +813,81 @@ class MedicalCheckupServiceImplTest {
 
         verify(notificationDispatchService, times(1)).notifyCounselingCompleted(draftCheckup);
     }
+
+    @Test
+    @DisplayName("createCheckup, updateCheckup và createTransferRecord chỉ gửi notifyCounselingCompleted khi COMPLETED")
+    void createUpdateAndTransfer_TriggerCounselingCompletedNotificationOnlyWhenCompleted() {
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+        when(appointmentRepository.findByIdWithDetails(100L)).thenReturn(Optional.of(confirmedAppointment));
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(100L)).thenReturn(Optional.empty());
+        when(medicalCheckupRepository.existsByCheckupCode(anyString())).thenReturn(false);
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 1. createCheckup DRAFT -> không gửi thông báo
+        CreateMedicalCheckupRequest createDraftReq = CreateMedicalCheckupRequest.builder()
+                .appointmentId(100L)
+                .symptoms("Lo âu nhẹ")
+                .status("DRAFT")
+                .build();
+        medicalCheckupService.createCheckup(createDraftReq, "cg001");
+        verify(notificationDispatchService, never()).notifyCounselingCompleted(any());
+
+        // 2. createCheckup COMPLETED -> gửi thông báo 1 lần
+        CreateMedicalCheckupRequest createCompletedReq = CreateMedicalCheckupRequest.builder()
+                .appointmentId(100L)
+                .symptoms("Lo âu kéo dài")
+                .diagnosisNotes("Cần theo dõi định kỳ")
+                .treatmentSuggestions("Thực hành thở 4-7-8")
+                .priorityLevel("MEDIUM")
+                .schoolSupportSuggestion("Theo dõi học vụ")
+                .status("COMPLETED")
+                .build();
+        medicalCheckupService.createCheckup(createCompletedReq, "cg001");
+        verify(notificationDispatchService, times(1)).notifyCounselingCompleted(any(MedicalCheckup.class));
+
+        // 3. updateCheckup DRAFT -> không tăng số lần gọi
+        when(medicalCheckupRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(draftCheckup));
+        UpdateMedicalCheckupRequest updateDraftReq = UpdateMedicalCheckupRequest.builder()
+                .symptoms("Cập nhật nháp")
+                .status("DRAFT")
+                .build();
+        medicalCheckupService.updateCheckup(1L, updateDraftReq, "cg001");
+        verify(notificationDispatchService, times(1)).notifyCounselingCompleted(any(MedicalCheckup.class));
+
+        // 4. updateCheckup COMPLETED -> tăng lên 2 lần
+        UpdateMedicalCheckupRequest updateCompletedReq = UpdateMedicalCheckupRequest.builder()
+                .symptoms("Mất ngủ, căng thẳng")
+                .diagnosisNotes("Căng thẳng mức độ vừa")
+                .treatmentSuggestions("Nghỉ ngơi, tái khám sau 2 tuần")
+                .priorityLevel("HIGH")
+                .status("COMPLETED")
+                .build();
+        medicalCheckupService.updateCheckup(1L, updateCompletedReq, "cg001");
+        verify(notificationDispatchService, times(2)).notifyCounselingCompleted(any(MedicalCheckup.class));
+
+        // 5. createTransferRecord (tự động chuyển sang COMPLETED) -> tăng lên 3 lần
+        MedicalCheckup transferDraft = MedicalCheckup.builder()
+                .id(77L)
+                .checkupCode("PK2612200077")
+                .student(student)
+                .staff(counselorStaff)
+                .appointment(confirmedAppointment)
+                .checkupType("PSYCHOLOGICAL")
+                .status("DRAFT")
+                .build();
+        when(medicalCheckupRepository.findByIdWithDetails(77L)).thenReturn(Optional.of(transferDraft));
+        when(transferRecordRepository.existsByMedicalCheckupId(77L)).thenReturn(false);
+        when(transferRecordRepository.existsByRecordCode(anyString())).thenReturn(false);
+        when(transferRecordRepository.save(any(TransferRecord.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CreateTransferRecordRequest transferReq = new CreateTransferRecordRequest(
+                "Bệnh viện Tâm thần TP.HCM",
+                "Cần đánh giá chuyên sâu",
+                "Lo âu mức nặng kéo dài",
+                null
+        );
+        medicalCheckupService.createTransferRecord(77L, transferReq, "cg001");
+        verify(notificationDispatchService, times(3)).notifyCounselingCompleted(any(MedicalCheckup.class));
+        verify(notificationDispatchService, times(1)).notifyCounselingCompleted(transferDraft);
+    }
 }

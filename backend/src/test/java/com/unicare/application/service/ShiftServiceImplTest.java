@@ -91,7 +91,21 @@ class ShiftServiceImplTest {
     @Test
     @DisplayName("Lấy danh sách ca tư vấn và lọc theo các tiêu chí (bao gồm room) thành công")
     void getShifts_Success_WithFilters() {
-        when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift));
+        when(shiftRepository.searchShiftsWithDoctor(null, null, null, null, null, null, ""))
+                .thenReturn(List.of(sampleShift));
+        when(shiftRepository.searchShiftsWithDoctor(
+                sampleDate, sampleDate.minusDays(1), sampleDate.plusDays(1),
+                10L, ServiceType.TU_VAN_TAM_LY, ShiftStatus.OPEN, "P.102"))
+                .thenReturn(List.of(sampleShift));
+        when(shiftRepository.searchShiftsWithDoctor(
+                sampleDate, null, null, 10L, ServiceType.TU_VAN_TAM_LY, null, "P.999"))
+                .thenReturn(List.of());
+        when(shiftRepository.searchShiftsWithDoctor(
+                sampleDate, null, null, 10L, ServiceType.TU_VAN_TAM_LY, null, ""))
+                .thenReturn(List.of(sampleShift));
+        when(shiftRepository.searchShiftsWithDoctor(
+                sampleDate.plusDays(5), null, null, 99L, ServiceType.KHAM_DA_KHOA, ShiftStatus.ENDED, ""))
+                .thenReturn(List.of());
 
         List<ShiftResponse> all = shiftService.getShifts(null, null, null, null, null, null, null);
         assertThat(all).hasSize(1);
@@ -134,14 +148,12 @@ class ShiftServiceImplTest {
         fullShift.setBookedSlots(1);
         fullShift.setStatus(ShiftStatus.OPEN);
 
-        Shift endedShift = new Shift(
-                sampleStaff, sampleDate, LocalTime.of(14, 0), LocalTime.of(14, 30), ServiceType.TU_VAN_TAM_LY, "P.102", 1
-        );
-        endedShift.setId(102L);
-        endedShift.setBookedSlots(0);
-        endedShift.setStatus(ShiftStatus.ENDED);
-
-        when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift, fullShift, endedShift));
+        when(shiftRepository.searchShiftsWithDoctor(
+                sampleDate, null, null, null, ServiceType.TU_VAN_TAM_LY, ShiftStatus.OPEN, ""))
+                .thenReturn(List.of(sampleShift, fullShift));
+        when(shiftRepository.searchShiftsWithDoctor(
+                sampleDate, null, null, 10L, ServiceType.TU_VAN_TAM_LY, ShiftStatus.OPEN, "P.102"))
+                .thenReturn(List.of(sampleShift, fullShift));
 
         List<ShiftResponse> available = shiftService.getAvailableShifts(sampleDate, ServiceType.TU_VAN_TAM_LY);
         assertThat(available).hasSize(1);
@@ -520,7 +532,10 @@ class ShiftServiceImplTest {
     @DisplayName("Kiểm tra quyền sở hữu ca tư vấn, xóa ca khám và lọc theo facilityId")
     void shiftOwnership_DeleteShift_And_Facilities() {
         assertThat(shiftService.getFacilities()).hasSize(1);
-        when(shiftRepository.findAllWithDoctor()).thenReturn(List.of(sampleShift));
+        when(shiftRepository.searchShiftsWithDoctor(null, null, null, null, null, null, ""))
+                .thenReturn(List.of(sampleShift));
+        when(shiftRepository.searchShiftsWithDoctor(null, null, null, null, null, ShiftStatus.OPEN, ""))
+                .thenReturn(List.of(sampleShift));
         assertThat(shiftService.getShifts(null, null, null, null, null, null, null, 1L)).hasSize(1);
         assertThat(shiftService.getShifts(null, null, null, null, null, null, null, 99L)).isEmpty();
         assertThat(shiftService.getAvailableShifts(null, null, null, null, null, null, 1L)).hasSize(1);

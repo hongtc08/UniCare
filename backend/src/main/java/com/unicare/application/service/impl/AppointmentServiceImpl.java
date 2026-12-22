@@ -369,14 +369,16 @@ public class AppointmentServiceImpl implements AppointmentService {
         String normalizedStatus = (status != null && !status.trim().isEmpty()
                 && !"ALL".equalsIgnoreCase(status.trim()))
                         ? status.trim()
-                        : null;
+                        : "";
 
-        List<Appointment> appointments = appointmentRepository.findByStaffIdWithDetails(currentUser.getId());
+        List<Appointment> appointments = appointmentRepository.searchByStaffIdWithDetails(
+                currentUser.getId(), date, serviceType, normalizedStatus
+        );
+        if (appointments == null || appointments.isEmpty()) {
+            return Collections.emptyList();
+        }
 
         List<AppointmentResponse> responses = appointments.stream()
-                .filter(a -> date == null || date.equals(a.getShift().getShiftDate()))
-                .filter(a -> serviceType == null || serviceType == a.getShift().getShiftType())
-                .filter(a -> normalizedStatus == null || normalizedStatus.equalsIgnoreCase(a.getStatus()))
                 .map(AppointmentResponse::fromEntity)
                 .toList();
         enrichWithLatestRiskFlags(responses);
@@ -425,27 +427,21 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
 
         String cleanKeyword = (keyword != null && !keyword.trim().isEmpty())
-                ? keyword.trim().toLowerCase(Locale.ROOT)
-                : null;
+                ? keyword.trim()
+                : "";
         String normalizedStatus = (status != null && !status.trim().isEmpty()
                 && !"ALL".equalsIgnoreCase(status.trim()))
                 ? status.trim()
-                : null;
+                : "";
 
-        List<Appointment> allAppointments = appointmentRepository.findAllWithDetailsForAdmin();
-        if (allAppointments == null || allAppointments.isEmpty()) {
+        List<Appointment> filteredAppointments = appointmentRepository.searchForAdminWithDetails(
+                cleanKeyword, doctorId, facultyId, date, startTime, normalizedStatus
+        );
+        if (filteredAppointments == null || filteredAppointments.isEmpty()) {
             return Collections.emptyList();
         }
 
-        List<AppointmentResponse> responses = allAppointments.stream()
-                .filter(a -> matchesAdminKeyword(a, cleanKeyword))
-                .filter(a -> doctorId == null || (a.getShift() != null
-                        && a.getShift().getStaff() != null
-                        && doctorId.equals(a.getShift().getStaff().getId())))
-                .filter(a -> facultyId == null || matchesFaculty(a, facultyId))
-                .filter(a -> date == null || (a.getShift() != null && date.equals(a.getShift().getShiftDate())))
-                .filter(a -> startTime == null || (a.getShift() != null && startTime.equals(a.getShift().getStartTime())))
-                .filter(a -> normalizedStatus == null || normalizedStatus.equalsIgnoreCase(a.getStatus()))
+        List<AppointmentResponse> responses = filteredAppointments.stream()
                 .map(AppointmentResponse::fromEntity)
                 .toList();
         enrichWithLatestRiskFlags(responses);
@@ -513,36 +509,6 @@ public class AppointmentServiceImpl implements AppointmentService {
         return Dass21Severity.fromLabelOrCode(rawLevel)
                 .map(Dass21Severity::isCounselingUrgent)
                 .orElse(false);
-    }
-
-    private boolean matchesAdminKeyword(Appointment appointment, String cleanKeyword) {
-        if (cleanKeyword == null) {
-            return true;
-        }
-        if (appointment.getAppointmentCode() != null
-                && appointment.getAppointmentCode().toLowerCase(Locale.ROOT).contains(cleanKeyword)) {
-            return true;
-        }
-        Student student = appointment.getStudent();
-        if (student == null) {
-            return false;
-        }
-        if (student.getStudentCode() != null
-                && student.getStudentCode().toLowerCase(Locale.ROOT).contains(cleanKeyword)) {
-            return true;
-        }
-        User studentUser = student.getUser();
-        return studentUser != null
-                && studentUser.getFullName() != null
-                && studentUser.getFullName().toLowerCase(Locale.ROOT).contains(cleanKeyword);
-    }
-
-    private boolean matchesFaculty(Appointment appointment, Integer facultyId) {
-        Student student = appointment.getStudent();
-        if (student == null || student.getAcademicClass() == null || student.getAcademicClass().getFaculty() == null) {
-            return false;
-        }
-        return facultyId.equals(student.getAcademicClass().getFaculty().getId());
     }
 
     private User resolveCurrentUser(String currentUsername) {

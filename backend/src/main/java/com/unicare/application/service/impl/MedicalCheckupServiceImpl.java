@@ -460,6 +460,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         }
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
+        notifyIfCompleted(savedCheckup);
         return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
     }
 

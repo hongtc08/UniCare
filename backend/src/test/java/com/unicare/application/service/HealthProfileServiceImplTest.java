@@ -620,10 +620,8 @@ class HealthProfileServiceImplTest {
         when(userRepository.findById(2L)).thenReturn(Optional.empty());
         when(userRepository.findByUsername("2")).thenReturn(Optional.of(studentUser));
         when(studentRepository.findByIdWithDetails(2L)).thenReturn(Optional.empty());
-        when(studentRepository.findById(2L)).thenReturn(Optional.of(studentEntity));
         when(healthRecordRepository.findByStudentId(2L)).thenReturn(Optional.empty());
         when(healthInsuranceRepository.findByStudentIdWithDetails(2L)).thenReturn(Optional.empty());
-        when(healthInsuranceRepository.findByStudentId(2L)).thenReturn(Optional.empty());
         when(medicalCheckupRepository.findByStudentIdWithDetailsOrderByCreatedAtDesc(2L)).thenReturn(List.of());
 
         StudentMedicalOverviewResponse overview = healthProfileService.getStudentMedicalOverview("NV001", 2L);
@@ -660,7 +658,6 @@ class HealthProfileServiceImplTest {
         when(userRepository.findById(2L)).thenReturn(Optional.of(studentUser));
         when(healthRecordRepository.findByStudentId(2L)).thenReturn(Optional.empty());
         when(healthInsuranceRepository.findByStudentIdWithDetails(2L)).thenReturn(Optional.empty());
-        when(healthInsuranceRepository.findByStudentId(2L)).thenReturn(Optional.empty());
         when(medicalCheckupRepository.findByStudentIdWithDetailsOrderByCreatedAtDesc(2L)).thenReturn(List.of());
 
         StudentMedicalOverviewResponse adminOverview = healthProfileService.getStudentMedicalOverview("admin", 2L);

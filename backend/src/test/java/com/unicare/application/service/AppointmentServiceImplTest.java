@@ -633,7 +633,12 @@ class AppointmentServiceImplTest {
     @DisplayName("Lấy danh sách lịch hẹn của Bác sĩ: lọc theo ngày, loại dịch vụ, trạng thái và trả về thông tin SV + triệu chứng")
     void getDoctorAppointments_Success_WithFilters() {
         when(userRepository.findByUsername("bs001")).thenReturn(Optional.of(doctorUser));
-        when(appointmentRepository.findByStaffIdWithDetails(20L)).thenReturn(List.of(appointment));
+        when(appointmentRepository.searchByStaffIdWithDetails(20L, null, null, ""))
+                .thenReturn(List.of(appointment));
+        when(appointmentRepository.searchByStaffIdWithDetails(20L, futureDate, ServiceType.KHAM_DA_KHOA, "CONFIRMED"))
+                .thenReturn(List.of(appointment));
+        when(appointmentRepository.searchByStaffIdWithDetails(20L, futureDate, null, ""))
+                .thenReturn(List.of(appointment));
 
         // Không truyền bộ lọc
         List<AppointmentResponse> all = appointmentService.getDoctorAppointments("bs001", null, null, null);
@@ -802,9 +807,9 @@ class AppointmentServiceImplTest {
         when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
 
         // Danh sách rỗng / null
-        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(null);
+        when(appointmentRepository.searchForAdminWithDetails("", null, null, null, null, "")).thenReturn(null);
         assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, null, null)).isEmpty();
-        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(List.of());
+        when(appointmentRepository.searchForAdminWithDetails("", null, null, null, null, "")).thenReturn(List.of());
         assertThat(appointmentService.getAdminAppointments("admin01", null, null, null, null, null, "ALL")).isEmpty();
 
         com.unicare.domain.entity.Faculty faculty = new com.unicare.domain.entity.Faculty(1, "CNPM", "Công nghệ Phần mềm");
@@ -813,15 +818,13 @@ class AppointmentServiceImplTest {
         );
         appointment.getStudent().setAcademicClass(academicClass);
 
-        Appointment incompleteAppt = Appointment.builder()
-                .id(2L)
-                .appointmentCode("LH2612990002")
-                .student(null)
-                .shift(null)
-                .status("NO_SHOW")
-                .build();
-
-        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(List.of(appointment, incompleteAppt));
+        when(appointmentRepository.searchForAdminWithDetails(
+                "LH26", currentShift.getStaff().getId(), 1, futureDate, currentShift.getStartTime(), "CONFIRMED"))
+                .thenReturn(List.of(appointment));
+        when(appointmentRepository.searchForAdminWithDetails("SV20260001", null, null, null, null, ""))
+                .thenReturn(List.of(appointment));
+        when(appointmentRepository.searchForAdminWithDetails(studentUser.getFullName(), null, null, null, null, ""))
+                .thenReturn(List.of(appointment));
 
         // 1. Lọc đầy đủ keyword (theo mã lịch, MSSV, họ tên), doctorId, facultyId, date, startTime, status
         List<AppointmentResponse> byCode = appointmentService.getAdminAppointments(
@@ -977,7 +980,7 @@ class AppointmentServiceImplTest {
                 .build();
 
         when(userRepository.findByUsername("bs001")).thenReturn(Optional.of(doctorUser));
-        when(appointmentRepository.findByStaffIdWithDetails(20L)).thenReturn(List.of(appointment, appt2));
+        when(appointmentRepository.searchByStaffIdWithDetails(20L, null, null, "")).thenReturn(List.of(appointment, appt2));
         when(dassRepo.findAllByStudentIdInWithAnalysisOrderByTestDateDesc(List.of(10L, 11L)))
                 .thenReturn(List.of(latestStudent1, olderStudent1));
 
@@ -1001,7 +1004,7 @@ class AppointmentServiceImplTest {
                 .aiAnalysis(null)
                 .build();
         when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
-        when(appointmentRepository.findAllWithDetailsForAdmin()).thenReturn(List.of(appt2));
+        when(appointmentRepository.searchForAdminWithDetails("", null, null, null, null, "")).thenReturn(List.of(appt2));
         when(dassRepo.findAllByStudentIdInWithAnalysisOrderByTestDateDesc(List.of(11L)))
                 .thenReturn(List.of(severeNoAi));
 
