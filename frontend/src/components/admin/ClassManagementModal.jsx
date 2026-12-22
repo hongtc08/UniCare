@@ -51,6 +51,18 @@ function ClassManagementModalContent({ onClose, onChanged }) {
   const [facultyFilter, setFacultyFilter] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  const defaultFacultyId = faculties[0]?.id ? String(faculties[0].id) : "";
+
+  const resetForm = useCallback(
+    (fallbackFacultyId) => {
+      setForm({
+        ...EMPTY_FORM,
+        facultyId: fallbackFacultyId ?? defaultFacultyId,
+      });
+    },
+    [defaultFacultyId]
+  );
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -61,8 +73,13 @@ function ClassManagementModalContent({ onClose, onChanged }) {
       ]);
       const clsList = unwrap(clsRes);
       const facList = unwrap(facRes);
+      const safeFaculties = Array.isArray(facList) ? facList : [];
       setClasses(Array.isArray(clsList) ? clsList : []);
-      setFaculties(Array.isArray(facList) ? facList : []);
+      setFaculties(safeFaculties);
+      if (safeFaculties[0]?.id) {
+        const firstId = String(safeFaculties[0].id);
+        setForm((prev) => (prev.facultyId ? prev : { ...prev, facultyId: firstId }));
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -77,8 +94,13 @@ function ClassManagementModalContent({ onClose, onChanged }) {
         if (!active) return;
         const clsList = unwrap(clsRes);
         const facList = unwrap(facRes);
+        const safeFaculties = Array.isArray(facList) ? facList : [];
         setClasses(Array.isArray(clsList) ? clsList : []);
-        setFaculties(Array.isArray(facList) ? facList : []);
+        setFaculties(safeFaculties);
+        if (safeFaculties[0]?.id) {
+          const firstId = String(safeFaculties[0].id);
+          setForm((prev) => (prev.facultyId ? prev : { ...prev, facultyId: firstId }));
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -120,15 +142,16 @@ function ClassManagementModalContent({ onClose, onChanged }) {
     setError("");
     setFeedback("");
 
+    const resolvedFacultyId = form.facultyId || defaultFacultyId;
     const payload = {
       classCode: form.classCode.trim(),
       className: form.className.trim(),
       academicYear: form.academicYear.trim(),
-      facultyId: form.facultyId ? Number(form.facultyId) : null,
+      facultyId: resolvedFacultyId ? Number(resolvedFacultyId) : null,
     };
 
     if (!payload.classCode || !payload.className || !payload.academicYear || !payload.facultyId) {
-      setError("Vui lòng điền đầy đủ Mã lớp, Tên lớp, Khóa học và Khoa đào tạo.");
+      setError("Vui lòng điền đầy đủ Mã lớp, Tên lớp, Niên khóa và Khoa đào tạo.");
       return;
     }
 
@@ -143,7 +166,7 @@ function ClassManagementModalContent({ onClose, onChanged }) {
         unwrap(await axiosClient.post("/classes", payload));
         setFeedback(`Đã thêm lớp học ${payload.classCode}.`);
       }
-      setForm(EMPTY_FORM);
+      resetForm();
       await loadData();
       onChanged?.();
     } catch (err) {
@@ -162,7 +185,7 @@ function ClassManagementModalContent({ onClose, onChanged }) {
       unwrap(await axiosClient.delete(`/classes/${encodeURIComponent(deleteTarget.id)}`));
       setFeedback(`Đã xóa lớp ${deleteTarget.classCode || deleteTarget.className}.`);
       setDeleteTarget(null);
-      if (form.id === deleteTarget.id) setForm(EMPTY_FORM);
+      if (form.id === deleteTarget.id) resetForm();
       await loadData();
       onChanged?.();
     } catch (err) {
@@ -243,7 +266,7 @@ function ClassManagementModalContent({ onClose, onChanged }) {
               {form.id && (
                 <button
                   type="button"
-                  onClick={() => setForm(EMPTY_FORM)}
+                  onClick={() => resetForm()}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-800"
                 >
                   Hủy sửa
@@ -251,8 +274,8 @@ function ClassManagementModalContent({ onClose, onChanged }) {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-3">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Mã lớp <span className="text-rose-500">*</span>
                 </label>
@@ -261,11 +284,11 @@ function ClassManagementModalContent({ onClose, onChanged }) {
                   maxLength={10}
                   value={form.classCode}
                   onChange={(e) => setForm((p) => ({ ...p, classCode: e.target.value }))}
-                  placeholder="VD: KHMT2024"
+                  placeholder="VD: KTPM2025.2"
                   className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-3">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Tên lớp <span className="text-rose-500">*</span>
                 </label>
@@ -274,33 +297,32 @@ function ClassManagementModalContent({ onClose, onChanged }) {
                   maxLength={50}
                   value={form.className}
                   onChange={(e) => setForm((p) => ({ ...p, className: e.target.value }))}
-                  placeholder="VD: Khoa học máy tính 2024"
+                  placeholder="VD: KTPM2025.2"
                   className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Khóa học <span className="text-rose-500">*</span>
+                  Niên khóa <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   maxLength={10}
                   value={form.academicYear}
                   onChange={(e) => setForm((p) => ({ ...p, academicYear: e.target.value }))}
-                  placeholder="VD: 2024-2028"
+                  placeholder="VD: 2025"
                   className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-4">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Khoa đào tạo <span className="text-rose-500">*</span>
                 </label>
                 <select
-                  value={form.facultyId}
+                  value={form.facultyId || defaultFacultyId}
                   onChange={(e) => setForm((p) => ({ ...p, facultyId: e.target.value }))}
                   className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 >
-                  <option value="">Chọn khoa…</option>
                   {faculties.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.facultyName || f.name || f.facultyCode}
@@ -339,7 +361,7 @@ function ClassManagementModalContent({ onClose, onChanged }) {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm mã lớp, tên lớp, khóa học…"
+                placeholder="Tìm mã lớp, tên lớp, niên khóa..."
                 className="w-full h-10 pl-9 pr-3 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
               />
             </div>
@@ -377,7 +399,7 @@ function ClassManagementModalContent({ onClose, onChanged }) {
                     <tr className="bg-[#F1F5F9] border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
                       <th className="px-4 py-3 whitespace-nowrap">Mã lớp</th>
                       <th className="px-4 py-3">Tên lớp</th>
-                      <th className="px-4 py-3 whitespace-nowrap">Khóa</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Niên khóa</th>
                       <th className="px-4 py-3">Khoa đào tạo</th>
                       <th className="px-4 py-3 text-right whitespace-nowrap">Thao tác</th>
                     </tr>

@@ -167,6 +167,7 @@ export function RecordForm({
   title,
   fields,
   initialValues,
+  validate,
   onSave,
   onClose,
   submitLabel = "Lưu thay đổi",
@@ -176,6 +177,7 @@ export function RecordForm({
   const [values, setValues] = useState(initialValues);
   const activeFields = typeof fields === "function" ? fields(values) : fields;
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
   async function submit(event) {
@@ -187,6 +189,15 @@ export function RecordForm({
         typeof value === "string" ? value.trim() : value,
       ]),
     );
+    if (typeof validate === "function") {
+      const nextFieldErrors = validate(cleaned, activeFields) || {};
+      if (Object.keys(nextFieldErrors).length > 0) {
+        setFieldErrors(nextFieldErrors);
+        setError("Vui lòng kiểm tra lại các trường thông tin được đánh dấu.");
+        return;
+      }
+      setFieldErrors({});
+    }
     if (
       activeFields.some(
         (field) => !field.optional && !String(cleaned[field.name] ?? "").trim(),
@@ -240,7 +251,11 @@ export function RecordForm({
           </button>
         </div>
 
-        <form onSubmit={submit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form
+          onSubmit={submit}
+          noValidate={typeof validate === "function"}
+          className="flex flex-col flex-1 min-h-0 overflow-hidden"
+        >
           <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
             {note && (
               <p className="p-3 rounded-xl bg-blue-50/70 border border-blue-100 text-xs text-blue-800 leading-relaxed m-0">
@@ -251,20 +266,33 @@ export function RecordForm({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {activeFields.map((field) => {
+                const fieldErr = fieldErrors[field.name];
                 const attributes = {
                   name: field.name,
-                  value: values[field.name] ?? "",
+                  value: values[field.name] ?? field.defaultValue ?? "",
                   required: !field.optional && !field.disabled,
                   disabled: busy || field.disabled,
                   maxLength: field.maxLength || 500,
                   minLength: field.minLength,
-                  onChange: (event) =>
+                  onChange: (event) => {
+                    const nextVal = event.target.value;
                     setValues((current) => ({
                       ...current,
-                      [field.name]: event.target.value,
-                    })),
-                  className:
-                    "w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed",
+                      [field.name]: nextVal,
+                    }));
+                    if (fieldErr) {
+                      setFieldErrors((prev) => {
+                        const copy = { ...prev };
+                        delete copy[field.name];
+                        return copy;
+                      });
+                    }
+                  },
+                  className: `w-full h-10 px-3 text-sm bg-white border rounded-xl text-slate-900 focus:outline-none focus:ring-2 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed ${
+                    fieldErr
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                      : "border-slate-300 focus:border-blue-600 focus:ring-blue-500/20"
+                  }`,
                 };
                 return (
                   <label
@@ -279,7 +307,9 @@ export function RecordForm({
                     </span>
                     {field.options ? (
                       <select {...attributes}>
-                        <option value="">Chọn {field.label.toLowerCase()}</option>
+                        {!field.hidePlaceholder && (
+                          <option value="">Chọn {field.label.toLowerCase()}</option>
+                        )}
                         {field.options.map((option) => (
                           <option key={option.value} value={option.value}>
                             {option.label}
@@ -294,6 +324,11 @@ export function RecordForm({
                       />
                     ) : (
                       <input {...attributes} type={field.type} autoComplete="off" />
+                    )}
+                    {fieldErr && (
+                      <span className="block mt-1 text-xs font-medium text-rose-600">
+                        {fieldErr}
+                      </span>
                     )}
                   </label>
                 );
