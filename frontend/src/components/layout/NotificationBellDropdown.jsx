@@ -133,7 +133,11 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
     <div className="relative">
       <button
         type="button"
-        className="icon-button relative"
+        className={`w-10 h-10 rounded-xl border border-transparent transition-colors flex items-center justify-center relative ${
+          isOpen
+            ? "bg-blue-50 text-blue-600"
+            : "bg-transparent text-slate-600 hover:bg-slate-100/80 hover:text-blue-600"
+        }`}
         aria-label="Thông báo"
         aria-expanded={isOpen}
         onClick={onToggle}
