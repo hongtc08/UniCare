@@ -2,6 +2,7 @@ import { normalizeSearch } from "../../utils/search";
 import { useState } from "react";
 import {
   FileSpreadsheet,
+  GraduationCap,
   KeyRound,
   LockKeyhole,
   LockKeyholeOpen,
@@ -16,6 +17,7 @@ import { useResource } from "../../hooks/useResource";
 import { adminApi } from "../../api/adminApi";
 import { ROLE_LABELS, roleOptions } from "../../config/roles";
 import ImportStudentsModal from "../../components/admin/ImportStudentsModal";
+import ClassManagementModal from "../../components/admin/ClassManagementModal";
 import {
   ConfirmAction,
   DataTable,
@@ -48,6 +50,7 @@ export default function Accounts() {
   const classes = useResource("classes", Boolean(editing));
   const [action, setAction] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [classModalOpen, setClassModalOpen] = useState(false);
   const [message, setMessage] = useState("");
 
   const filtered = records.filter(
@@ -65,7 +68,15 @@ export default function Accounts() {
   }
 
   async function save(values) {
-    await adminApi.save("accounts", values);
+    const payload =
+      values.role === "NHAN_VIEN_Y_TE"
+        ? {
+            ...values,
+            title: values.title || "CHUYEN_GIA_TAM_LY",
+            specialty: values.specialty || "TAM_LY",
+          }
+        : values;
+    await adminApi.save("accounts", payload);
     setMessage(editing.id ? "Đã cập nhật tài khoản." : "Đã thêm tài khoản.");
     reload();
   }
@@ -240,6 +251,14 @@ export default function Accounts() {
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
           <button
             type="button"
+            className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 transition-all inline-flex items-center gap-1.5"
+            onClick={() => setClassModalOpen(true)}
+          >
+            <GraduationCap size={18} />
+            <span>Quản lý lớp học</span>
+          </button>
+          <button
+            type="button"
             className="h-10 px-4 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-700 text-sm font-semibold hover:bg-emerald-100/80 transition-all inline-flex items-center gap-1.5"
             onClick={() => setImportOpen(true)}
           >
@@ -368,7 +387,7 @@ export default function Accounts() {
               name: "username",
               label: "Tên đăng nhập / MSSV / Mã nhân viên",
               minLength: 3,
-              maxLength: 50,
+              maxLength: 20,
               disabled: Boolean(editing.id),
             },
             {
@@ -396,7 +415,7 @@ export default function Accounts() {
               optional: !editing.classId,
               disabled: classes.loading || Boolean(classes.error),
             }] : []),
-            ...(values.role === "NHAN_VIEN_Y_TE" ? [
+            ...(editing.id && values.role === "NHAN_VIEN_Y_TE" ? [
               { name: "title", label: "Chức danh", optional: true, options: includeExisting(staffTitles, editing.title) },
               { name: "specialty", label: "Chuyên môn", optional: true, options: includeExisting(staffSpecialties, editing.specialty) },
             ] : []),
@@ -446,6 +465,13 @@ export default function Accounts() {
         onImported={(res) => {
           setMessage(`Đã import thành công ${res.successCount} tài khoản sinh viên.`);
           reload();
+        }}
+      />
+      <ClassManagementModal
+        isOpen={classModalOpen}
+        onClose={() => setClassModalOpen(false)}
+        onChanged={() => {
+          classes.reload();
         }}
       />
     </div>
