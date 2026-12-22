@@ -43,6 +43,23 @@ const PRIORITY_META = {
   },
 };
 
+const QUICK_NOTE_CHIPS = [
+  "Đã tiếp nhận & lưu hồ sơ",
+  "Đã liên hệ cố vấn học tập",
+  "Đang phối hợp hỗ trợ sinh viên",
+];
+
+function getSuggestionBoxClass(priorityLevel) {
+  const key = String(priorityLevel || "").trim().toUpperCase();
+  if (key === "CRITICAL") {
+    return "bg-rose-50/75 border-rose-100 border-l-4 border-l-rose-500";
+  }
+  if (key === "HIGH") {
+    return "bg-amber-50/75 border-amber-100 border-l-4 border-l-amber-500";
+  }
+  return "bg-blue-50/70 border-blue-100 border-l-4 border-l-blue-500";
+}
+
 function formatDateTime(value) {
   if (!value) return "—";
   const d = new Date(value);
@@ -297,12 +314,10 @@ export default function AdminCounselingResultsPage() {
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-[#F1F5F9] border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3.5 whitespace-nowrap">Mã lịch</th>
-                  <th className="px-4 py-3.5">Sinh viên</th>
-                  <th className="px-4 py-3.5">Chuyên gia phụ trách</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Hoàn tất lúc</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Ưu tiên</th>
-                  <th className="px-4 py-3.5 min-w-[260px]">Đề xuất hỗ trợ nhà trường</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Mã lịch &amp; Thời gian</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Sinh viên</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Chuyên gia &amp; Ưu tiên</th>
+                  <th className="px-4 py-3.5">Đề xuất hỗ trợ nhà trường</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Trạng thái CTSV</th>
                   <th className="px-4 py-3.5 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
@@ -320,34 +335,40 @@ export default function AdminCounselingResultsPage() {
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/70 transition-colors align-top">
-                      <td className="px-4 py-3.5 font-mono text-xs font-bold text-blue-700 whitespace-nowrap tabular-nums">
-                        {appointmentCode}
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="font-mono text-xs font-semibold text-blue-600 tabular-nums">
+                          {appointmentCode}
+                        </div>
+                        <div className="text-xs text-slate-500 tabular-nums mt-0.5">
+                          {formatDateTime(completedAt)}
+                        </div>
                       </td>
                       <td className="px-4 py-3.5">
-                        <div className="text-sm font-semibold text-slate-900">
+                        <div className="text-sm font-semibold text-slate-900 whitespace-nowrap">
                           {studentName}
                         </div>
                         <div className="font-mono text-xs text-slate-500 tabular-nums mt-0.5">
                           {studentCode}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-sm font-medium text-slate-800 whitespace-nowrap">
-                        {doctorName}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap tabular-nums">
-                        {formatDateTime(completedAt)}
-                      </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${priority.badgeClass}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${priority.dotClass}`} />
-                          <span>{priority.label}</span>
-                        </span>
+                        <div className="text-sm font-medium text-slate-800">
+                          {doctorName}
+                        </div>
+                        <div className="mt-1">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${priority.badgeClass}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${priority.dotClass}`} />
+                            <span>{priority.label}</span>
+                          </span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5 text-sm text-slate-700 leading-relaxed">
+                      <td className="px-4 py-3.5 max-w-xs text-sm text-slate-700 leading-relaxed">
                         {suggestion ? (
-                          <p className="line-clamp-3">{suggestion}</p>
+                          <p className="line-clamp-2" title={suggestion}>
+                            {suggestion}
+                          </p>
                         ) : (
                           <span className="text-xs text-slate-400 italic">
                             Không có đề xuất hỗ trợ đặc biệt
@@ -361,14 +382,12 @@ export default function AdminCounselingResultsPage() {
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>Đã tiếp nhận</span>
                             </span>
-                            {item?.ctsvVerifiedAt && (
-                              <p className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                                {formatDateTime(item.ctsvVerifiedAt)}
-                              </p>
-                            )}
                             {item?.ctsvNote && (
-                              <p className="text-xs text-slate-600 line-clamp-2 max-w-[200px]">
-                                Ghi chú: {item.ctsvNote}
+                              <p
+                                className="text-xs text-slate-600 line-clamp-2 max-w-[190px]"
+                                title={item.ctsvNote}
+                              >
+                                {item.ctsvNote}
                               </p>
                             )}
                           </div>
@@ -384,14 +403,14 @@ export default function AdminCounselingResultsPage() {
                           <button
                             type="button"
                             onClick={() => openVerifyModal(item)}
-                            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-xs transition-all"
+                            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0"
                           >
-                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                             <span>Xác nhận đã tiếp nhận</span>
                           </button>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
-                            <UserCheck className="w-3.5 h-3.5" />
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 whitespace-nowrap">
+                            <UserCheck className="w-3.5 h-3.5 shrink-0" />
                             <span>Đã xử lý</span>
                           </span>
                         )}
@@ -420,19 +439,19 @@ export default function AdminCounselingResultsPage() {
             }}
           >
             <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-lg w-full overflow-hidden flex flex-col">
-              <div className="px-6 py-4 bg-gradient-to-r from-sky-50 via-blue-50/90 to-indigo-50/80 border-b border-blue-200/80 flex items-center justify-between gap-3">
+              <div className="px-6 py-4 bg-gradient-to-r from-emerald-50 via-teal-50/80 to-green-50 border-b border-emerald-200/80 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-white border border-blue-200/80 text-blue-600 shadow-xs flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200/80 text-emerald-600 shadow-xs flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
                     <h3
                       id="verify-counseling-title"
-                      className="text-base font-bold text-slate-900"
+                      className="text-base font-bold text-emerald-950"
                     >
                       Xác nhận tiếp nhận kết quả tư vấn
                     </h3>
-                    <p className="text-xs text-blue-700 mt-0.5 tabular-nums">
+                    <p className="text-xs text-emerald-700 mt-0.5 tabular-nums">
                       Mã lịch: {verifyTarget.appointmentCode || `#${verifyTarget.appointmentId || verifyTarget.id}`}
                     </p>
                   </div>
@@ -441,7 +460,7 @@ export default function AdminCounselingResultsPage() {
                   type="button"
                   onClick={() => setVerifyTarget(null)}
                   disabled={verifying}
-                  className="w-9 h-9 text-slate-500 hover:text-slate-800 hover:bg-blue-100/70 rounded-lg flex items-center justify-center shrink-0"
+                  className="w-9 h-9 text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100/70 rounded-lg flex items-center justify-center shrink-0"
                   aria-label="Đóng"
                 >
                   <X className="w-5 h-5" />
@@ -451,19 +470,23 @@ export default function AdminCounselingResultsPage() {
               <form onSubmit={handleConfirmVerify}>
                 <div className="p-6 space-y-4">
                   {/* Tóm tắt hành chính & đề xuất hỗ trợ (không có triệu chứng/chẩn đoán) */}
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5 text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-xs text-slate-500 block">Sinh viên</span>
-                        <strong className="text-slate-900">
-                          {verifyTarget.studentName || "Sinh viên"}
-                        </strong>{" "}
-                        <span className="font-mono text-xs text-slate-500 tabular-nums">
-                          ({verifyTarget.studentCode || "—"})
+                  <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
+                          Sinh viên
                         </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-[15px] font-bold text-slate-900">
+                            {verifyTarget.studentName || "Sinh viên"}
+                          </strong>
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-xs text-slate-500 tabular-nums">
+                            {verifyTarget.studentCode || "—"}
+                          </span>
+                        </div>
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${
                           getPriorityInfo(verifyTarget.priorityLevel).badgeClass
                         }`}
                       >
@@ -476,40 +499,66 @@ export default function AdminCounselingResultsPage() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 pt-1 border-t border-slate-200/70">
-                      <div>
-                        <span className="text-slate-400">Chuyên gia: </span>
-                        <strong className="text-slate-800">
+                    <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200/70">
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
+                          Chuyên gia phụ trách
+                        </span>
+                        <span className="text-sm font-medium text-slate-800 block truncate">
                           {verifyTarget.doctorName || "Chuyên gia tâm lý"}
-                        </strong>
+                        </span>
                       </div>
-                      <div className="tabular-nums">
-                        <span className="text-slate-400">Hoàn tất: </span>
-                        <strong className="text-slate-800">
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
+                          Hoàn tất lúc
+                        </span>
+                        <span className="text-sm font-medium text-slate-800 block tabular-nums">
                           {formatDateTime(verifyTarget.completedAt || verifyTarget.updatedAt)}
-                        </strong>
+                        </span>
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-200/70">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">
+                    <div className="pt-3 border-t border-slate-200/70 space-y-1.5">
+                      <span className="text-[11px] uppercase tracking-wide text-slate-400 block">
                         Đề xuất hỗ trợ từ nhà trường
                       </span>
-                      <p className="text-sm text-slate-800 leading-relaxed">
-                        {verifyTarget.schoolSupportSuggestion?.trim() ||
-                          "Không có đề xuất hỗ trợ đặc biệt."}
-                      </p>
+                      {verifyTarget.schoolSupportSuggestion?.trim() ? (
+                        <div
+                          className={`border rounded-xl p-3 text-sm text-slate-800 leading-relaxed ${getSuggestionBoxClass(
+                            verifyTarget.priorityLevel
+                          )}`}
+                        >
+                          {verifyTarget.schoolSupportSuggestion.trim()}
+                        </div>
+                      ) : (
+                        <p className="text-sm italic text-slate-400">
+                          Không có đề xuất hỗ trợ đặc biệt.
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {/* Ghi chú tiếp nhận của CTSV */}
-                  <div className="space-y-1.5">
+                  {/* Ghi chú tiếp nhận của CTSV + Quick-fill chips */}
+                  <div>
                     <label
                       htmlFor="ctsv-verify-note"
-                      className="block text-xs font-semibold uppercase tracking-wider text-slate-700"
+                      className="block text-sm font-semibold text-slate-800 mb-2"
                     >
-                      Ghi chú tiếp nhận của Phòng CTSV (tùy chọn)
+                      Ghi chú tiếp nhận{" "}
+                      <span className="font-normal text-slate-400">(tùy chọn)</span>
                     </label>
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {QUICK_NOTE_CHIPS.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setCtsvNote(chip)}
+                          className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
                     <textarea
                       id="ctsv-verify-note"
                       rows={3}
@@ -517,7 +566,7 @@ export default function AdminCounselingResultsPage() {
                       value={ctsvNote}
                       onChange={(e) => setCtsvNote(e.target.value)}
                       placeholder="VD: Đã liên hệ cố vấn học tập hỗ trợ gia hạn lịch thi, tiếp tục theo dõi..."
-                      className="w-full p-3.5 text-sm border border-slate-300 rounded-xl leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                      className="w-full p-3.5 text-sm border border-slate-200 rounded-xl leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500"
                     />
                   </div>
                 </div>

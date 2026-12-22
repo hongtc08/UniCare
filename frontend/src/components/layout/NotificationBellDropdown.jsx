@@ -1,35 +1,20 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, Clock, ArrowRight, X, CalendarDays } from "lucide-react";
+import { Bell, CheckCheck, Clock, ArrowRight, X } from "lucide-react";
 import { notificationApi } from "../../api/notificationApi";
 import { useAuth } from "../../hooks/useAuth";
-import { getNotificationVisual } from "../../utils/notificationVisual";
+import {
+  formatVietnamDateTime,
+  formatVietnamRelativeTime,
+} from "../../utils/dateTime";
+import {
+  getNotificationQuickAction,
+  getNotificationVisual,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from "../../utils/notificationVisual";
 
-function formatRelativeTime(dateStr) {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "";
-  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
-  if (diffMin < 1) return "Vừa xong";
-  if (diffMin < 60) return `${diffMin} phút trước`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
-  return d.toLocaleDateString("vi-VN");
-}
-
-function formatExactDateTime(dateStr) {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const POLL_INTERVAL_MS = 45000;
 
 /**
  * Dropdown Chuông thông báo trên Header (UC-02).
@@ -38,13 +23,26 @@ function formatExactDateTime(dateStr) {
 export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isStudent = user?.role === "SINH_VIEN";
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [markingAll, setMarkingAll] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState(null);
 
+  const fetchNotifications = useCallback(() => {
+    if (!user) return Promise.resolve();
+    return notificationApi
+      .getNotifications({ unreadOnly: false })
+      .then((res) => {
+        setItems(res.items || []);
+        setUnreadCount(Number(res.unreadCount ?? 0));
+      })
+      .catch(() => {
+        // Giữ nguyên trạng thái hiện tại nếu lỗi mạng tạm thời khi polling
+      });
+  }, [user]);
+
   useEffect(() => {
+    if (!user) return undefined;
     let active = true;
 
     notificationApi
@@ -63,7 +61,26 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
     return () => {
       active = false;
     };
-  }, [isOpen]);
+  }, [isOpen, user]);
+
+  // Polling tự động mỗi 45 giây & lắng nghe sự kiện đồng bộ từ trang /notifications (Vấn đề 16)
+  useEffect(() => {
+    if (!user) return undefined;
+
+    const timerId = window.setInterval(() => {
+      void fetchNotifications();
+    }, POLL_INTERVAL_MS);
+
+    const handleSync = () => {
+      void fetchNotifications();
+    };
+
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    return () => {
+      window.clearInterval(timerId);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    };
+  }, [user, fetchNotifications]);
 
   const handleMarkAsRead = async (item) => {
     if (!item || item.isRead) return;
@@ -107,12 +124,20 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
     ? getNotificationVisual(selectedNotification)
     : null;
   const SelectedIcon = selectedVisual?.Icon || Bell;
+  const quickAction = selectedNotification
+    ? getNotificationQuickAction(selectedNotification, user?.role)
+    : null;
+  const QuickActionIcon = quickAction?.Icon || ArrowRight;
 
   return (
     <div className="relative">
       <button
         type="button"
-        className="icon-button relative"
+        className={`w-10 h-10 rounded-xl border border-transparent transition-colors flex items-center justify-center relative ${
+          isOpen
+            ? "bg-blue-50 text-blue-600"
+            : "bg-transparent text-slate-600 hover:bg-slate-100/80 hover:text-blue-600"
+        }`}
         aria-label="Thông báo"
         aria-expanded={isOpen}
         onClick={onToggle}
@@ -214,7 +239,7 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
                       {item.createdAt && (
                         <p className="text-xs text-slate-400 flex items-center gap-1 pt-0.5 tabular-nums">
                           <Clock className="w-3.5 h-3.5" />
-                          <span>{formatRelativeTime(item.createdAt)}</span>
+                          <span>{formatVietnamRelativeTime(item.createdAt)}</span>
                         </p>
                       )}
                     </div>
@@ -278,7 +303,7 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
                     {selectedNotification.createdAt && (
                       <p className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{formatExactDateTime(selectedNotification.createdAt)}</span>
+                        <span>{formatVietnamDateTime(selectedNotification.createdAt, "")}</span>
                       </p>
                     )}
                   </div>
@@ -309,17 +334,17 @@ export default function NotificationBellDropdown({ isOpen, onToggle, onClose }) 
                 >
                   Đóng
                 </button>
-                {isStudent && selectedVisual?.isAppointment && (
+                {quickAction && (
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedNotification(null);
-                      navigate("/lich-hen-cua-toi");
+                      navigate(quickAction.to);
                     }}
                     className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
                   >
-                    <CalendarDays className="w-4 h-4" />
-                    <span>Xem lịch hẹn của tôi</span>
+                    <QuickActionIcon className="w-4 h-4" />
+                    <span>{quickAction.label}</span>
                   </button>
                 )}
               </div>

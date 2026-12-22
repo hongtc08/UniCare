@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Activity } from "lucide-react";
-import Modal from "../Modal";
+import { createPortal } from "react-dom";
+import { Activity, X } from "lucide-react";
 import AdminStudentConsultDetailDrawer from "../admin/AdminStudentConsultDetailDrawer";
 
 const scales = [["depression", "Trầm cảm"], ["anxiety", "Lo âu"], ["stress", "Căng thẳng"]];
@@ -185,21 +185,108 @@ export default function Dass21RiskReportCard({ distribution = {}, highRiskStuden
       )}
     </div>
   </section>
-    {listOpen && <Modal isOpen title="Sinh viên mức Nặng / Rất nặng" onClose={() => setListOpen(false)} className="report-risk-dialog">
-      <p>Danh sách theo kỳ và phạm vi khoa đang chọn.</p>
-      {students == null ? <p role="status">Chưa có dữ liệu danh sách sinh viên nguy cơ cao từ máy chủ.</p>
-        : students.length === 0 ? <p role="status">Không có sinh viên mức Nặng / Rất nặng trong phạm vi đã chọn.</p>
-        : <div className="report-table-wrap"><table className="report-table">
-          <thead><tr><th scope="col">MSSV</th><th scope="col">Họ tên</th><th scope="col">Khoa</th><th scope="col">Hồ sơ</th></tr></thead>
-          <tbody>{students.map((student, index) => <tr key={student.studentId ?? index}>
-            <td>{student.studentCode || "—"}</td><td>{student.studentName || "Chưa có tên"}</td><td>{student.facultyName || "—"}</td>
-            <td><button type="button" className="button secondary" disabled={!student.studentId} onClick={() => {
-              setListOpen(false);
-              setSelectedStudent(student);
-            }}>Xem hồ sơ</button></td>
-          </tr>)}</tbody>
-        </table></div>}
-    </Modal>}
+    {listOpen &&
+      createPortal(
+        <div
+          className="fixed inset-0 !m-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="risk-student-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setListOpen(false);
+          }}
+        >
+          <div className="report-risk-dialog bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 bg-rose-50/80 border-b border-rose-200/80 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-white border border-rose-200 text-rose-600 shadow-xs flex items-center justify-center shrink-0">
+                  <Activity className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 id="risk-student-modal-title" className="text-base font-bold text-rose-950 m-0">
+                    Sinh viên mức Nặng / Rất nặng
+                  </h3>
+                  <p className="text-xs text-rose-700 mt-0.5 mb-0">
+                    Danh sách theo kỳ và phạm vi khoa đang chọn.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setListOpen(false)}
+                className="w-9 h-9 text-rose-700 hover:bg-rose-100/80 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                aria-label="Đóng"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1">
+              {students == null ? (
+                <p role="status" className="text-sm text-slate-600 text-center py-8">
+                  Chưa có dữ liệu danh sách sinh viên nguy cơ cao từ máy chủ.
+                </p>
+              ) : students.length === 0 ? (
+                <p role="status" className="text-sm text-slate-600 text-center py-8">
+                  Không có sinh viên mức Nặng / Rất nặng trong phạm vi đã chọn.
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-slate-200/90">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-[#F1F5F9] border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                        <th scope="col" className="px-4 py-3 whitespace-nowrap">MSSV</th>
+                        <th scope="col" className="px-4 py-3">Họ tên</th>
+                        <th scope="col" className="px-4 py-3">Khoa</th>
+                        <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">Hồ sơ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {students.map((student, index) => (
+                        <tr key={student.studentId ?? index} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap tabular-nums">
+                            {student.studentCode || "—"}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
+                            {student.studentName || "Chưa có tên"}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700">
+                            {student.facultyName || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              disabled={!student.studentId}
+                              onClick={() => {
+                                setListOpen(false);
+                                setSelectedStudent(student);
+                              }}
+                              className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/70 hover:text-blue-700 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors disabled:opacity-45"
+                            >
+                              Xem hồ sơ
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setListOpen(false)}
+                className="h-10 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     {selectedStudent && <AdminStudentConsultDetailDrawer isOpen appointment={{
       studentId: selectedStudent.studentId,
       studentCode: selectedStudent.studentCode,

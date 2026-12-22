@@ -86,14 +86,33 @@ export const adminApi = {
 };
 
 export function errorMessage(error) {
-  if (error.response?.data?.message) return error.response.data.message;
-  if (error.response?.status === 404)
+  const data = error?.response?.data;
+  if (data) {
+    const rawErrors = data.fieldErrors || data.errors;
+    if (Array.isArray(rawErrors) && rawErrors.length > 0) {
+      const details = rawErrors
+        .map((item) =>
+          typeof item === "string"
+            ? item
+            : item?.defaultMessage || item?.message || ""
+        )
+        .filter(Boolean);
+      if (details.length > 0) return details.join(" • ");
+    } else if (rawErrors && typeof rawErrors === "object") {
+      const details = Object.values(rawErrors)
+        .map((val) => (typeof val === "string" ? val : String(val || "")))
+        .filter(Boolean);
+      if (details.length > 0) return details.join(" • ");
+    }
+    if (data.message) return data.message;
+  }
+  if (error?.response?.status === 404)
     return "API chưa khả dụng. Vui lòng liên hệ nhóm backend hoặc thử lại sau.";
-  if (!error.response && error.code === "ERR_NETWORK")
+  if (!error?.response && error?.code === "ERR_NETWORK")
     return "Không thể kết nối máy chủ. Vui lòng kiểm tra backend và thử lại.";
   return (
-    error.response?.data?.message ||
-    error.message ||
+    error?.response?.data?.message ||
+    error?.message ||
     "Không thể thực hiện. Vui lòng thử lại."
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { notificationApi } from "../../api/notificationApi";
 import Toast from "../../components/common/Toast";
+import { formatVietnamDateTime } from "../../utils/dateTime";
 
 const BROADCAST_TOPIC_LABEL_MAP = {
   BLOOD_DONATION: "Hiến máu nhân đạo",
@@ -37,20 +38,6 @@ const EMPTY_BROADCAST_FORM = {
   title: "",
   content: "",
 };
-
-function formatDateTime(value) {
-  if (!value) return "—";
-  const d = new Date(value);
-  return Number.isNaN(d.getTime())
-    ? "—"
-    : d.toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-}
 
 /**
  * Trang Trung tâm Thông báo toàn trường (/admin/notifications - UC-12.A).
@@ -402,7 +389,7 @@ export default function AdminNotificationsAndHandbooks() {
                       </p>
                       <p className="text-xs text-slate-500 tabular-nums">
                         {isSent ? "Phát lúc: " : "Cập nhật: "}
-                        {formatDateTime(item.sentAt || item.createdAt)}
+                        {formatVietnamDateTime(item.sentAt || item.createdAt)}
                       </p>
                     </div>
 

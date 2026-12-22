@@ -2,6 +2,7 @@ import { normalizeSearch } from "../../utils/search";
 import { useState } from "react";
 import {
   FileSpreadsheet,
+  GraduationCap,
   KeyRound,
   LockKeyhole,
   LockKeyholeOpen,
@@ -16,6 +17,7 @@ import { useResource } from "../../hooks/useResource";
 import { adminApi } from "../../api/adminApi";
 import { ROLE_LABELS, roleOptions } from "../../config/roles";
 import ImportStudentsModal from "../../components/admin/ImportStudentsModal";
+import ClassManagementModal from "../../components/admin/ClassManagementModal";
 import {
   ConfirmAction,
   DataTable,
@@ -37,6 +39,39 @@ function includeExisting(options, value, label = value) {
     : options;
 }
 
+const USERNAME_REGEX = /^[a-zA-Z0-9._-]{3,20}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^0\d{9,10}$/;
+
+function validateAccountForm(cleaned, isEditing) {
+  const errs = {};
+  const fullName = String(cleaned.fullName || "").trim();
+  if (fullName.length < 2) {
+    errs.fullName = "Họ và tên phải có ít nhất 2 ký tự (không chỉ chứa khoảng trắng).";
+  }
+
+  if (!isEditing) {
+    const username = String(cleaned.username || "").trim();
+    if (!USERNAME_REGEX.test(username)) {
+      errs.username =
+        "Tên đăng nhập chỉ gồm 3–20 ký tự không dấu, số (không chứa khoảng trắng).";
+    }
+  }
+
+  const email = String(cleaned.email || "").trim();
+  if (email && !EMAIL_REGEX.test(email)) {
+    errs.email = "Email không đúng định dạng hợp lệ.";
+  }
+
+  const phone = String(cleaned.phoneNumber || "").trim();
+  if (phone && !PHONE_REGEX.test(phone)) {
+    errs.phoneNumber =
+      "Số điện thoại không hợp lệ (gồm 10–11 chữ số, bắt đầu bằng số 0).";
+  }
+
+  return errs;
+}
+
 export default function Accounts() {
   const { user } = useAuth();
   const { records, loading, error, reload } = useResource("accounts");
@@ -48,6 +83,7 @@ export default function Accounts() {
   const classes = useResource("classes", Boolean(editing));
   const [action, setAction] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [classModalOpen, setClassModalOpen] = useState(false);
   const [message, setMessage] = useState("");
 
   const filtered = records.filter(
@@ -64,8 +100,23 @@ export default function Accounts() {
     setPage(1);
   }
 
+  const defaultClassId = classes.records[0]?.id ? String(classes.records[0].id) : "";
+
   async function save(values) {
-    await adminApi.save("accounts", values);
+    let payload = values;
+    if (values.role === "NHAN_VIEN_Y_TE") {
+      payload = {
+        ...values,
+        title: values.title || "CHUYEN_GIA_TAM_LY",
+        specialty: values.specialty || "TAM_LY",
+      };
+    } else if (values.role === "SINH_VIEN" && !values.classId && defaultClassId) {
+      payload = {
+        ...values,
+        classId: defaultClassId,
+      };
+    }
+    await adminApi.save("accounts", payload);
     setMessage(editing.id ? "Đã cập nhật tài khoản." : "Đã thêm tài khoản.");
     reload();
   }
@@ -240,6 +291,14 @@ export default function Accounts() {
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
           <button
             type="button"
+            className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 transition-all inline-flex items-center gap-1.5"
+            onClick={() => setClassModalOpen(true)}
+          >
+            <GraduationCap size={18} />
+            <span>Quản lý lớp học</span>
+          </button>
+          <button
+            type="button"
             className="h-10 px-4 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-700 text-sm font-semibold hover:bg-emerald-100/80 transition-all inline-flex items-center gap-1.5"
             onClick={() => setImportOpen(true)}
           >
@@ -362,24 +421,29 @@ export default function Accounts() {
         <RecordForm
           title={editing.id ? "Chỉnh sửa tài khoản" : "Thêm tài khoản"}
           initialValues={{ ...editing, email: editing.email ?? "", phoneNumber: editing.phoneNumber ?? "" }}
+          validate={(cleaned) => validateAccountForm(cleaned, Boolean(editing.id))}
           fields={(values) => [
             { name: "fullName", label: "Họ và tên", maxLength: 100 },
             {
               name: "username",
               label: "Tên đăng nhập / MSSV / Mã nhân viên",
               minLength: 3,
-              maxLength: 50,
+              maxLength: 20,
               disabled: Boolean(editing.id),
             },
             {
               name: "role",
               label: "Vai trò",
               options: roleOptions,
+              defaultValue: "SINH_VIEN",
+              hidePlaceholder: true,
               disabled: editing.username?.toLowerCase() === user?.username?.toLowerCase(),
             },
             ...(values.role === "SINH_VIEN" ? [{
               name: "classId",
               label: classes.loading ? "Lớp (đang tải…)" : "Lớp",
+              defaultValue: defaultClassId,
+              hidePlaceholder: true,
               options: includeExisting(
                 classes.records.map(({ id, classCode, className }) => {
                   const code = String(classCode || "").trim();
@@ -393,10 +457,10 @@ export default function Accounts() {
                 editing.classId,
                 editing.className || editing.classCode || String(editing.classId)
               ),
-              optional: !editing.classId,
-              disabled: classes.loading || Boolean(classes.error),
+              optional: !editing.classId && !defaultClassId,
+              disabled: classes.loading || Boolean(classes.error) || (!editing.classId && classes.records.length === 0),
             }] : []),
-            ...(values.role === "NHAN_VIEN_Y_TE" ? [
+            ...(editing.id && values.role === "NHAN_VIEN_Y_TE" ? [
               { name: "title", label: "Chức danh", optional: true, options: includeExisting(staffTitles, editing.title) },
               { name: "specialty", label: "Chuyên môn", optional: true, options: includeExisting(staffSpecialties, editing.specialty) },
             ] : []),
@@ -446,6 +510,13 @@ export default function Accounts() {
         onImported={(res) => {
           setMessage(`Đã import thành công ${res.successCount} tài khoản sinh viên.`);
           reload();
+        }}
+      />
+      <ClassManagementModal
+        isOpen={classModalOpen}
+        onClose={() => setClassModalOpen(false)}
+        onChanged={() => {
+          classes.reload();
         }}
       />
     </div>

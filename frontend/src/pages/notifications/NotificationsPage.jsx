@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import {
   ArrowRight,
   Bell,
-  CalendarDays,
   Check,
   CheckCheck,
   ChevronRight,
@@ -15,37 +14,51 @@ import { useAuth } from "../../hooks/useAuth";
 import { notificationApi } from "../../api/notificationApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { appointmentError } from "../../utils/appointments";
-import { getNotificationVisual } from "../../utils/notificationVisual";
+import { formatVietnamNotificationTime } from "../../utils/dateTime";
+import {
+  emitNotificationsUpdated,
+  getNotificationQuickAction,
+  getNotificationVisual,
+  NOTIFICATION_FILTER_TYPES,
+} from "../../utils/notificationVisual";
 
-const FILTER_TYPES = {
-  APPOINTMENT_REMINDER: "Nhắc lịch hẹn",
-  MEDICAL_NOTICE: "Thông báo từ nhà trường",
-};
+const BROADCAST_TYPES = new Set([
+  "BROADCAST",
+  "MEDICAL_NOTICE",
+  "BLOOD_DONATION",
+  "EPIDEMIC_ALERT",
+  "CAMPUS_CHECKUP",
+  "HEALTH_CHECKUP",
+  "VACCINATION",
+  "HEALTH_INSURANCE",
+  "GENERAL",
+  "SYSTEM",
+]);
 
-const timeZone = "Asia/Ho_Chi_Minh";
-const day = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  timeZone,
-});
-const clock = new Intl.DateTimeFormat("vi-VN", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone,
-});
+function getAllowedFilterKeys(role) {
+  if (role === "SINH_VIEN") {
+    return ["APPOINTMENT_REMINDER", "BROADCAST", "COUNSELING_RESULT"];
+  }
+  if (role === "NHAN_VIEN_Y_TE") {
+    return ["APPOINTMENT_REMINDER", "BROADCAST", "HANDBOOK_REVIEW"];
+  }
+  return ["APPOINTMENT_REMINDER", "BROADCAST", "COUNSELING_RESULT", "HANDBOOK_REVIEW"];
+}
 
-function notificationTime(value) {
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) return null;
-  const date = day.format(time);
-  const hour = clock.format(time);
-  const full = `${hour} · ${date}`;
-  return {
-    full,
-    label: date === day.format(Date.now()) ? `Hôm nay, ${hour}` : full,
-  };
+function matchesNotificationTypeFilter(item, selectedType) {
+  if (!selectedType) return true;
+  const rawType = String(item?.type || "").trim().toUpperCase();
+  const rawTopic = String(item?.topic || "").trim().toUpperCase();
+  const visual = getNotificationVisual(item);
+
+  if (selectedType === "BROADCAST") {
+    return (
+      BROADCAST_TYPES.has(rawType) ||
+      BROADCAST_TYPES.has(rawTopic) ||
+      visual.category === "BROADCAST"
+    );
+  }
+  return rawType === selectedType || visual.category === selectedType;
 }
 
 export default function NotificationsPage() {
@@ -61,11 +74,14 @@ export default function NotificationsPage() {
   const saving = useRef(false);
 
   const request = useCallback(
-    (signal) => notificationApi.getNotifications({ type }, signal),
-    [type]
+    (signal) => notificationApi.getNotifications({}, signal),
+    []
   );
   const { data, loading, error, reload } = useAppointmentQuery(request);
-  const allItems = data.items || [];
+  const allowedFilterKeys = getAllowedFilterKeys(user?.role);
+  const allItems = (data.items || []).filter((item) =>
+    matchesNotificationTypeFilter(item, type)
+  );
   const unread = allItems.filter((item) => !item.isRead);
   const read = allItems.filter((item) => item.isRead);
   const filters = [
@@ -83,6 +99,7 @@ export default function NotificationsPage() {
     try {
       if (item) await notificationApi.markAsRead(item.id);
       else await notificationApi.markAllAsRead();
+      emitNotificationsUpdated();
       reload();
     } catch (cause) {
       setActionError(
@@ -96,6 +113,10 @@ export default function NotificationsPage() {
 
   const selectedVisual = selected ? getNotificationVisual(selected) : null;
   const SelectedIcon = selectedVisual?.Icon || Bell;
+  const quickAction = selected
+    ? getNotificationQuickAction(selected, user?.role)
+    : null;
+  const QuickActionIcon = quickAction?.Icon || ArrowRight;
 
   return (
     <section
@@ -168,9 +189,9 @@ export default function NotificationsPage() {
           className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
         >
           <option value="">Loại thông báo: Tất cả</option>
-          {Object.entries(FILTER_TYPES).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
+          {allowedFilterKeys.map((key) => (
+            <option key={key} value={key}>
+              {NOTIFICATION_FILTER_TYPES[key]}
             </option>
           ))}
         </select>
@@ -211,7 +232,7 @@ export default function NotificationsPage() {
             {items.map((item) => {
               const visual = getNotificationVisual(item);
               const Icon = visual.Icon;
-              const timestamp = notificationTime(item.createdAt);
+              const timestamp = formatVietnamNotificationTime(item.createdAt);
               const showAppointments = visual.isAppointment && isStudent;
 
               return (
@@ -365,7 +386,7 @@ export default function NotificationsPage() {
                     {selected.createdAt && (
                       <p className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{notificationTime(selected.createdAt)?.full}</span>
+                        <span>{formatVietnamNotificationTime(selected.createdAt)?.full}</span>
                       </p>
                     )}
                   </div>
@@ -412,17 +433,17 @@ export default function NotificationsPage() {
                 >
                   Đóng
                 </button>
-                {isStudent && selectedVisual?.isAppointment && (
+                {quickAction && (
                   <button
                     type="button"
                     onClick={() => {
                       setSelected(null);
-                      navigate("/lich-hen-cua-toi");
+                      navigate(quickAction.to);
                     }}
                     className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
                   >
-                    <CalendarDays className="w-4 h-4" />
-                    <span>Xem lịch hẹn của tôi</span>
+                    <QuickActionIcon className="w-4 h-4" />
+                    <span>{quickAction.label}</span>
                   </button>
                 )}
               </div>
