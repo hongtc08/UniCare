@@ -6,11 +6,13 @@ import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.DuplicateResourceException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.domain.entity.AcademicClass;
+import com.unicare.domain.entity.Faculty;
 import com.unicare.domain.entity.Student;
 import com.unicare.domain.entity.User;
 import com.unicare.domain.enums.Role;
 import com.unicare.domain.enums.UserStatus;
 import com.unicare.domain.repository.AcademicClassRepository;
+import com.unicare.domain.repository.FacultyRepository;
 import com.unicare.domain.repository.StudentRepository;
 import com.unicare.domain.repository.UserRepository;
 import org.apache.poi.ooxml.POIXMLException;
@@ -68,8 +70,12 @@ public class StudentImportServiceImpl implements StudentImportService {
     private static final int MAX_EMAIL_LENGTH = 100;
     private static final int MAX_PHONE_LENGTH = 15;
     private static final int MAX_CLASS_CODE_LENGTH = 10;
+    private static final int MAX_FACULTY_CODE_LENGTH = 10;
     private static final int MAX_GENDER_LENGTH = 10;
-    private static final int COLUMN_COUNT = 7;
+    private static final int REQUIRED_BASE_COLUMN_COUNT = 7;
+    private static final int COLUMN_COUNT = 8;
+    private static final int FACULTY_CODE_COL_INDEX = 7;
+    private static final int UIT_COHORT_BASE_YEAR = 2005;
 
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s");
 
@@ -81,15 +87,16 @@ public class StudentImportServiceImpl implements StudentImportService {
     );
 
     private static final String[] TEMPLATE_HEADERS = {
-            "MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính"
+            "MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính", "Mã khoa"
     };
     private static final int[] TEMPLATE_COLUMN_WIDTHS = {
-            16, 28, 30, 18, 16, 16, 14
+            16, 28, 30, 18, 16, 16, 14, 16
     };
 
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
     private final AcademicClassRepository academicClassRepository;
+    private final FacultyRepository facultyRepository;
     private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate requiresNewTransactionTemplate;
     private final Clock clock;
@@ -100,6 +107,7 @@ public class StudentImportServiceImpl implements StudentImportService {
             UserRepository userRepository,
             StudentRepository studentRepository,
             AcademicClassRepository academicClassRepository,
+            FacultyRepository facultyRepository,
             PasswordEncoder passwordEncoder,
             PlatformTransactionManager transactionManager,
             @Value("${app.user.default-initial-credential:${USER_DEFAULT_PASSWORD:}}") String defaultInitialCredential
@@ -108,6 +116,7 @@ public class StudentImportServiceImpl implements StudentImportService {
                 userRepository,
                 studentRepository,
                 academicClassRepository,
+                facultyRepository,
                 passwordEncoder,
                 buildRequiresNewTemplate(transactionManager),
                 Clock.system(VIETNAM_ZONE),
@@ -127,6 +136,7 @@ public class StudentImportServiceImpl implements StudentImportService {
                 userRepository,
                 studentRepository,
                 academicClassRepository,
+                null,
                 passwordEncoder,
                 requiresNewTransactionTemplate,
                 clock,
@@ -143,9 +153,32 @@ public class StudentImportServiceImpl implements StudentImportService {
             Clock clock,
             String defaultInitialCredential
     ) {
+        this(
+                userRepository,
+                studentRepository,
+                academicClassRepository,
+                null,
+                passwordEncoder,
+                requiresNewTransactionTemplate,
+                clock,
+                defaultInitialCredential
+        );
+    }
+
+    public StudentImportServiceImpl(
+            UserRepository userRepository,
+            StudentRepository studentRepository,
+            AcademicClassRepository academicClassRepository,
+            FacultyRepository facultyRepository,
+            PasswordEncoder passwordEncoder,
+            TransactionTemplate requiresNewTransactionTemplate,
+            Clock clock,
+            String defaultInitialCredential
+    ) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.academicClassRepository = academicClassRepository;
+        this.facultyRepository = facultyRepository;
         this.passwordEncoder = passwordEncoder;
         this.requiresNewTransactionTemplate = requiresNewTransactionTemplate;
         this.clock = clock != null ? clock : Clock.system(VIETNAM_ZONE);
@@ -260,10 +293,10 @@ public class StudentImportServiceImpl implements StudentImportService {
             }
 
             writeTemplateRow(sheet.createRow(1), textStyle, new String[]{
-                    "24520001", "Nguyễn Văn An", "24520001@gm.uit.edu.vn", "0901234567", "SE104.O11", "2006-05-15", "Nam"
+                    "24520001", "Nguyễn Văn An", "24520001@gm.uit.edu.vn", "0901234567", "SE104.O11", "2006-05-15", "Nam", "CNPM"
             });
             writeTemplateRow(sheet.createRow(2), textStyle, new String[]{
-                    "24520002", "Trần Thị Bình", "24520002@gm.uit.edu.vn", "0912345678", "SE104.O11", "20/08/2006", "Nữ"
+                    "24520002", "Trần Thị Bình", "24520002@gm.uit.edu.vn", "0912345678", "SE104.O11", "20/08/2006", "Nữ", "CNPM"
             });
 
             workbook.write(outputStream);
@@ -302,7 +335,7 @@ public class StudentImportServiceImpl implements StudentImportService {
         }
 
         Locale viLocale = Locale.forLanguageTag("vi");
-        for (int i = 0; i < TEMPLATE_HEADERS.length; i++) {
+        for (int i = 0; i < REQUIRED_BASE_COLUMN_COUNT; i++) {
             String expected = TEMPLATE_HEADERS[i];
             String actual = normalizeHeader(readCellText(headerRow.getCell(i), formatter));
             if (!expected.toLowerCase(viLocale).equals(actual.toLowerCase(viLocale))) {
@@ -311,6 +344,17 @@ public class StudentImportServiceImpl implements StudentImportService {
                                 + " (yêu cầu '" + expected + "', thực tế '" + actual + "')"
                 );
             }
+        }
+
+        // Cột thứ 8 ("Mã khoa") là tùy chọn trên file 7 cột cũ; nếu có dữ liệu tiêu đề phải khớp "Mã khoa"
+        String actualFacultyHeader = normalizeHeader(readCellText(headerRow.getCell(FACULTY_CODE_COL_INDEX), formatter));
+        String expectedFacultyHeader = TEMPLATE_HEADERS[FACULTY_CODE_COL_INDEX];
+        if (!actualFacultyHeader.isEmpty()
+                && !expectedFacultyHeader.toLowerCase(viLocale).equals(actualFacultyHeader.toLowerCase(viLocale))) {
+            throw new BadRequestException(
+                    "File Excel sai cấu trúc cột mẫu ở cột " + (FACULTY_CODE_COL_INDEX + 1)
+                            + " (yêu cầu '" + expectedFacultyHeader + "', thực tế '" + actualFacultyHeader + "')"
+            );
         }
     }
 
@@ -334,6 +378,7 @@ public class StudentImportServiceImpl implements StudentImportService {
         String classCode = validateClassCode(readCellText(row.getCell(4), formatter));
         LocalDate dateOfBirth = parseAndValidateDateOfBirth(row.getCell(5), formatter);
         String gender = validateGender(readCellText(row.getCell(6), formatter));
+        String facultyCode = validateFacultyCode(readCellText(row.getCell(FACULTY_CODE_COL_INDEX), formatter));
 
         String upperStudentCode = studentCode.toUpperCase(Locale.ROOT);
         if (seenStudentCodesInFile.contains(upperStudentCode)
@@ -346,7 +391,7 @@ public class StudentImportServiceImpl implements StudentImportService {
             throw new DuplicateResourceException("Email '" + email + "' đã được sử dụng bởi tài khoản khác");
         }
 
-        AcademicClass academicClass = resolveAcademicClass(classCode);
+        AcademicClass academicClass = resolveAcademicClass(classCode, facultyCode, studentCode);
 
         User newUser = new User(
                 studentCode,
@@ -470,7 +515,17 @@ public class StudentImportServiceImpl implements StudentImportService {
         return rawClassCode;
     }
 
-    private AcademicClass resolveAcademicClass(String classCode) {
+    private String validateFacultyCode(String rawFacultyCode) {
+        if (rawFacultyCode.isEmpty()) {
+            return null;
+        }
+        if (rawFacultyCode.length() > MAX_FACULTY_CODE_LENGTH) {
+            throw new BadRequestException("Mã khoa không được vượt quá " + MAX_FACULTY_CODE_LENGTH + " ký tự");
+        }
+        return rawFacultyCode;
+    }
+
+    private AcademicClass resolveAcademicClass(String classCode, String facultyCode, String studentCode) {
         if (classCode == null) {
             return null;
         }
@@ -478,7 +533,38 @@ public class StudentImportServiceImpl implements StudentImportService {
             throw new BadRequestException("Hệ thống chưa sẵn sàng tra cứu mã lớp học");
         }
         return academicClassRepository.findByClassCodeIgnoreCase(classCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lớp học với mã lớp: " + classCode));
+                .orElseGet(() -> createAcademicClassForImport(classCode, facultyCode, studentCode));
+    }
+
+    private AcademicClass createAcademicClassForImport(String classCode, String facultyCode, String studentCode) {
+        if (facultyCode == null) {
+            throw new ResourceNotFoundException(
+                    "Không tìm thấy lớp học với mã lớp: " + classCode
+                            + ". Vui lòng nhập thêm cột 'Mã khoa' để tự động tạo lớp mới"
+            );
+        }
+        if (facultyRepository == null) {
+            throw new BadRequestException("Hệ thống chưa sẵn sàng tra cứu mã khoa để tạo lớp mới");
+        }
+        Faculty faculty = facultyRepository.findByFacultyCodeIgnoreCase(facultyCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khoa với mã khoa: " + facultyCode));
+
+        String academicYear = inferAcademicYear(studentCode);
+        AcademicClass newClass = new AcademicClass(classCode, classCode, academicYear, faculty);
+        return academicClassRepository.save(newClass);
+    }
+
+    private String inferAcademicYear(String studentCode) {
+        if (studentCode != null && studentCode.length() >= 2
+                && Character.isDigit(studentCode.charAt(0))
+                && Character.isDigit(studentCode.charAt(1))) {
+            int entryYear = 2000 + Integer.parseInt(studentCode.substring(0, 2));
+            int cohort = entryYear - UIT_COHORT_BASE_YEAR;
+            if (cohort > 0 && cohort <= 99) {
+                return "K" + cohort;
+            }
+        }
+        return "K" + LocalDate.now(clock).getYear();
     }
 
     private LocalDate parseAndValidateDateOfBirth(Cell cell, DataFormatter formatter) {
