@@ -10,6 +10,7 @@ import com.unicare.domain.entity.User;
 import com.unicare.domain.enums.Role;
 import com.unicare.domain.enums.UserStatus;
 import com.unicare.domain.repository.AcademicClassRepository;
+import com.unicare.domain.repository.FacultyRepository;
 import com.unicare.domain.repository.StudentRepository;
 import com.unicare.domain.repository.UserRepository;
 import org.apache.poi.ss.usermodel.Cell;
@@ -69,11 +70,15 @@ class StudentImportServiceImplTest {
     private AcademicClassRepository academicClassRepository;
 
     @Mock
+    private FacultyRepository facultyRepository;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     private PlatformTransactionManager transactionManager;
     private StudentImportServiceImpl studentImportService;
 
+    private Faculty faculty;
     private AcademicClass academicClass;
 
     @BeforeEach
@@ -94,13 +99,14 @@ class StudentImportServiceImplTest {
                 userRepository,
                 studentRepository,
                 academicClassRepository,
+                facultyRepository,
                 passwordEncoder,
                 requiresNewTemplate,
                 fixedClock,
                 TEST_INITIAL_CREDENTIAL
         );
 
-        Faculty faculty = new Faculty(1, "CNPM", "Công nghệ Phần mềm");
+        faculty = new Faculty(1, "CNPM", "Công nghệ Phần mềm");
         academicClass = new AcademicClass(10, "SE104.O11", "KTPM K19", "K19", faculty);
 
         lenient().when(passwordEncoder.encode(anyString())).thenAnswer(inv -> "BCRYPT_" + inv.getArgument(0));
@@ -116,7 +122,7 @@ class StudentImportServiceImplTest {
     }
 
     @Test
-    @DisplayName("generateImportTemplate: Tạo file .xlsx hợp lệ đủ 7 header chuẩn và 2 dòng mẫu")
+    @DisplayName("generateImportTemplate: Tạo file .xlsx hợp lệ đủ 8 header chuẩn (gồm Mã khoa) và 2 dòng mẫu")
     void generateImportTemplate_ReturnsValidXlsx() throws Exception {
         byte[] bytes = studentImportService.generateImportTemplate();
         assertThat(bytes).isNotEmpty();
@@ -132,9 +138,12 @@ class StudentImportServiceImplTest {
             assertThat(header.getCell(4).getStringCellValue()).isEqualTo("Mã lớp");
             assertThat(header.getCell(5).getStringCellValue()).isEqualTo("Ngày sinh");
             assertThat(header.getCell(6).getStringCellValue()).isEqualTo("Giới tính");
+            assertThat(header.getCell(7).getStringCellValue()).isEqualTo("Mã khoa");
 
             assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("24520001");
+            assertThat(sheet.getRow(1).getCell(7).getStringCellValue()).isEqualTo("CNPM");
             assertThat(sheet.getRow(2).getCell(0).getStringCellValue()).isEqualTo("24520002");
+            assertThat(sheet.getRow(2).getCell(7).getStringCellValue()).isEqualTo("CNPM");
         }
     }
 
@@ -311,6 +320,115 @@ class StudentImportServiceImplTest {
         assertThat(result.getTotalRows()).isEqualTo(1);
         assertThat(result.getSuccessCount()).isEqualTo(1);
         assertThat(result.getErrorCount()).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("importStudentsFromExcel: Tự động tạo AcademicClass theo Mã khoa khi lớp chưa tồn tại và báo lỗi khi thiếu/sai Mã khoa")
+    void importStudentsFromExcel_AutoCreatesAcademicClassByFacultyCode() throws Exception {
+        Faculty khmtFaculty = new Faculty(2, "KHMT", "Khoa học Máy tính");
+        java.util.Map<String, AcademicClass> dynamicClasses = new java.util.HashMap<>();
+        dynamicClasses.put("SE104.O11", academicClass);
+        java.util.concurrent.atomic.AtomicInteger classIdSeq = new java.util.concurrent.atomic.AtomicInteger(20);
+
+        when(academicClassRepository.findByClassCodeIgnoreCase(anyString()))
+                .thenAnswer(inv -> Optional.ofNullable(dynamicClasses.get(inv.<String>getArgument(0).toUpperCase(java.util.Locale.ROOT))));
+        when(academicClassRepository.save(any(AcademicClass.class))).thenAnswer(inv -> {
+            AcademicClass created = inv.getArgument(0);
+            created.setId(classIdSeq.incrementAndGet());
+            dynamicClasses.put(created.getClassCode().toUpperCase(java.util.Locale.ROOT), created);
+            return created;
+        });
+        when(facultyRepository.findByFacultyCodeIgnoreCase(anyString())).thenAnswer(inv -> {
+            String code = inv.getArgument(0);
+            if ("CNPM".equalsIgnoreCase(code)) {
+                return Optional.of(faculty);
+            }
+            if ("KHMT".equalsIgnoreCase(code)) {
+                return Optional.of(khmtFaculty);
+            }
+            return Optional.empty();
+        });
+
+        String[] headers8 = {"MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính", " mã   khoa "};
+        byte[] bytes = buildWorkbookWithCustomHeaders(headers8, List.of(
+                // Row 2: Lớp mới SE999.K19 + Mã khoa CNPM -> tự tạo lớp với academicYear K19
+                new Object[]{"24520101", "Nguyễn Văn Mới", "24520101@gm.uit.edu.vn", "0901111111", "SE999.K19", "2006-01-10", "Nam", "CNPM"},
+                // Row 3: Cùng lớp SE999.K19 vừa tạo, bỏ trống Mã khoa -> dùng lại lớp vừa tạo
+                new Object[]{"24520102", "Trần Thị Thứ Hai", "24520102@gm.uit.edu.vn", "0901111112", "SE999.K19", "2006-02-10", "Nữ", ""},
+                // Row 4: MSSV dạng chữ -> fallback academicYear = K2026
+                new Object[]{"SV202601", "Lê Quốc Bảo", "sv202601@gm.uit.edu.vn", "", "AI101", "2006-03-10", "Nam", "KHMT"},
+                // Row 5: MSSV 2 chữ số đầu tạo khóa <= 0 (01 -> 2001 - 2005 = -4) -> fallback K2026
+                new Object[]{"01520001", "Phạm Cựu SV", "", "", "AI102", "", "", "KHMT"},
+                // Row 6: Lớp mới nhưng thiếu Mã khoa -> lỗi yêu cầu Mã khoa
+                new Object[]{"24520103", "Thiếu Mã Khoa", "", "", "NEWCLS01", "", "", ""},
+                // Row 7: Lớp mới nhưng Mã khoa không tồn tại -> 404
+                new Object[]{"24520104", "Sai Mã Khoa", "", "", "NEWCLS02", "", "", "NOFAC"},
+                // Row 8: Mã khoa vượt quá 10 ký tự -> lỗi validation
+                new Object[]{"24520105", "Mã Khoa Quá Dài", "", "", "NEWCLS03", "", "", "MA_KHOA_DAI_11"}
+        ));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "auto-class.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                bytes
+        );
+
+        ImportStudentsResultResponse result = studentImportService.importStudentsFromExcel(file);
+
+        assertThat(result.getTotalRows()).isEqualTo(7);
+        assertThat(result.getSuccessCount()).isEqualTo(4);
+        assertThat(result.getErrorCount()).isEqualTo(3);
+        assertThat(result.getErrors()).extracting(ImportStudentsResultResponse.RowError::getRowNumber)
+                .containsExactly(6, 7, 8);
+        assertThat(result.getErrors().get(0).getReason()).contains("Mã khoa");
+        assertThat(result.getErrors().get(1).getReason()).contains("NOFAC");
+        assertThat(result.getErrors().get(2).getReason()).contains("10 ký tự");
+
+        ArgumentCaptor<AcademicClass> classCaptor = ArgumentCaptor.forClass(AcademicClass.class);
+        verify(academicClassRepository, times(3)).save(classCaptor.capture());
+        List<AcademicClass> createdClasses = classCaptor.getAllValues();
+        assertThat(createdClasses).extracting(AcademicClass::getClassCode)
+                .containsExactly("SE999.K19", "AI101", "AI102");
+        assertThat(createdClasses).extracting(AcademicClass::getAcademicYear)
+                .containsExactly("K19", "K2026", "K2026");
+        assertThat(createdClasses.get(0).getFaculty()).isEqualTo(faculty);
+        assertThat(createdClasses.get(1).getFaculty()).isEqualTo(khmtFaculty);
+
+        // Kiểm tra tiêu đề cột 8 sai tên -> BadRequestException
+        String[] badCol8Headers = {"MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính", "Tên khoa"};
+        byte[] badCol8Bytes = buildWorkbookWithCustomHeaders(badCol8Headers, List.<Object[]>of(
+                new Object[]{"24520200", "Test", "", "", "SE104.O11", "", "", "CNPM"}
+        ));
+        MockMultipartFile badCol8File = new MockMultipartFile(
+                "file", "bad-col8.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                badCol8Bytes
+        );
+        assertThatThrownBy(() -> studentImportService.importStudentsFromExcel(badCol8File))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Mã khoa");
+
+        // Kiểm tra constructor @Autowired và nhánh facultyRepository == null
+        StudentImportServiceImpl springCtorService = new StudentImportServiceImpl(
+                userRepository, studentRepository, academicClassRepository, facultyRepository,
+                passwordEncoder, transactionManager, TEST_INITIAL_CREDENTIAL
+        );
+        assertThat(springCtorService.generateImportTemplate()).isNotEmpty();
+
+        StudentImportServiceImpl noFacultyRepoService = new StudentImportServiceImpl(
+                userRepository, studentRepository, academicClassRepository,
+                passwordEncoder, null, null, TEST_INITIAL_CREDENTIAL
+        );
+        byte[] missingFacultyRepoBytes = buildWorkbookWithCustomHeaders(headers8, List.<Object[]>of(
+                new Object[]{"24520201", "No Faculty Repo", "", "", "BRANDNEW", "", "", "CNPM"}
+        ));
+        ImportStudentsResultResponse noRepoRes = noFacultyRepoService.importStudentsFromExcel(
+                new MockMultipartFile("file", "no-repo.xlsx",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        missingFacultyRepoBytes)
+        );
+        assertThat(noRepoRes.getErrorCount()).isEqualTo(1);
+        assertThat(noRepoRes.getErrors().get(0).getReason()).contains("chưa sẵn sàng tra cứu mã khoa");
     }
 
     private byte[] buildWorkbookBytes(List<Object[]> rows) throws Exception {
