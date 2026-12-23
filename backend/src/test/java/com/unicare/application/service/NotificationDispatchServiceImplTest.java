@@ -433,16 +433,76 @@ class NotificationDispatchServiceImplTest {
 
         List<Notification> notifs = notifCaptor.getAllValues();
         assertThat(notifs.get(0).getType()).isEqualTo(NotificationDispatchServiceImpl.TYPE_HANDBOOK_REVIEW);
-        assertThat(notifs.get(0).getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_HANDBOOK_REVIEWED);
+        assertThat(notifs.get(0).getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_HANDBOOK_APPROVED);
         assertThat(notifs.get(0).getTitle()).contains("duyệt đăng");
         assertThat(notifs.get(0).getContent()).contains("Kỹ thuật hít thở giảm căng thẳng");
 
+        assertThat(notifs.get(1).getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_HANDBOOK_REJECTED);
         assertThat(notifs.get(1).getTitle()).contains("cần chỉnh sửa");
         assertThat(notifs.get(1).getContent()).contains("Thiếu nguồn tham khảo chuyên môn");
+        assertThat(notifs.get(2).getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_HANDBOOK_REJECTED);
         assertThat(notifs.get(2).getContent()).contains("#56").contains("Không nêu lý do");
         assertThat(recipientCaptor.getAllValues())
                 .extracting(r -> r.getUser().getId())
                 .containsExactly(20L, 20L, 20L);
+    }
+
+    @Test
+    @DisplayName("notifyHandbookSubmitted: Gửi thông báo cho Phòng CTSV khi Bác sĩ nộp mới hoặc gửi duyệt lại bài Cẩm nang")
+    @SuppressWarnings("unchecked")
+    void notifyHandbookSubmitted_NewResubmitAndEdgeCases() {
+        Handbook handbook = Handbook.builder()
+                .id(60L)
+                .title("Cách ngủ ngon mùa thi")
+                .topic("SLEEP_HYGIENE")
+                .content("Nội dung")
+                .build();
+
+        // Edge cases không gửi thông báo
+        dispatchService.notifyHandbookSubmitted(null, counselorUser, false);
+        NotificationDispatchServiceImpl noUserRepoService = new NotificationDispatchServiceImpl(
+                notificationRepository, notificationRecipientRepository);
+        noUserRepoService.notifyHandbookSubmitted(handbook, counselorUser, false);
+
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE)).thenReturn(null);
+        dispatchService.notifyHandbookSubmitted(handbook, counselorUser, false);
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE)).thenReturn(Collections.emptyList());
+        dispatchService.notifyHandbookSubmitted(handbook, counselorUser, false);
+        verify(notificationRepository, never()).save(any(Notification.class));
+
+        // Gửi mới & gửi duyệt lại tới nhiều tài khoản CTSV (khử trùng lặp)
+        when(userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE))
+                .thenReturn(List.of(ctsvUser1, ctsvUser2, ctsvUser1));
+
+        dispatchService.notifyHandbookSubmitted(handbook, counselorUser, false);
+        dispatchService.notifyHandbookSubmitted(
+                Handbook.builder().id(61L).title("   ").build(),
+                User.builder().fullName("   ").build(),
+                true
+        );
+        dispatchService.notifyHandbookSubmitted(handbook, null, true);
+
+        ArgumentCaptor<Notification> notifCaptor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(3)).save(notifCaptor.capture());
+
+        List<Notification> notifs = notifCaptor.getAllValues();
+        assertThat(notifs.get(0).getType()).isEqualTo(NotificationDispatchServiceImpl.TYPE_HANDBOOK_REVIEW);
+        assertThat(notifs.get(0).getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_HANDBOOK_SUBMITTED);
+        assertThat(notifs.get(0).getTitle()).contains("mới chờ duyệt");
+        assertThat(notifs.get(0).getContent()).contains("ThS. Nguyễn Tâm Lý").contains("Cách ngủ ngon mùa thi");
+
+        assertThat(notifs.get(1).getTopic()).isEqualTo(NotificationDispatchServiceImpl.TOPIC_HANDBOOK_SUBMITTED);
+        assertThat(notifs.get(1).getTitle()).contains("gửi duyệt lại");
+        assertThat(notifs.get(1).getContent()).contains("Chuyên gia tâm lý").contains("#61");
+
+        assertThat(notifs.get(2).getContent()).contains("Chuyên gia tâm lý").contains("Cách ngủ ngon mùa thi");
+
+        ArgumentCaptor<List<NotificationRecipient>> batchCaptor = ArgumentCaptor.forClass(List.class);
+        verify(notificationRecipientRepository, times(3)).saveAll(batchCaptor.capture());
+        assertThat(batchCaptor.getValue())
+                .extracting(r -> r.getUser().getId())
+                .containsExactly(30L, 31L);
+        verify(emailNotificationSender, times(3)).sendNotificationEmailsAsync(any(Notification.class), anyList());
     }
 
     @Test

@@ -35,7 +35,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -401,5 +405,72 @@ class HandbookServiceImplTest {
         assertThatThrownBy(() -> handbookService.approveHandbook(9L, "  ")).isInstanceOf(AccessDeniedException.class);
         when(userRepository.findByUsername("24520579")).thenReturn(Optional.of(studentUser));
         assertThatThrownBy(() -> handbookService.approveHandbook(9L, "24520579")).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("Tích hợp NotificationDispatchService: Báo Admin khi nộp/gửi duyệt lại và gom duyệt/từ chối qua engine chung")
+    void unifiedNotificationDispatchService_SubmissionAndReview() {
+        NotificationDispatchService dispatchService = mock(NotificationDispatchService.class);
+        HandbookServiceImpl unifiedService = new HandbookServiceImpl(
+                handbookRepository, managementStaffRepository, userRepository, dispatchService);
+
+        when(userRepository.findByUsername("bs01")).thenReturn(Optional.of(doctorUser));
+        when(userRepository.findByUsername("admin01")).thenReturn(Optional.of(adminUser));
+        when(managementStaffRepository.findById(1L)).thenReturn(Optional.of(managementStaff));
+        when(handbookRepository.save(any(Handbook.class))).thenAnswer(inv -> {
+            Handbook h = inv.getArgument(0);
+            if (h.getId() == null) {
+                h.setId(99L);
+            }
+            return h;
+        });
+
+        // 1. Tạo bài mới -> gọi notifyHandbookSubmitted(..., false)
+        HandbookRequest newReq = HandbookRequest.builder()
+                .title("Bài mới chờ duyệt")
+                .content("Nội dung chi tiết")
+                .topic("RELAXATION")
+                .build();
+        HandbookResponse created = unifiedService.createDoctorHandbook(newReq, "bs01");
+        assertThat(created.getStatus()).isEqualTo("PENDING");
+        verify(dispatchService, times(1)).notifyHandbookSubmitted(any(Handbook.class), eq(doctorUser), eq(false));
+
+        // 2. Sửa bài đang PENDING -> không spam lại thông báo nộp bài
+        when(handbookRepository.findByIdWithPublisher(9L)).thenReturn(Optional.of(pendingHandbook));
+        unifiedService.updateDoctorHandbook(9L, newReq, "bs01");
+        verify(dispatchService, times(1)).notifyHandbookSubmitted(any(Handbook.class), eq(doctorUser), eq(false));
+        verify(dispatchService, never()).notifyHandbookSubmitted(any(Handbook.class), eq(doctorUser), eq(true));
+
+        // 3. Sửa gửi duyệt lại từ REJECTED -> gọi notifyHandbookSubmitted(..., true)
+        when(handbookRepository.findByIdWithPublisher(12L)).thenReturn(Optional.of(rejectedHandbook));
+        unifiedService.updateDoctorHandbook(12L, newReq, "bs01");
+        verify(dispatchService, times(1)).notifyHandbookSubmitted(eq(rejectedHandbook), eq(doctorUser), eq(true));
+
+        // 4. Duyệt và từ chối -> gọi notifyHandbookReviewed qua engine chung
+        Handbook pendingApprove = Handbook.builder()
+                .id(20L).title("Chờ duyệt 20").content("ND").topic("RELAXATION")
+                .status("PENDING").author(doctorUser).build();
+        when(handbookRepository.findByIdWithPublisher(20L)).thenReturn(Optional.of(pendingApprove));
+        unifiedService.approveHandbook(20L, "admin01");
+        verify(dispatchService).notifyHandbookReviewed(eq(pendingApprove), eq(doctorUser), eq(true), eq(null));
+
+        Handbook pendingReject = Handbook.builder()
+                .id(21L).title("Chờ duyệt 21").content("ND").topic("RELAXATION")
+                .status("PENDING").author(doctorUser).build();
+        when(handbookRepository.findByIdWithPublisher(21L)).thenReturn(Optional.of(pendingReject));
+        unifiedService.rejectHandbook(21L, "Thiếu dẫn chứng", "admin01");
+        verify(dispatchService).notifyHandbookReviewed(eq(pendingReject), eq(doctorUser), eq(false), eq("Thiếu dẫn chứng"));
+
+        // 5. Nếu NotificationDispatchService ném lỗi vẫn không fail create/approve
+        doThrow(new RuntimeException("Notify error"))
+                .when(dispatchService).notifyHandbookSubmitted(any(), any(), eq(false));
+        doThrow(new RuntimeException("Review notify error"))
+                .when(dispatchService).notifyHandbookReviewed(any(), any(), eq(true), eq(null));
+        assertThat(unifiedService.createDoctorHandbook(newReq, "bs01").getStatus()).isEqualTo("PENDING");
+        Handbook pendingErr = Handbook.builder()
+                .id(22L).title("Chờ duyệt 22").content("ND").topic("RELAXATION")
+                .status("PENDING").author(doctorUser).build();
+        when(handbookRepository.findByIdWithPublisher(22L)).thenReturn(Optional.of(pendingErr));
+        assertThat(unifiedService.approveHandbook(22L, "admin01").getStatus()).isEqualTo("PUBLISHED");
     }
 }

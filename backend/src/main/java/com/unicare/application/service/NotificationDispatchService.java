@@ -40,6 +40,11 @@ public interface NotificationDispatchService {
     void notifyCounselingCompleted(MedicalCheckup checkup);
 
     /**
+     * Gửi thông báo cho Phòng CTSV / Ban quản lý khi Bác sĩ / Chuyên gia nộp bài viết Cẩm nang mới (hoặc gửi duyệt lại).
+     */
+    void notifyHandbookSubmitted(Handbook handbook, User authorUser, boolean isResubmission);
+
+    /**
      * Gửi thông báo cho Bác sĩ / Chuyên gia tác giả khi Phòng CTSV duyệt hoặc từ chối bài viết Cẩm nang.
      */
     void notifyHandbookReviewed(Handbook handbook, User authorUser, boolean approved, String rejectReason);
