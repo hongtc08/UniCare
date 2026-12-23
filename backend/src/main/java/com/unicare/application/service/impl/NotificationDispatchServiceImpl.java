@@ -55,6 +55,9 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
     public static final String TOPIC_APPOINTMENT_REMINDER_2H = "APPOINTMENT_REMINDER_2H";
     public static final String TOPIC_COUNSELING_COMPLETED = "COUNSELING_COMPLETED";
     public static final String TOPIC_COUNSELING_RESULT_CTSV = "COUNSELING_RESULT_CTSV";
+    public static final String TOPIC_HANDBOOK_SUBMITTED = "HANDBOOK_SUBMITTED";
+    public static final String TOPIC_HANDBOOK_APPROVED = "HANDBOOK_APPROVED";
+    public static final String TOPIC_HANDBOOK_REJECTED = "HANDBOOK_REJECTED";
     public static final String TOPIC_HANDBOOK_REVIEWED = "HANDBOOK_REVIEWED";
     public static final String SCOPE_PERSONAL = "PERSONAL";
     public static final String STATUS_SENT = "SENT";
@@ -344,6 +347,46 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
 
     @Override
     @Transactional
+    public void notifyHandbookSubmitted(Handbook handbook, User authorUser, boolean isResubmission) {
+        if (handbook == null || userRepository == null) {
+            return;
+        }
+
+        List<User> ctsvUsers = userRepository.findByRoleAndStatus(Role.BAN_QUAN_LY, UserStatus.ACTIVE);
+        if (ctsvUsers == null || ctsvUsers.isEmpty()) {
+            return;
+        }
+
+        String handbookTitle = (handbook.getTitle() != null && !handbook.getTitle().isBlank())
+                ? handbook.getTitle().trim()
+                : ("#" + handbook.getId());
+        String authorName = (authorUser != null && authorUser.getFullName() != null
+                && !authorUser.getFullName().isBlank())
+                ? authorUser.getFullName().trim()
+                : "Chuyên gia tâm lý";
+
+        String title = isResubmission
+                ? "Bài viết cẩm nang được gửi duyệt lại"
+                : "Có bài viết cẩm nang mới chờ duyệt";
+        String content = isResubmission
+                ? String.format(
+                        "Chuyên gia tâm lý %s đã chỉnh sửa và gửi duyệt lại bài viết cẩm nang \"%s\". Vui lòng kiểm tra và xét duyệt.",
+                        authorName, handbookTitle)
+                : String.format(
+                        "Chuyên gia tâm lý %s đã gửi bài viết cẩm nang mới \"%s\" chờ Phòng CTSV phê duyệt.",
+                        authorName, handbookTitle);
+
+        dispatchPersonalNotifications(
+                ctsvUsers,
+                TYPE_HANDBOOK_REVIEW,
+                TOPIC_HANDBOOK_SUBMITTED,
+                title,
+                content
+        );
+    }
+
+    @Override
+    @Transactional
     public void notifyHandbookReviewed(Handbook handbook, User authorUser, boolean approved, String rejectReason) {
         if (handbook == null || authorUser == null || authorUser.getId() == null) {
             return;
@@ -362,7 +405,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
             dispatchPersonalNotification(
                     authorUser,
                     TYPE_HANDBOOK_REVIEW,
-                    TOPIC_HANDBOOK_REVIEWED,
+                    TOPIC_HANDBOOK_APPROVED,
                     title,
                     content
             );
@@ -378,7 +421,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
         dispatchPersonalNotification(
                 authorUser,
                 TYPE_HANDBOOK_REVIEW,
-                TOPIC_HANDBOOK_REVIEWED,
+                TOPIC_HANDBOOK_REJECTED,
                 title,
                 content
         );

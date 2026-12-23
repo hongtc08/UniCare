@@ -4,6 +4,7 @@ import com.unicare.application.dto.HandbookSectionDto;
 import com.unicare.application.dto.request.HandbookRequest;
 import com.unicare.application.dto.response.HandbookResponse;
 import com.unicare.application.service.HandbookService;
+import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.common.util.HandbookContentUtils;
@@ -79,12 +80,23 @@ public class HandbookServiceImpl implements HandbookService {
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientRepository notificationRecipientRepository;
+    private final NotificationDispatchService notificationDispatchService;
 
     public HandbookServiceImpl(
             HandbookRepository handbookRepository,
             ManagementStaffRepository managementStaffRepository,
             UserRepository userRepository) {
-        this(handbookRepository, managementStaffRepository, userRepository, null, null);
+        this(handbookRepository, managementStaffRepository, userRepository, null, null, null);
+    }
+
+    public HandbookServiceImpl(
+            HandbookRepository handbookRepository,
+            ManagementStaffRepository managementStaffRepository,
+            UserRepository userRepository,
+            NotificationRepository notificationRepository,
+            NotificationRecipientRepository notificationRecipientRepository) {
+        this(handbookRepository, managementStaffRepository, userRepository,
+                notificationRepository, notificationRecipientRepository, null);
     }
 
     @Autowired
@@ -92,13 +104,24 @@ public class HandbookServiceImpl implements HandbookService {
             HandbookRepository handbookRepository,
             ManagementStaffRepository managementStaffRepository,
             UserRepository userRepository,
+            NotificationDispatchService notificationDispatchService) {
+        this(handbookRepository, managementStaffRepository, userRepository,
+                null, null, notificationDispatchService);
+    }
+
+    private HandbookServiceImpl(
+            HandbookRepository handbookRepository,
+            ManagementStaffRepository managementStaffRepository,
+            UserRepository userRepository,
             NotificationRepository notificationRepository,
-            NotificationRecipientRepository notificationRecipientRepository) {
+            NotificationRecipientRepository notificationRecipientRepository,
+            NotificationDispatchService notificationDispatchService) {
         this.handbookRepository = handbookRepository;
         this.managementStaffRepository = managementStaffRepository;
         this.userRepository = userRepository;
         this.notificationRepository = notificationRepository;
         this.notificationRecipientRepository = notificationRecipientRepository;
+        this.notificationDispatchService = notificationDispatchService;
     }
 
     @Override
@@ -172,6 +195,7 @@ public class HandbookServiceImpl implements HandbookService {
                 .build();
 
         Handbook saved = handbookRepository.save(handbook);
+        notifyAdminsAboutSubmission(saved, doctor, false);
         return HandbookResponse.fromEntity(saved);
     }
 
@@ -206,6 +230,9 @@ public class HandbookServiceImpl implements HandbookService {
         existing.setPublishedAt(null);
 
         Handbook saved = handbookRepository.save(existing);
+        if (STATUS_REJECTED.equals(currentStatus)) {
+            notifyAdminsAboutSubmission(saved, doctor, true);
+        }
         return HandbookResponse.fromEntity(saved);
     }
 
@@ -308,12 +335,33 @@ public class HandbookServiceImpl implements HandbookService {
         handbookRepository.delete(existing);
     }
 
-    private void notifyAuthorAboutReview(Handbook handbook, User reviewer, boolean approved, String rejectReason) {
-        if (notificationRepository == null || notificationRecipientRepository == null) {
+    private void notifyAdminsAboutSubmission(Handbook handbook, User author, boolean isResubmission) {
+        if (notificationDispatchService == null) {
             return;
         }
+        try {
+            notificationDispatchService.notifyHandbookSubmitted(handbook, author, isResubmission);
+        } catch (Exception ex) {
+            log.warn("Không thể gửi thông báo nộp cẩm nang #{} cho Phòng CTSV: {}",
+                    handbook.getId(), ex.getMessage());
+        }
+    }
+
+    private void notifyAuthorAboutReview(Handbook handbook, User reviewer, boolean approved, String rejectReason) {
         User author = handbook.getAuthor();
         if (author == null || author.getId() == null) {
+            return;
+        }
+        if (notificationDispatchService != null) {
+            try {
+                notificationDispatchService.notifyHandbookReviewed(handbook, author, approved, rejectReason);
+            } catch (Exception ex) {
+                log.warn("Không thể gửi thông báo duyệt cẩm nang #{} cho tác giả: {}",
+                        handbook.getId(), ex.getMessage());
+            }
+            return;
+        }
+        if (notificationRepository == null || notificationRecipientRepository == null) {
             return;
         }
         try {
