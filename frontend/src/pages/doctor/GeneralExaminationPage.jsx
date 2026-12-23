@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { useParams, useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -31,10 +31,15 @@ export default function GeneralExaminationPage() {
   const { id: pathId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Params từ URL
   const appointmentId = searchParams.get("appointmentId");
   const studentIdParam = searchParams.get("studentId");
+  const backTarget = location.state?.from || (pathId ? "/medical-records" : "/medical-list");
+  const backTitle = backTarget === "/medical-records"
+    ? "Quay lại hồ sơ tư vấn"
+    : "Quay lại lịch tư vấn hôm nay";
 
   // State quản lý phiếu tư vấn tâm lý
   const [activeRightTab, setActiveRightTab] = useState("overview");
@@ -103,6 +108,10 @@ export default function GeneralExaminationPage() {
     let active = true;
 
     async function initializeCheckup() {
+      if (!pathId && !appointmentId && !studentIdParam) {
+        navigate("/medical-list", { replace: true });
+        return;
+      }
       try {
         // 1. Nạp dữ liệu phiếu tư vấn nếu có ID trên path param (/doctor/checkups/:id)
         if (pathId) {
@@ -188,7 +197,7 @@ export default function GeneralExaminationPage() {
     return () => {
       active = false;
     };
-  }, [pathId, appointmentId]);
+  }, [pathId, appointmentId, studentIdParam, navigate]);
 
   const effectiveStudentId =
     checkupDetail?.studentId ||
@@ -293,7 +302,7 @@ export default function GeneralExaminationPage() {
         latestDetail = created;
         setCheckupId(targetId);
         setCheckupDetail(created);
-        navigate(`/doctor/checkups/${targetId}`, { replace: true });
+        navigate(`/doctor/checkups/${targetId}`, { replace: true, state: location.state });
       } else {
         const updated = await medicalRecordApi.updateCheckup(targetId, payload);
         latestDetail = updated;
@@ -359,7 +368,7 @@ export default function GeneralExaminationPage() {
         "Hoàn tất buổi tư vấn thành công! Phiếu tư vấn đã được chuyển sang chế độ Chỉ đọc.",
         "success"
       );
-      navigate(`/doctor/checkups/${targetId}`, { replace: true });
+      navigate(`/doctor/checkups/${targetId}`, { replace: true, state: location.state });
     } catch (err) {
       console.error("Lỗi khi hoàn tất buổi tư vấn:", err);
       const msg =
@@ -408,7 +417,7 @@ export default function GeneralExaminationPage() {
         "Lập phiếu đề xuất khám chuyên sâu thành công! Buổi tư vấn đã được hoàn tất và khóa chỉ đọc.",
         "success"
       );
-      navigate(`/doctor/checkups/${targetId}`, { replace: true });
+      navigate(`/doctor/checkups/${targetId}`, { replace: true, state: location.state });
       setPrintModalOpen(true);
     } catch (err) {
       console.error("Lỗi khi lập phiếu đề xuất khám chuyên sâu:", err);
@@ -437,9 +446,9 @@ export default function GeneralExaminationPage() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate("/doctor/appointments")}
+            onClick={() => navigate(backTarget)}
             className="w-10 h-10 bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-xl shadow-xs flex items-center justify-center transition-colors"
-            title="Quay lại danh sách lịch tư vấn"
+            title={backTitle}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>

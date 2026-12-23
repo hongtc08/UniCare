@@ -273,7 +273,7 @@ export default function DoctorAppointmentList() {
   // Bắt đầu khám bệnh: Điều hướng sang /doctor/checkups/new?appointmentId={id}
   const handleStartExamination = () => {
     if (!selectedAppointment) return;
-    navigate(`/doctor/checkups/new?appointmentId=${selectedAppointment.id}`);
+    navigate(`/doctor/checkups/new?appointmentId=${selectedAppointment.id}`, { state: { from: "/medical-list" } });
   };
 
   // Helper render badge trạng thái chuẩn màu UniCare

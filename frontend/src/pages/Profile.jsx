@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import ChangePasswordModal from "../components/ChangePasswordModal";
 import { User, KeyRound, ShieldCheck } from "lucide-react";
+import { ROLE_LABELS } from "../config/roles";
 import StudentHealthProfile from "./health-profile/StudentHealthProfile";
 
 const Profile = () => {
@@ -28,7 +29,7 @@ const Profile = () => {
               <p className="text-sm text-gray-500">
                 Vai trò:{" "}
                 <span className="font-semibold text-blue-600">
-                  {user?.role || "SINH_VIEN"}
+                  {ROLE_LABELS[user?.role] || user?.role || "Sinh viên"}
                 </span>
               </p>
             </div>
@@ -53,7 +54,7 @@ const Profile = () => {
               Quyền hạn hệ thống:
             </span>
             <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-medium">
-              {user?.role || "SINH_VIEN"}
+              {ROLE_LABELS[user?.role] || user?.role || "Sinh viên"}
             </span>
           </div>
         </div>
@@ -65,7 +66,7 @@ const Profile = () => {
               Bảo mật tài khoản
             </h4>
             <p className="text-xs text-gray-500 mt-0.5">
-              Nên đổi mật khẩu định kỳ để bảo vệ dữ liệu y tế cá nhân
+              Nên đổi mật khẩu định kỳ để bảo vệ tài khoản và thông tin tư vấn
             </p>
           </div>
           <button
