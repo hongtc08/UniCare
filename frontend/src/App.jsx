@@ -30,15 +30,6 @@ function HomeRedirect() {
   return <Navigate to={ROLE_HOME[user?.role] || "/login"} replace />;
 }
 
-function UpcomingFeature() {
-  return (
-    <section className="data-panel upcoming-feature">
-      <h1>Chức năng đang được phát triển</h1>
-      <p>Phân hệ này sẽ được bổ sung trong sprint tiếp theo.</p>
-    </section>
-  );
-}
-
 export default function App() {
   return (
     <AuthProvider>
@@ -92,7 +83,6 @@ export default function App() {
                 <Route path="/admin/counseling-results" element={<AdminCounselingResultsPage />} />
                 <Route path="/admin/reports" element={<AdminReportsPage />} />
                 <Route path="/admin/notifications" element={<AdminNotificationsAndHandbooks />} />
-                <Route path="/admin/settings" element={<UpcomingFeature />} />
                 <Route path="/admin/accounts" element={<Accounts />} />
               </Route>
             </Route>
