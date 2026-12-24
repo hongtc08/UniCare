@@ -199,6 +199,9 @@ public class BroadcastNotificationServiceImpl implements BroadcastNotificationSe
         existing.setTargetScope(payload.targetScope());
         existing.setScopeValue(payload.scopeValue());
         existing.setStatus(payload.status());
+        if (STATUS_SENT.equalsIgnoreCase(payload.status())) {
+            existing.setCreatedAt(OffsetDateTime.now(clock));
+        }
         if (existing.getAuthor() == null) {
             existing.setAuthor(author);
         }

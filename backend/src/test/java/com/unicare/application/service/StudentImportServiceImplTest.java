@@ -232,6 +232,7 @@ class StudentImportServiceImplTest {
         ArgumentCaptor<Student> studentCaptor = ArgumentCaptor.forClass(Student.class);
         verify(studentRepository, times(4)).save(studentCaptor.capture());
         List<Student> savedStudents = studentCaptor.getAllValues();
+        assertThat(savedStudents).allSatisfy(s -> assertThat(s.getId()).isNull());
         assertThat(savedStudents).extracting(Student::getStudentCode)
                 .containsExactly("24520001", "24520002", "24520003", "24520012");
         assertThat(savedStudents.get(0).getUser().getPassword())

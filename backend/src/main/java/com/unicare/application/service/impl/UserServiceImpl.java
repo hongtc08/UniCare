@@ -265,7 +265,11 @@ public class UserServiceImpl implements UserService {
                     user.getId(),
                     studentRepository::existsByStudentCodeIgnoreCase
             );
-            student = new Student(user.getId(), user, studentCode, resolvedClass);
+            student = Student.builder()
+                    .user(user)
+                    .studentCode(studentCode)
+                    .academicClass(resolvedClass)
+                    .build();
         } else {
             String updatedCode = resolveUpdatedCode(
                     explicitStudentCode,
@@ -281,8 +285,8 @@ public class UserServiceImpl implements UserService {
             }
         }
 
-        studentRepository.save(student);
-        user.setStudent(student);
+        Student savedStudent = studentRepository.save(student);
+        user.setStudent(savedStudent);
     }
 
     private void syncMedicalStaffProfile(User user, String explicitStaffCode, String rawTitle, String rawSpecialty) {
@@ -301,7 +305,6 @@ public class UserServiceImpl implements UserService {
                     medicalStaffRepository::existsByStaffCodeIgnoreCase
             );
             staff = MedicalStaff.builder()
-                    .id(user.getId())
                     .user(user)
                     .staffCode(staffCode)
                     .title(normalizeStaffTitle(rawTitle))
@@ -329,8 +332,8 @@ public class UserServiceImpl implements UserService {
             }
         }
 
-        medicalStaffRepository.save(staff);
-        user.setMedicalStaff(staff);
+        MedicalStaff savedStaff = medicalStaffRepository.save(staff);
+        user.setMedicalStaff(savedStaff);
     }
 
     private void syncManagementStaffProfile(User user, String explicitStaffCode) {
@@ -349,7 +352,6 @@ public class UserServiceImpl implements UserService {
                     managementStaffRepository::existsByStaffCodeIgnoreCase
             );
             managementStaff = ManagementStaff.builder()
-                    .id(user.getId())
                     .user(user)
                     .staffCode(staffCode)
                     .build();
@@ -365,8 +367,8 @@ public class UserServiceImpl implements UserService {
             }
         }
 
-        managementStaffRepository.save(managementStaff);
-        user.setManagementStaff(managementStaff);
+        ManagementStaff savedManagementStaff = managementStaffRepository.save(managementStaff);
+        user.setManagementStaff(savedManagementStaff);
     }
 
     private AcademicClass resolveAcademicClass(Integer classId, String classCode) {

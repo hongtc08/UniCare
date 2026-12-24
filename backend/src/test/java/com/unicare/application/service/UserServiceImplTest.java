@@ -152,7 +152,10 @@ class UserServiceImplTest {
         assertThat(response.getClassName()).isEqualTo("Kỹ thuật phần mềm 2024");
         assertThat(response.getFacultyName()).isEqualTo("Công nghệ Phần mềm");
         assertThat(response.getStatus()).isEqualTo(UserStatus.ACTIVE);
-        verify(studentRepository).save(any(Student.class));
+        org.mockito.ArgumentCaptor<Student> studentCaptor = org.mockito.ArgumentCaptor.forClass(Student.class);
+        verify(studentRepository).save(studentCaptor.capture());
+        assertThat(studentCaptor.getValue().getId()).isNull();
+        assertThat(studentCaptor.getValue().getUser().getId()).isEqualTo(2L);
     }
 
     @Test
@@ -178,6 +181,10 @@ class UserServiceImplTest {
         assertThat(response.getStaffCode()).isEqualTo("NV00000012");
         assertThat(response.getTitle()).isEqualTo("CHUYEN_GIA_TAM_LY");
         assertThat(response.getSpecialty()).isEqualTo("TAM_LY");
+        org.mockito.ArgumentCaptor<MedicalStaff> staffCaptor = org.mockito.ArgumentCaptor.forClass(MedicalStaff.class);
+        verify(medicalStaffRepository).save(staffCaptor.capture());
+        assertThat(staffCaptor.getValue().getId()).isNull();
+        assertThat(staffCaptor.getValue().getUser().getId()).isEqualTo(12L);
 
         // Kiểm tra giá trị mặc định CHUYEN_GIA_TAM_LY & TAM_LY khi không truyền title/specialty
         CreateUserRequest defaultDocReq = new CreateUserRequest("cg001", "ThS. Tư Vấn", Role.NHAN_VIEN_Y_TE, "   ");
@@ -218,7 +225,10 @@ class UserServiceImplTest {
         UserResponse response = userService.createUser(request);
 
         assertThat(response.getStaffCode()).isEqualTo("QL2026");
-        verify(managementStaffRepository).save(any(ManagementStaff.class));
+        org.mockito.ArgumentCaptor<ManagementStaff> mgtCaptor = org.mockito.ArgumentCaptor.forClass(ManagementStaff.class);
+        verify(managementStaffRepository).save(mgtCaptor.capture());
+        assertThat(mgtCaptor.getValue().getId()).isNull();
+        assertThat(mgtCaptor.getValue().getUser().getId()).isEqualTo(3L);
     }
 
     @Test

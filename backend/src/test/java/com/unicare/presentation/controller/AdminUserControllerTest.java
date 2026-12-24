@@ -145,6 +145,14 @@ class AdminUserControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.data.username").exists())
                 .andExpect(jsonPath("$.data.fullName").exists());
+
+        CreateUserRequest tooLongUsername = new CreateUserRequest("a".repeat(21), "Nguyễn Văn A", Role.SINH_VIEN, null);
+        mockMvc.perform(post("/api/admin/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(tooLongUsername)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data.username").value("Tên đăng nhập phải từ 3 đến 20 ký tự"));
     }
 
     @Test

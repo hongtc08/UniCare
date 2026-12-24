@@ -406,7 +406,6 @@ public class StudentImportServiceImpl implements StudentImportService {
         User savedUser = userRepository.save(newUser);
 
         Student student = Student.builder()
-                .id(savedUser.getId())
                 .user(savedUser)
                 .studentCode(studentCode)
                 .academicClass(academicClass)
@@ -414,8 +413,8 @@ public class StudentImportServiceImpl implements StudentImportService {
                 .gender(gender)
                 .build();
 
-        studentRepository.save(student);
-        savedUser.setStudent(student);
+        Student savedStudent = studentRepository.save(student);
+        savedUser.setStudent(savedStudent);
 
         return new ImportedRowIdentity(studentCode, email);
     }
