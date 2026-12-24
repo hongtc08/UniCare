@@ -146,6 +146,7 @@ class BroadcastNotificationServiceImplTest {
     void createDraft_AndUpdateToSent_AndBlockEditingSent() {
         when(userRepository.findByUsername("ctsv01")).thenReturn(Optional.of(managerUser));
 
+        java.time.OffsetDateTime oldDraftTime = java.time.OffsetDateTime.parse("2026-12-05T09:00:00+07:00");
         Notification draftEntity = Notification.builder()
                 .id(200L)
                 .type("BROADCAST")
@@ -154,6 +155,7 @@ class BroadcastNotificationServiceImplTest {
                 .targetScope("ALL")
                 .status("DRAFT")
                 .author(managerUser)
+                .createdAt(oldDraftTime)
                 .build();
 
         when(notificationRepository.save(any(Notification.class))).thenReturn(draftEntity);
@@ -184,6 +186,7 @@ class BroadcastNotificationServiceImplTest {
         BroadcastNotificationResponse published = service.updateBroadcast(200L, publishReq, "ctsv01");
         assertThat(published.getStatus()).isEqualTo("SENT");
         assertThat(published.getRecipientCount()).isEqualTo(1L);
+        assertThat(published.getCreatedAt()).isEqualTo(java.time.OffsetDateTime.parse("2026-12-06T10:00:00+07:00"));
 
         // Chặn sửa khi đã SENT
         assertThatThrownBy(() -> service.updateBroadcast(200L, publishReq, "ctsv01"))

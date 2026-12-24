@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 
 /**
  * Entity đại diện cho bảng notifications (Thông báo hệ thống / Thông báo y tế)
@@ -48,9 +49,9 @@ public class Notification {
     @JoinColumn(name = "author_id")
     private User author;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false)
     @Builder.Default
-    private OffsetDateTime createdAt = OffsetDateTime.now();
+    private OffsetDateTime createdAt = OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     @PrePersist
     public void prePersist() {
@@ -61,7 +62,7 @@ public class Notification {
             this.status = "SENT";
         }
         if (this.createdAt == null) {
-            this.createdAt = OffsetDateTime.now();
+            this.createdAt = OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         }
     }
 }
