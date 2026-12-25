@@ -33,6 +33,13 @@ test("a structured QR with an unsupported 17-character card retains validity for
  assert.deepEqual(parseInsuranceCode(code), {cardNumber:"SV4790123456789012",validFrom:"2027-01-01"});
  assert.deepEqual(parseInsuranceCode("SV4790123456789012"), {});
 });
+test("supports 12-digit VssID personal ID BHYT QR payload and encloses portrait QR area", () => {
+ const code = "080206000179|TĂNG CHẤN HỒNG|05/01/2006|1|TP.HCM|79 - 036|01/01/2027|-|23/12/2026|hash|-|4|01/01/2022|TP.HCM|$";
+ assert.deepEqual(parseInsuranceCode(code), {cardNumber:"080206000179",validFrom:"2027-01-01"});
+ const regions = insuranceScanRegions(899, 2000);
+ assert.ok(regions.length <= 10);
+ assert.ok(regions.some(({x,y,size}) => x <= 260 && x + size >= 410 && y <= 1190 && y + size >= 1345));
+});
 test("screenshot scan windows stay bounded and include the upper central QR area", () => {
  const regions = insuranceScanRegions(1170,2532);
  assert.deepEqual(regions[0], {x:293,y:146,size:585});

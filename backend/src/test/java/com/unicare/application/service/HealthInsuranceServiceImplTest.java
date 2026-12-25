@@ -110,6 +110,36 @@ class HealthInsuranceServiceImplTest {
         }
 
         @Test
+        @DisplayName("Thêm thẻ BHYT thành công theo chuẩn 12 chữ số định danh cá nhân/CCCD (VssID)")
+        void createHealthInsurance_Success_NewFormat12Digits() {
+                HealthInsuranceRequest request = new HealthInsuranceRequest(
+                                "080206000179",
+                                10L,
+                                LocalDate.now(),
+                                LocalDate.now().plusYears(1),
+                                "Bệnh viện đa khoa khu vực Thủ Đức",
+                                "Thành phố Hồ Chí Minh");
+
+                when(userRepository.findByUsername("nvyt01")).thenReturn(Optional.of(medicalStaffUser));
+                when(healthInsuranceRepository.existsByCardNumberIgnoreCase("080206000179")).thenReturn(false);
+                when(studentRepository.findById(10L)).thenReturn(Optional.of(student));
+                when(healthInsuranceRepository.existsByStudentId(10L)).thenReturn(false);
+                when(healthInsuranceRepository.save(any(HealthInsurance.class))).thenAnswer(invocation -> {
+                        HealthInsurance h = invocation.getArgument(0);
+                        h.setId(104L);
+                        return h;
+                });
+
+                HealthInsuranceResponse response = healthInsuranceService.createHealthInsurance(request, "nvyt01");
+
+                assertThat(response).isNotNull();
+                assertThat(response.getId()).isEqualTo(104L);
+                assertThat(response.getCardNumber()).isEqualTo("080206000179");
+                assertThat(response.getStatus()).isEqualTo(HealthInsuranceStatus.DANG_HIEU_LUC.name());
+                verify(healthInsuranceRepository).save(any(HealthInsurance.class));
+        }
+
+        @Test
         @DisplayName("Thêm thẻ BHYT thành công theo chuẩn cũ 15 ký tự (2 chữ cái + 13 chữ số)")
         void createHealthInsurance_Success_OldFormat15Chars() {
                 HealthInsuranceRequest request = new HealthInsuranceRequest(

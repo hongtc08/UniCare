@@ -14,7 +14,7 @@ export function normalizeInsuranceImageDate(value) {
 export function parseInsuranceCode(value) {
   const fields = String(value || "").trim().split("|").map((part) => part.trim());
   const cardNumber = fields[0]?.replace(/\s+/g, "").toUpperCase();
-  const supportedCard = /^(?:\d{10}|[A-Z]{2}\d{13})$/.test(cardNumber);
+  const supportedCard = /^(?:\d{10}|\d{12}|[A-Z]{2}\d{13})$/.test(cardNumber);
   // Preserve an unusual card number in a structured BHYT payload for review.
   // Validation still blocks saving it; never truncate it or discard the other fields.
   if (!supportedCard && !(fields.length >= 8 && /^[A-Z]{2}\d{10,18}$/.test(cardNumber))) return {};
@@ -34,7 +34,10 @@ export function insuranceScanRegions(width, height) {
   };
   // Prefer the central upper area of phone screenshots, then overlapping tiles.
   add((width - side) / 2, side / 4);
-  for (const y of [0, (height - side) / 2, height - side]) {
+  const yPositions = height > width * 1.5
+    ? [Math.round((height - side) * 0.3), Math.round((height - side) * 0.5), Math.round((height - side) * 0.68)]
+    : [0, (height - side) / 2, height - side];
+  for (const y of yPositions) {
     for (const x of [0, (width - side) / 2, width - side]) add(x, y);
   }
   return regions;

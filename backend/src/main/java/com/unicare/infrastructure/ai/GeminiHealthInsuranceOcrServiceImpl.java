@@ -54,9 +54,9 @@ public class GeminiHealthInsuranceOcrServiceImpl implements HealthInsuranceOcrSe
             Hãy đọc hình ảnh thẻ Bảo hiểm Y tế (BHYT) Việt Nam hoặc ảnh chụp thẻ BHYT trên ứng dụng VssID.
             Trích xuất chính xác các thông tin sau và trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm giải thích):
             {
-              "cardNumber": "Mã số thẻ BHYT (10 chữ số hoặc 15 ký tự gồm 2 chữ cái đầu và 13 chữ số, viết liền không khoảng trắng, hoặc null nếu không đọc được)",
-              "effectiveDate": "Ngày bắt đầu hiệu lực (định dạng YYYY-MM-DD, hoặc null nếu không có)",
-              "expirationDate": "Ngày hết hạn / Giá trị sử dụng đến ngày (định dạng YYYY-MM-DD, hoặc null nếu không có)",
+              "cardNumber": "Mã số thẻ BHYT (10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự gồm 2 chữ cái đầu và 13 chữ số, viết liền không khoảng trắng, hoặc null nếu không đọc được)",
+              "effectiveDate": "Ngày bắt đầu hiệu lực (định dạng YYYY-MM-DD, lưu ý KHÔNG lấy ngày sinh, ngày ký hay thời điểm đủ 5 năm liên tục, hoặc null nếu không có)",
+              "expirationDate": "Ngày hết hạn / Giá trị sử dụng đến ngày (định dạng YYYY-MM-DD, hoặc null nếu thẻ BHYT điện tử không ghi ngày hết hạn)",
               "initialHospital": "Nơi đăng ký khám chữa bệnh ban đầu (tối đa 150 ký tự, hoặc null nếu không đọc được)",
               "issueAt": "Nơi cấp/đổi thẻ hoặc cơ quan BHXH cấp (tối đa 150 ký tự, hoặc null nếu không có)"
             }

@@ -59,7 +59,8 @@ test('validates and maps /api/health-insurances contract and calculates status',
     issueAt: 'TP. Hồ Chí Minh',
   });
 
-  assert.ok(validateInsuranceDraft({ ...mapped, cardNumber: '123' }).includes('10 chữ số hoặc 15 ký tự'));
+  assert.equal(validateInsuranceDraft({ ...mapped, cardNumber: '080206000179' }), '');
+  assert.ok(validateInsuranceDraft({ ...mapped, cardNumber: '123' }).includes('10 chữ số, 12 chữ số'));
   assert.ok(validateInsuranceDraft({ ...mapped, validFrom: '2026-12-31', validUntil: '2026-01-01' }).includes('Ngày bắt đầu hiệu lực'));
   assert.equal(getInsuranceStatus('2026-01-01', '2026-12-31', new Date('2026-06-01T00:00:00Z')).state, 'active');
   assert.throws(() => toInsuranceRequest(mapped, 0), /Không xác định được sinh viên/);
