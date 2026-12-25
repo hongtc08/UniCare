@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -23,6 +23,7 @@ import {
   UserCheck,
   RefreshCw,
 } from "lucide-react";
+import { bmiPosition, formatMeasurement, measurementNumber } from "../utils/health-profile/measurements";
 import { doctorAppointmentApi } from "../api/doctorAppointmentApi";
 import { formatDay, serviceLabel, timeLabel, todayInVietnam } from "../utils/appointments";
 import DoctorCancelModal from "../components/doctor/DoctorCancelModal";
@@ -33,6 +34,7 @@ import { useAuth } from "../hooks/useAuth";
 
 export default function DoctorAppointmentList() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const doctorDisplayName = user?.fullName || "Chuyên gia tâm lý";
 
@@ -63,13 +65,23 @@ export default function DoctorAppointmentList() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Toast
-  const [toast, setToast] = useState(null);
+  const [toast, setToast] = useState(() => location.state?.notice ? { message: location.state.notice, type: "info" } : null);
+
+  useEffect(() => {
+    if (!location.state?.notice) return;
+    const rest = { ...location.state };
+    delete rest.notice;
+    navigate(location.pathname, { replace: true, state: rest });
+  }, [location.pathname, location.state, navigate]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const showToast = (message, type = "success") => {
     setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 4000);
   };
 
   const reloadAppointments = useCallback(() => {
@@ -355,8 +367,7 @@ export default function DoctorAppointmentList() {
       {/* Toast thông báo */}
       {toast && (
         <Toast
-          message={toast.message}
-          type={toast.type}
+          toast={toast}
           onClose={() => setToast(null)}
         />
       )}
@@ -808,29 +819,24 @@ export default function DoctorAppointmentList() {
                         <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
                           <span className="text-xs font-medium text-slate-500 block mb-1">Chiều cao / Cân nặng</span>
                           <span className="text-sm font-semibold text-slate-900 tabular-nums">
-                            {selectedAppointment.health_records?.height} cm ·{" "}
-                            {selectedAppointment.health_records?.weight} kg
+                            {formatMeasurement(selectedAppointment.health_records?.height, "cm")} ·{" "}
+                            {formatMeasurement(selectedAppointment.health_records?.weight, "kg")}
                           </span>
                         </div>
 
                         <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
                           <span className="text-xs font-medium text-slate-500 block mb-1">Chỉ số BMI</span>
                           <span className="text-[15px] font-bold text-slate-900 tabular-nums">
-                            {selectedAppointment.health_records?.bmi}{" "}
+                            {measurementNumber(selectedAppointment.health_records?.bmi)?.toLocaleString("vi-VN") || "Chưa đo"}{" "}
                             <span className="text-xs font-semibold text-emerald-600">
-                              ({selectedAppointment.health_records?.bmi_classification})
+                              ({selectedAppointment.health_records?.bmi_classification || "Chưa phân loại"})
                             </span>
                           </span>
                           <div className="relative mt-2.5 h-1.5 w-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-rose-400">
-                            <span
+                            {bmiPosition(selectedAppointment.health_records?.bmi) != null && <span
                               className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 ring-2 ring-white shadow-xs"
-                              style={{
-                                left: `${Math.min(
-                                  Math.max(((parseFloat(selectedAppointment.health_records?.bmi) || 21) - 15) / 15 * 100, 8),
-                                  92
-                                )}%`,
-                              }}
-                            />
+                              style={{ left: `${bmiPosition(selectedAppointment.health_records?.bmi)}%` }}
+                            />}
                           </div>
                         </div>
 

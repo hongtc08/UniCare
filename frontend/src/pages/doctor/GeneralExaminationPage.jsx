@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useParams, useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Sparkles,
   FileEdit,
 } from "lucide-react";
+import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { medicalRecordApi, CHECKUP_TYPES } from "../../api/medicalRecordApi";
 import { doctorMentalHealthApi } from "../../api/doctorMentalHealthApi";
 import Toast from "../../components/common/Toast";
@@ -63,12 +64,6 @@ export default function GeneralExaminationPage() {
 
   // State lịch sử DASS-21 & Nhật ký tâm trạng
   const [moodPeriod, setMoodPeriod] = useState("MONTH");
-  const [mentalHealthRevision, setMentalHealthRevision] = useState(0);
-  const [mentalHealthState, setMentalHealthState] = useState({
-    key: null,
-    data: null,
-    error: null,
-  });
 
   // Form state tư vấn tâm lý (Khớp với Create/UpdateMedicalCheckupRequest DTO)
   const [formData, setFormData] = useState({
@@ -109,7 +104,7 @@ export default function GeneralExaminationPage() {
 
     async function initializeCheckup() {
       if (!pathId && !appointmentId && !studentIdParam) {
-        navigate("/medical-list", { replace: true });
+        navigate("/medical-list", { replace: true, state: { notice: "Vui lòng chọn một lịch hẹn để lập phiếu tư vấn" } });
         return;
       }
       try {
@@ -204,63 +199,20 @@ export default function GeneralExaminationPage() {
     appointmentData?.studentId ||
     (studentIdParam ? Number(studentIdParam) : null);
 
-  const shouldLoadMentalHealth = Boolean(effectiveStudentId);
-  const mentalHealthKey = shouldLoadMentalHealth
-    ? `${effectiveStudentId}|${moodPeriod}|${mentalHealthRevision}`
-    : null;
-  const mentalHealthLoading =
-    Boolean(mentalHealthKey) && mentalHealthState.key !== mentalHealthKey;
-  const mentalHealthData =
-    mentalHealthState.key === mentalHealthKey ? mentalHealthState.data : null;
-  const mentalHealthError =
-    mentalHealthState.key === mentalHealthKey ? mentalHealthState.error : null;
+  // The summary is scoped to the student; changing the mood range only reloads mood logs.
+  const loadMentalHealth = useCallback((signal) => effectiveStudentId
+    ? doctorMentalHealthApi.getStudentMentalHealthHistory(effectiveStudentId, { period: "MONTH" }, signal)
+    : Promise.resolve(null), [effectiveStudentId]);
+  const mentalHealth = useAppointmentQuery(loadMentalHealth);
+  const mentalHealthData = mentalHealth.data;
+  const mentalHealthLoading = Boolean(effectiveStudentId) && mentalHealth.loading;
+  const mentalHealthError = mentalHealth.error;
 
-  // Tải lịch sử DASS-21 & Nhật ký tâm trạng của sinh viên
-  useEffect(() => {
-    if (!shouldLoadMentalHealth || !mentalHealthKey) {
-      return undefined;
-    }
-
-    let active = true;
-    const controller = new AbortController();
-
-    doctorMentalHealthApi
-      .getStudentMentalHealthHistory(
-        effectiveStudentId,
-        { period: moodPeriod },
-        controller.signal
-      )
-      .then((data) => {
-        if (!active) return;
-        setMentalHealthState({
-          key: mentalHealthKey,
-          data: data || null,
-          error: null,
-        });
-      })
-      .catch((err) => {
-        if (!active || err?.name === "CanceledError" || err?.code === "ERR_CANCELED") {
-          return;
-        }
-        setMentalHealthState({
-          key: mentalHealthKey,
-          data: null,
-          error:
-            err?.response?.data?.message ||
-            err?.message ||
-            "Không thể tải lịch sử DASS-21 và nhật ký tâm trạng của sinh viên.",
-        });
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [shouldLoadMentalHealth, effectiveStudentId, moodPeriod, mentalHealthKey]);
-
-  const handleRetryMentalHealth = () => {
-    setMentalHealthRevision((prev) => prev + 1);
-  };
+  const loadMood = useCallback((signal) => effectiveStudentId
+    ? doctorMentalHealthApi.getStudentMoodLogs(effectiveStudentId, { period: moodPeriod }, signal)
+    : Promise.resolve(null), [effectiveStudentId, moodPeriod]);
+  const moodHistory = useAppointmentQuery(loadMood);
+  const handleRetryMentalHealth = mentalHealth.reload;
 
   const fallbackStudentData = {
     studentName: checkupDetail?.studentName || appointmentData?.studentName || "",
@@ -587,10 +539,10 @@ export default function GeneralExaminationPage() {
                       onRetry={handleRetryMentalHealth}
                     />
                     <StudentMoodLogHistory
-                      moodHistory={mentalHealthData?.moodHistory || null}
-                      loading={mentalHealthLoading}
-                      error={mentalHealthError}
-                      onRetry={handleRetryMentalHealth}
+                      moodHistory={moodHistory.data || null}
+                      loading={moodHistory.loading}
+                      error={moodHistory.error}
+                      onRetry={moodHistory.reload}
                       period={moodPeriod}
                       onPeriodChange={setMoodPeriod}
                     />

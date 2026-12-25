@@ -415,7 +415,7 @@ export default function Accounts() {
       </section>
       <p className="privacy-note">
         <ShieldCheck size={16} />
-        Ban quản lý chỉ quản trị tài khoản, không truy cập bệnh án cá nhân.
+        Phòng CTSV quản lý tài khoản và được xem hồ sơ tư vấn ở chế độ chỉ đọc tại Kết quả tư vấn (UC-13.C).
       </p>
       {editing && (
         <RecordForm

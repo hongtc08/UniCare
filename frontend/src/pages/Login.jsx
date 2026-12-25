@@ -60,6 +60,10 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage("");
+    if (!username.trim() || !password.trim()) {
+      setErrorMessage("Vui lòng nhập tên đăng nhập và mật khẩu, không chỉ chứa khoảng trắng.");
+      return;
+    }
     setLoading(true);
 
     try {
@@ -72,7 +76,7 @@ const Login = () => {
       const { token, role, fullName } = data;
       const userId = data.userId || data.id;
 
-      login({ username, fullName, role, userId: userId || undefined }, token);
+      login({ username: username.trim(), fullName, role, userId: userId || undefined }, token);
       handleNavigateByRole(role);
     } catch (error) {
       const message =

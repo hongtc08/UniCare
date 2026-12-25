@@ -184,7 +184,10 @@ export function RecordForm({
     event.preventDefault();
     if (busy || submitDisabled) return;
     const cleaned = Object.fromEntries(
-      Object.entries(values).map(([key, value]) => [
+      Object.entries({
+        ...values,
+        ...Object.fromEntries(activeFields.map((field) => [field.name, values[field.name] ?? field.defaultValue ?? ""])),
+      }).map(([key, value]) => [
         key,
         typeof value === "string" ? value.trim() : value,
       ]),
@@ -200,7 +203,7 @@ export function RecordForm({
     }
     if (
       activeFields.some(
-        (field) => !field.optional && !String(cleaned[field.name] ?? "").trim(),
+        (field) => !field.optional && !field.disabled && !String(cleaned[field.name] ?? "").trim(),
       )
     ) {
       setError("Vui lòng điền đầy đủ các trường bắt buộc.");
@@ -269,6 +272,9 @@ export function RecordForm({
                 const fieldErr = fieldErrors[field.name];
                 const attributes = {
                   name: field.name,
+                  id: `record-field-${field.name}`,
+                  "aria-invalid": Boolean(fieldErr),
+                  "aria-describedby": fieldErr ? `record-field-${field.name}-error` : undefined,
                   value: values[field.name] ?? field.defaultValue ?? "",
                   required: !field.optional && !field.disabled,
                   disabled: busy || field.disabled,
@@ -326,7 +332,7 @@ export function RecordForm({
                       <input {...attributes} type={field.type} autoComplete="off" />
                     )}
                     {fieldErr && (
-                      <span className="block mt-1 text-xs font-medium text-rose-600">
+                      <span id={`record-field-${field.name}-error`} role="alert" className="block mt-1 text-xs font-medium text-rose-600">
                         {fieldErr}
                       </span>
                     )}
