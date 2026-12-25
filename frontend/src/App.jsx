@@ -4,6 +4,7 @@ import { useAuth } from "./hooks/useAuth";
 import ProtectedRoute from "./components/ProtectedRoute";
 import MainLayout from "./components/layout/MainLayout";
 import { ROLE_HOME } from "./config/roles";
+import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
@@ -23,7 +24,6 @@ import DoctorMedicalRecordsPage from "./pages/doctor/DoctorMedicalRecordsPage";
 import AdminNotificationsAndHandbooks from "./pages/admin/AdminNotificationsAndHandbooks";
 import AdminAppointmentsPage from "./pages/admin/AdminAppointmentsPage";
 import AdminCounselingResultsPage from "./pages/admin/AdminCounselingResultsPage";
-import AdminReportsPage from "./pages/admin/AdminReportsPage";
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -81,13 +81,14 @@ export default function App() {
               >
                 <Route path="/admin/appointments" element={<AdminAppointmentsPage />} />
                 <Route path="/admin/counseling-results" element={<AdminCounselingResultsPage />} />
-                <Route path="/admin/reports" element={<AdminReportsPage />} />
+                <Route path="/admin/reports" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/admin/notifications" element={<AdminNotificationsAndHandbooks />} />
                 <Route path="/admin/accounts" element={<Accounts />} />
               </Route>
             </Route>
           </Route>
-          <Route path="*" element={<HomeRedirect />} />
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

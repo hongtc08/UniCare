@@ -1,12 +1,13 @@
 import { AlertTriangle, CheckCircle, Heart, Mail, Phone, ShieldCheck, User, X } from "lucide-react";
+import { bmiPosition, formatMeasurement, measurementNumber } from "../../utils/health-profile/measurements";
 import { formatDay } from "../../utils/appointments";
 
 export default function StudentFullProfileModal({ isOpen, appointment, onClose }) {
   if (!isOpen || !appointment) return null;
 
   const studentName = appointment.studentName || appointment.full_name || "Sinh viên";
-  const studentCode = appointment.studentCode || appointment.student_code || "";
-  const studentEmail = appointment.studentEmail || appointment.student_email || `${studentCode}@student.edu.vn`;
+  const studentCode = String(appointment.studentCode || appointment.student_code || "").trim();
+  const studentEmail = String(appointment.studentEmail || appointment.student_email || "").trim() || (studentCode ? `${studentCode}@gm.uit.edu.vn` : "Chưa cập nhật");
   const studentPhone = appointment.studentPhone || appointment.phone_number || "Chưa cập nhật";
   const gender = appointment.gender || "Chưa cập nhật";
   const dateOfBirth = appointment.dateOfBirth || appointment.date_of_birth;
@@ -30,8 +31,8 @@ export default function StudentFullProfileModal({ isOpen, appointment, onClose }
     return val;
   };
 
-  const bmiVal = parseFloat(health.bmi) || 21;
-  const bmiPct = Math.min(Math.max(((bmiVal - 15) / 15) * 100, 8), 92);
+  const bmiVal = measurementNumber(health.bmi);
+  const bmiPct = bmiPosition(health.bmi);
 
   return (
     <div
@@ -96,7 +97,7 @@ export default function StudentFullProfileModal({ isOpen, appointment, onClose }
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-xs text-slate-400 block mb-0.5">Lớp sinh hoạt</span>
                 <span className="font-semibold text-slate-800">{classCode}</span>
-                {className && <small className="block text-[11px] text-slate-500">{className}</small>}
+                {className && className !== classCode && <small className="block text-[11px] text-slate-500">{className}</small>}
               </div>
               <div className="p-3 bg-slate-50 rounded-xl col-span-2">
                 <span className="text-xs text-slate-400 block mb-0.5">Email trường</span>
@@ -119,23 +120,23 @@ export default function StudentFullProfileModal({ isOpen, appointment, onClose }
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-xs font-medium text-slate-500 block mb-1">Chiều cao</span>
-                <span className="text-[15px] font-bold text-slate-900 tabular-nums">{health.height ? `${health.height} cm` : "—"}</span>
+                <span className="text-[15px] font-bold text-slate-900 tabular-nums">{formatMeasurement(health.height, "cm")}</span>
               </div>
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-xs font-medium text-slate-500 block mb-1">Cân nặng</span>
-                <span className="text-[15px] font-bold text-slate-900 tabular-nums">{health.weight ? `${health.weight} kg` : "—"}</span>
+                <span className="text-[15px] font-bold text-slate-900 tabular-nums">{formatMeasurement(health.weight, "kg")}</span>
               </div>
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
                 <span className="text-xs font-medium text-slate-500 block mb-1">Chỉ số BMI</span>
                 <span className="text-[15px] font-bold text-slate-900 tabular-nums">
-                  {health.bmi || "—"}{" "}
-                  <span className="text-xs font-semibold text-emerald-600">({health.bmi_classification || health.bmiClassification || "Bình thường"})</span>
+                  {bmiVal == null ? "Chưa đo" : bmiVal.toLocaleString("vi-VN")}{" "}
+                  <span className="text-xs font-semibold text-emerald-600">({health.bmi_classification || health.bmiClassification || "Chưa phân loại"})</span>
                 </span>
                 <div className="relative mt-2.5 h-1.5 w-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-rose-400">
-                  <span
+                  {bmiPct != null && <span
                     className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 ring-2 ring-white shadow-xs"
                     style={{ left: `${bmiPct}%` }}
-                  />
+                  />}
                 </div>
               </div>
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
