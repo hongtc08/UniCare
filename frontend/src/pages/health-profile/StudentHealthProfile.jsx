@@ -227,51 +227,73 @@ export default function StudentHealthProfile() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setInsuranceError("Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB."); return;
+    if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setInsuranceError("Chọn ảnh JPG, PNG hoặc WebP tối đa 10 MB."); return;
     }
     setReadingInsurance(true);
     setInsuranceError("");
     setImageMessage("Đang quét QR/mã vạch trên ảnh…");
     let extracted = {};
     try { extracted = await scanInsuranceImage(file); } catch { /* Fall back to the existing OCR endpoint. */ }
-    const cardWarning = () => extracted.cardNumber && !/^(?:\d{10}|[A-Z]{2}\d{13})$/.test(extracted.cardNumber)
-      ? `Số thẻ đọc từ QR có ${extracted.cardNumber.length} ký tự, chưa phù hợp định dạng 10 chữ số hoặc 15 ký tự hệ thống chấp nhận. Hãy kiểm tra lại số thẻ; hệ thống không tự cắt số.` : "";
+    const cardWarning = () => extracted.cardNumber && !/^(?:\d{10}|\d{12}|[A-Z]{2}\d{13})$/.test(extracted.cardNumber)
+      ? `Số thẻ đọc từ QR có ${extracted.cardNumber.length} ký tự, chưa phù hợp định dạng 10 chữ số, 12 chữ số (CCCD) hoặc 15 ký tự hệ thống chấp nhận. Hãy kiểm tra lại số thẻ; hệ thống không tự cắt số.` : "";
     // Apply QR values before network requests. A new scan must not inherit old validity dates.
     const imageFields = { cardNumber: "", validFrom: "", validUntil: "", initialProvider: "", issuedAt: "" };
     setInsuranceDraft((previous) => ({ ...previous, ...imageFields, ...extracted }));
-    setImageMessage(extracted.cardNumber ? "Đã đọc QR. Đang tải ảnh và kiểm tra thông tin còn thiếu…" : "Chưa đọc được QR BHYT. Đang tải ảnh để thử đọc thông tin…");
+    setImageMessage(extracted.cardNumber ? "Đã đọc QR. Đang tải ảnh và kiểm tra thông tin còn thiếu…" : "Chưa đọc được QR BHYT. Đang tải ảnh và thử đọc thông tin bằng AI…");
+    let uploadError = "";
+    let uploadedUrl = "";
     try {
       const upload = await healthProfileApi.uploadInsuranceImage(file);
       const url = upload?.data?.secureUrl || upload?.data?.url;
-      if (upload?.success === false || !url) throw new Error("Không tải được ảnh thẻ. Vui lòng thử lại.");
+      if (upload?.success === false || !url) throw new Error(upload?.message || "Không tải được ảnh thẻ. Vui lòng thử lại.");
+      uploadedUrl = url;
       setInsuranceDraft((previous) => ({ ...previous, cardImageUrl: url }));
-      let ocrError = "";
-      if (!extracted.cardNumber || !extracted.validFrom || !extracted.validUntil || !extracted.initialProvider) {
-        try {
-          const response = await healthProfileApi.extractInsuranceImage(file);
-          if (response?.success === false || !response?.data) throw new Error(response?.message || "Không đọc được thông tin từ ảnh.");
-          const normalized = fromInsuranceResponse(response.data);
-          normalized.validFrom = normalizeInsuranceImageDate(normalized.validFrom);
-          normalized.validUntil = normalizeInsuranceImageDate(normalized.validUntil);
-          const ocrFields = Object.fromEntries(Object.keys(imageFields).filter((key) => normalized[key]).map((key) => [key, normalized[key]]));
-          extracted = { ...ocrFields, ...extracted };
-        } catch (failure) {
-          ocrError = requestError(failure, "Không đọc bổ sung được thông tin từ ảnh.");
-        }
+    } catch (failure) {
+      uploadError = requestError(failure, "Chưa lưu được ảnh gốc lên máy chủ.");
+    }
+
+    let ocrError = "";
+    if (!extracted.cardNumber || !extracted.validFrom || !extracted.validUntil || !extracted.initialProvider || !extracted.issuedAt) {
+      try {
+        const response = await healthProfileApi.extractInsuranceImage(file);
+        if (response?.success === false || !response?.data) throw new Error(response?.message || "Không đọc được thông tin từ ảnh.");
+        const normalized = fromInsuranceResponse(response.data);
+        normalized.validFrom = normalizeInsuranceImageDate(normalized.validFrom);
+        normalized.validUntil = normalizeInsuranceImageDate(normalized.validUntil);
+        const ocrFields = Object.fromEntries(Object.keys(imageFields).filter((key) => normalized[key]).map((key) => [key, normalized[key]]));
+        extracted = { ...ocrFields, ...extracted };
+      } catch (failure) {
+        ocrError = requestError(failure, "Không đọc bổ sung được thông tin từ ảnh.");
       }
-      setInsuranceDraft((previous) => ({ ...previous, ...imageFields, ...extracted }));
+    }
+
+    const hasExtractedData = Object.keys(imageFields).some((key) => Boolean(extracted[key]));
+    setInsuranceDraft((previous) => ({
+      ...previous,
+      ...imageFields,
+      ...extracted,
+      ...(uploadedUrl ? { cardImageUrl: uploadedUrl } : {}),
+    }));
+
+    if (hasExtractedData) {
       const missing = [["cardNumber", "số thẻ"], ["validFrom", "ngày hiệu lực"], ["validUntil", "ngày hết hạn"], ["initialProvider", "nơi đăng ký KCB"]]
         .filter(([key]) => !extracted[key]).map(([, label]) => label);
+      const statusPrefix = uploadedUrl ? "Ảnh đã tải lên." : "Đã đọc thông tin từ ảnh.";
       const readMessage = missing.length
-        ? `Ảnh đã tải lên. Chưa đọc được: ${missing.join(", ")}. Nếu chỉ tải mã QR, hãy bổ sung các ô còn thiếu hoặc tải ảnh toàn bộ thẻ. ${ocrError}`.trim()
-        : "Đã đọc thông tin từ ảnh. Hãy kiểm tra trước khi lưu thẻ BHYT.";
-      setImageMessage([readMessage, cardWarning()].filter(Boolean).join(" "));
-    } catch (failure) {
-      setInsuranceError(requestError(failure, "Không đọc được ảnh thẻ."));
-      setImageMessage(extracted.cardNumber ? "Đã điền thông tin đọc được từ QR; ảnh chưa tải lên thành công." : "Chưa đọc được thông tin BHYT từ ảnh này.");
+        ? `${statusPrefix} Chưa đọc được: ${missing.join(", ")}. Hãy bổ sung các ô còn thiếu trước khi lưu. ${ocrError}`.trim()
+        : `${statusPrefix} Đã điền thông tin từ ảnh. Hãy kiểm tra trước khi lưu thẻ BHYT.`;
+      const uploadNote = uploadError
+        ? `(Lưu ý: chưa lưu được ảnh gốc lên máy chủ — ${uploadError}; bạn vẫn có thể lưu thông tin thẻ BHYT.)`
+        : "";
+      setImageMessage([readMessage, cardWarning(), uploadNote].filter(Boolean).join(" "));
+    } else if (ocrError || uploadError) {
+      setInsuranceError(ocrError || uploadError);
+      setImageMessage(uploadedUrl ? "Ảnh đã tải lên nhưng chưa đọc được thông tin BHYT từ ảnh này." : "Chưa đọc được thông tin BHYT từ ảnh này.");
+    } else {
+      setImageMessage(uploadedUrl ? "Ảnh đã tải lên. Chưa đọc được thông tin BHYT, vui lòng nhập thủ công." : "Chưa đọc được thông tin BHYT từ ảnh này.");
     }
-    finally { setReadingInsurance(false); }
+    setReadingInsurance(false);
   }
 
   function openInsuranceModal() {
@@ -472,7 +494,7 @@ export default function StudentHealthProfile() {
         <h3>Thẻ BHYT</h3>
         <form className="record-form" onSubmit={saveInsurance}>
           {insuranceError && <div role="alert" className="feedback feedback-error">{insuranceError}</div>}
-          <label className="form-field"><span>Tải ảnh thẻ BHYT lên</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={readingInsurance || savingInsurance} onChange={readInsuranceImage} aria-describedby="insurance-image-hint" /><small id="insurance-image-hint">JPG, PNG, WebP · tối đa 5 MB. Thông tin đọc từ ảnh cần được kiểm tra trước khi lưu.</small></label>
+          <label className="form-field"><span>Tải ảnh thẻ BHYT lên</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={readingInsurance || savingInsurance} onChange={readInsuranceImage} aria-describedby="insurance-image-hint" /><small id="insurance-image-hint">JPG, PNG, WebP · tối đa 10 MB. Thông tin đọc từ ảnh cần được kiểm tra trước khi lưu.</small></label>
           {imageMessage && <p role="status" className="form-note">{imageMessage}</p>}
           {insuranceDraft.cardImageUrl && <img src={insuranceDraft.cardImageUrl} alt="Ảnh thẻ BHYT đã chọn" style={{ maxWidth: "100%", maxHeight: 220, objectFit: "contain" }} />}
           <fieldset className="insurance-modal-grid" disabled={savingInsurance || readingInsurance}>
@@ -487,7 +509,7 @@ export default function StudentHealthProfile() {
                 placeholder="VD: SV4790123456789"
                 aria-describedby="bhyt-card-hint"
               />
-              <small id="bhyt-card-hint">10 chữ số hoặc 15 ký tự (2 chữ cái đầu + 13 chữ số).</small>
+              <small id="bhyt-card-hint">10 chữ số, 12 chữ số (CCCD) hoặc 15 ký tự (2 chữ cái đầu + 13 chữ số).</small>
             </label>
             <label className="form-field">
               <span>Nơi cấp, đổi thẻ BHYT</span>

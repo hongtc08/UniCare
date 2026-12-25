@@ -15,8 +15,8 @@ public class HealthInsuranceRequest {
     @NotBlank(message = "Mã thẻ BHYT không được để trống")
     @Size(min = 10, max = 15, message = "Mã thẻ BHYT phải có độ dài từ 10 đến 15 ký tự")
     @Pattern(
-            regexp = "^(?i)(?:\\d{10}|[A-Z]{2}\\d{13})$",
-            message = "Mã thẻ BHYT không đúng định dạng chuẩn Việt Nam (gồm 10 chữ số hoặc 15 ký tự: 2 chữ cái đầu và 13 chữ số)"
+            regexp = "^(?i)(?:\\d{10}|\\d{12}|[A-Z]{2}\\d{13})$",
+            message = "Mã thẻ BHYT không đúng định dạng chuẩn Việt Nam (gồm 10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự: 2 chữ cái đầu và 13 chữ số)"
     )
     private String cardNumber;
 

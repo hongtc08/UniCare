@@ -12,10 +12,10 @@ public final class ValidationUtils {
 
     /**
      * Regex chuẩn mã thẻ BHYT tại Việt Nam:
-     * - Mẫu mới: đúng 10 chữ số
+     * - Mẫu mới: đúng 10 chữ số hoặc 12 chữ số định danh cá nhân/CCCD
      * - Mẫu cũ: 15 ký tự gồm 2 chữ cái đầu và 13 chữ số
      */
-    public static final String BHYT_CARD_NUMBER_REGEX = "^(?:\\d{10}|[A-Z]{2}\\d{13})$";
+    public static final String BHYT_CARD_NUMBER_REGEX = "^(?:\\d{10}|\\d{12}|[A-Z]{2}\\d{13})$";
 
     private ValidationUtils() {
     }
@@ -69,7 +69,7 @@ public final class ValidationUtils {
         }
         if (!cleaned.matches(BHYT_CARD_NUMBER_REGEX)) {
             throw new BadRequestException(
-                    "Mã thẻ BHYT không đúng định dạng chuẩn Việt Nam (gồm 10 chữ số hoặc 15 ký tự: 2 chữ cái đầu và 13 chữ số)");
+                    "Mã thẻ BHYT không đúng định dạng chuẩn Việt Nam (gồm 10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự: 2 chữ cái đầu và 13 chữ số)");
         }
         return cleaned;
     }
