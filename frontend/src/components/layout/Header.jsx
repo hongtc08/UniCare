@@ -1,22 +1,52 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronDown, KeyRound, LogOut, Menu, User } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  ChevronDown,
+  ChevronRight,
+  KeyRound,
+  LogOut,
+  Menu,
+  Search,
+  User,
+} from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { ROLE_LABELS } from "../../config/roles";
+import { navigation } from "../../config/navigation";
 import ChangePasswordModal from "../ChangePasswordModal";
+import CommandPalette from "./CommandPalette";
 import NotificationBellDropdown from "./NotificationBellDropdown";
+
+function getPageTitle(pathname, role) {
+  if (pathname === "/lich-hen-cua-toi") return "Lịch hẹn của tôi";
+  if (pathname === "/lich-su-kham") return "Lịch sử tư vấn";
+  if (pathname === "/notifications") return "Thông báo";
+  if (pathname === "/profile") {
+    return role === "SINH_VIEN" ? "Hồ sơ sức khỏe" : "Trang cá nhân";
+  }
+  if (pathname.startsWith("/doctor/checkups")) return "Phiếu tư vấn tâm lý";
+  if (pathname === "/doctor/appointments") return "Lịch tư vấn hôm nay";
+
+  const items = navigation[role] || [];
+  const exact = items.find((item) => item.to === pathname);
+  if (exact) return exact.label;
+  const matched = items.find((item) => item.activePaths?.includes(pathname));
+  return matched ? matched.label : "Tổng quan";
+}
 
 export default function Header({ onOpenSidebar }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [panel, setPanel] = useState(null);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const region = useRef(null);
   const trigger = useRef(null);
   const name = user?.fullName || user?.name || user?.username || "Người dùng";
   const isDoctor = user?.role === "NHAN_VIEN_Y_TE";
   const isStudent = user?.role === "SINH_VIEN";
   const displayName = name;
+  const pageTitle = getPageTitle(pathname, user?.role);
 
   const roleStyle = isStudent
     ? {
@@ -52,6 +82,12 @@ export default function Header({ onOpenSidebar }) {
       if (!region.current?.contains(event.target)) setPanel(null);
     }
     function escape(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPanel(null);
+        setPaletteOpen((open) => !open);
+        return;
+      }
       if (event.key === "Escape") {
         setPanel(null);
         if (region.current?.contains(document.activeElement)) trigger.current?.focus();
@@ -81,6 +117,26 @@ export default function Header({ onOpenSidebar }) {
           >
             <Menu size={21} />
           </button>
+          <div className="unicare-header-context">
+            <nav className="unicare-breadcrumb" aria-label="Vị trí trang hiện tại">
+              <span className="unicare-breadcrumb-role">{ROLE_LABELS[user?.role] || "UniCare"}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+              <span className="unicare-breadcrumb-page">{pageTitle}</span>
+            </nav>
+            <button
+              type="button"
+              className="unicare-command-trigger"
+              aria-label="Mở tìm nhanh hành động, cẩm nang"
+              onClick={() => {
+                setPanel(null);
+                setPaletteOpen(true);
+              }}
+            >
+              <Search size={15} aria-hidden="true" />
+              <span className="unicare-command-trigger-label">Tìm nhanh hành động, cẩm nang…</span>
+              <kbd aria-hidden="true">Ctrl K</kbd>
+            </button>
+          </div>
         </div>
         <div className="flex items-center gap-3 ml-auto relative" ref={region}>
           <NotificationBellDropdown
@@ -161,6 +217,11 @@ export default function Header({ onOpenSidebar }) {
           )}
         </div>
       </header>
+      <CommandPalette
+        isOpen={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onOpenChangePassword={() => setChangePasswordOpen(true)}
+      />
       <ChangePasswordModal
         isOpen={changePasswordOpen}
         onClose={() => setChangePasswordOpen(false)}

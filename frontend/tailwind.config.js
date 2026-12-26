@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['Be Vietnam Pro', 'Inter', 'sans-serif'],
       },
       colors: {
         canvas: '#E9EEF5',

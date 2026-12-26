@@ -430,14 +430,14 @@ export default function DassHistoryChart({
                     return (
                       <div
                         key={scale.key}
-                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white border border-slate-200/70"
+                        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2.5 py-1.5 rounded-md bg-white border border-slate-200/70 min-w-0"
                       >
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
-                          <span className={`w-2 h-2 rounded-full ${scale.dotClass}`} />
-                          {scale.label}: <strong className="text-slate-900">{score}</strong>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${scale.dotClass}`} />
+                          <span className="truncate">{scale.label}: <strong className="text-slate-900 tabular-nums">{score}</strong></span>
                         </span>
                         <span
-                          className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border ${sev.badgeClass}`}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border whitespace-nowrap shrink-0 ${sev.badgeClass}`}
                         >
                           {sev.label}
                         </span>

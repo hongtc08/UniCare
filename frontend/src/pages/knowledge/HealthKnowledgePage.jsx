@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { BookOpen, Check, CheckCircle2, Clock3, Heart, Leaf, Moon, Search, Wind, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { BookOpen, Check, CheckCircle2, Clock3, Heart, Leaf, Moon, PenSquare, Search, Wind, X } from "lucide-react";
 import { handbookApi } from "../../api/handbookApi";
 import { notificationApi } from "../../api/notificationApi";
 import { useAuth } from "../../hooks/useAuth";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { extractPlainExcerpt, parseMarkdownToBlocks } from "../../utils/handbookImageHelper";
 import AdminHandbookApprovalPanel from "../../components/admin/AdminHandbookApprovalPanel";
+import DoctorHandbookPanel from "../../components/doctor/DoctorHandbookPanel";
 import "./HealthKnowledgePage.css";
 
 const topics = {
@@ -190,10 +192,15 @@ function ArticleSkeleton() {
 
 export default function HealthKnowledgePage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isAdmin = user?.role === "BAN_QUAN_LY";
+  const isDoctor = user?.role === "NHAN_VIEN_Y_TE";
   const [adminTab, setAdminTab] = useState("feed");
+  const doctorTab = isDoctor && searchParams.get("tab") === "mine" ? "mine" : "feed";
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingRevision, setPendingRevision] = useState(0);
+  const [doctorAttentionCount, setDoctorAttentionCount] = useState(0);
+  const [doctorRevision, setDoctorRevision] = useState(0);
 
   const [draft, setDraft] = useState("");
   const [keyword, setKeyword] = useState("");
@@ -230,6 +237,33 @@ export default function HealthKnowledgePage() {
     reload();
   }, [reload]);
 
+  useEffect(() => {
+    if (!isDoctor) return;
+    let active = true;
+    const controller = new AbortController();
+    handbookApi
+      .listMine({}, controller.signal)
+      .then((list) => {
+        if (!active) return;
+        const count = Array.isArray(list)
+          ? list.filter((item) => item.status === "PENDING" || item.status === "REJECTED").length
+          : 0;
+        setDoctorAttentionCount(count);
+      })
+      .catch(() => {
+        // Không ảnh hưởng luồng xem cẩm nang nếu API chưa sẵn sàng
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isDoctor, doctorRevision]);
+
+  const handleDoctorChanged = useCallback(() => {
+    setDoctorRevision((prev) => prev + 1);
+    reload();
+  }, [reload]);
+
   function clearSearch() {
     setDraft(""); setKeyword(""); search.current?.focus();
   }
@@ -240,7 +274,7 @@ export default function HealthKnowledgePage() {
   return <section className="handbook-page" aria-labelledby="handbook-title">
     <header className="handbook-heading">
       <div><h1 id="handbook-title">Cẩm nang tinh thần</h1><p>Hiểu cảm xúc của mình. Chăm sóc bản thân mỗi ngày.</p></div>
-      {(!isAdmin || adminTab === "feed") && (
+      {(!isAdmin || adminTab === "feed") && (!isDoctor || doctorTab === "feed") && (
         <form className="handbook-search" role="search" aria-label="Tìm trong cẩm nang" onSubmit={(event) => { event.preventDefault(); setKeyword(query); }}>
           <Search size={18} aria-hidden="true" />
           <input ref={search} type="search" aria-label="Tìm bài viết" placeholder="Tìm bài viết, chủ đề…" value={draft}
@@ -300,8 +334,60 @@ export default function HealthKnowledgePage() {
       </div>
     )}
 
+    {isDoctor && (
+      <div className="mb-4">
+        <div
+          className="inline-flex p-1 rounded-xl bg-white/80 backdrop-blur-md border border-slate-200/80 shadow-xs gap-1"
+          role="tablist"
+          aria-label="Chế độ xem và soạn thảo cẩm nang"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={doctorTab === "feed"}
+            onClick={() => setSearchParams({}, { replace: true })}
+            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+              doctorTab === "feed"
+                ? "bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Xem cẩm nang</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={doctorTab === "mine"}
+            onClick={() => setSearchParams({ tab: "mine" }, { replace: true })}
+            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+              doctorTab === "mine"
+                ? "bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <PenSquare className="w-4 h-4" />
+            <span>Bài viết của tôi</span>
+            {doctorAttentionCount > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+                  doctorTab === "mine"
+                    ? "bg-white/20 text-white"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {doctorAttentionCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+    )}
+
     {isAdmin && adminTab === "approval" ? (
       <AdminHandbookApprovalPanel onStatusChanged={handleApprovalChanged} />
+    ) : isDoctor && doctorTab === "mine" ? (
+      <DoctorHandbookPanel onChanged={handleDoctorChanged} />
     ) : (
     <div className="handbook-layout">
       <aside className="handbook-sidebar">
