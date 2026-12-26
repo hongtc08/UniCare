@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { groupConsultationSlots, slotUnavailableReason, timeLabel } from "../../utils/appointments";
+import GlassSelect from "../common/GlassSelect";
 import "./SlotPicker.css";
 
 export default function SlotPicker({
@@ -21,7 +22,7 @@ export default function SlotPicker({
 
   return <div className={`slot-picker${compact ? " is-compact" : ""}`}>
     <label htmlFor={id}>{label}</label>
-    <select id={id} value={selected ? String(selected.slot.id) : ""} disabled={disabled || !slots.length}
+    <GlassSelect id={id} className="w-full" value={selected ? String(selected.slot.id) : ""} disabled={disabled || !slots.length}
       onChange={(event) => {
         const choice = options.find(({ slot }) => String(slot.id) === event.target.value);
         if (!choice?.reason) onChange(choice?.slot ?? null);
@@ -36,7 +37,7 @@ export default function SlotPicker({
               {reason && ` (${reason})`}
             </option>)}
         </optgroup>)}
-    </select>
+    </GlassSelect>
     {!slots.length && <p className="slot-empty">Chưa có khung giờ tư vấn trong ngày này.</p>}
   </div>;
 }

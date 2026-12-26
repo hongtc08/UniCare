@@ -18,6 +18,7 @@ import { adminApi } from "../../api/adminApi";
 import { ROLE_LABELS, roleOptions } from "../../config/roles";
 import ImportStudentsModal from "../../components/admin/ImportStudentsModal";
 import ClassManagementModal from "../../components/admin/ClassManagementModal";
+import GlassSelect from "../../components/common/GlassSelect";
 import {
   ConfirmAction,
   DataTable,
@@ -378,11 +379,11 @@ export default function Accounts() {
               placeholder="Tìm theo họ tên, tên đăng nhập…"
             />
           </div>
-          <select
+          <GlassSelect
             aria-label="Lọc theo vai trò"
             value={role}
             onChange={(event) => changeFilter(setRole, event.target.value)}
-            className="h-10 px-3 rounded-xl text-sm bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+            className="h-10 min-w-[170px]"
           >
             <option value="">Tất cả vai trò</option>
             {roleOptions.map((option) => (
@@ -390,17 +391,17 @@ export default function Accounts() {
                 {option.label}
               </option>
             ))}
-          </select>
-          <select
+          </GlassSelect>
+          <GlassSelect
             aria-label="Lọc theo trạng thái"
             value={status}
             onChange={(event) => changeFilter(setStatus, event.target.value)}
-            className="h-10 px-3 rounded-xl text-sm bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+            className="h-10 min-w-[170px]"
           >
             <option value="">Tất cả trạng thái</option>
             <option value="ACTIVE">Hoạt động</option>
             <option value="LOCKED">Đã khóa</option>
-          </select>
+          </GlassSelect>
         </div>
         <DataTable
           columns={columns}

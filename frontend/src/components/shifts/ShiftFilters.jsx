@@ -1,13 +1,14 @@
-import { 
-  Calendar as CalendarIcon, 
-  ChevronLeft, 
-  ChevronRight, 
+import {
+  ChevronLeft,
+  ChevronRight,
   UserRound,
-  Building2, 
+  Building2,
   RotateCcw,
   UserCheck
 } from "lucide-react";
 import { CLINIC_ROOMS } from "./shiftConfig";
+import GlassDatePicker from "../common/GlassDatePicker";
+import GlassSelect from "../common/GlassSelect";
 
 /**
  * Component ShiftFilters - Bộ lọc lịch trực tư vấn gồm:
@@ -74,15 +75,12 @@ export default function ShiftFilters({
             </button>
           </div>
 
-          <div className="relative flex items-center">
-            <CalendarIcon className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => onDateChange(e.target.value)}
-              className="pl-8 pr-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium"
-            />
-          </div>
+          <GlassDatePicker
+            aria-label="Chọn ngày lịch trực"
+            value={selectedDate}
+            onChange={(e) => onDateChange(e.target.value)}
+            className="h-9 min-h-[36px] min-w-[155px] text-xs sm:text-sm font-medium"
+          />
 
           {weekRangeLabel && (
             <span className="text-xs font-medium text-slate-500 px-2.5 py-1 rounded-md bg-slate-100 hidden sm:inline-block">
@@ -96,12 +94,13 @@ export default function ShiftFilters({
           
           {/* 1. Dropdown Chuyên gia tâm lý (CHỈ HIỆN KHI LÀ ADMIN) */}
           {isAdmin ? (
-            <div className="relative min-w-[180px] flex-1 sm:flex-initial">
-              <UserRound className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
+            <div className="min-w-[195px] flex-1 sm:flex-initial">
+              <GlassSelect
+                aria-label="Lọc theo chuyên gia tâm lý"
+                icon={UserRound}
                 value={selectedDoctor}
                 onChange={(e) => onDoctorChange(e.target.value)}
-                className="w-full pl-8 pr-7 py-1.5 text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                className="w-full h-9 min-h-[36px] text-xs sm:text-sm"
               >
                 <option value="ALL">Tất cả Chuyên gia tâm lý</option>
                 {doctors.map((doc) => (
@@ -109,7 +108,7 @@ export default function ShiftFilters({
                     {doc.name}
                   </option>
                 ))}
-              </select>
+              </GlassSelect>
             </div>
           ) : (
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium">
@@ -119,12 +118,13 @@ export default function ShiftFilters({
           )}
 
           {/* 2. Dropdown Phòng tư vấn */}
-          <div className="relative min-w-[195px] flex-1 sm:flex-initial">
-            <Building2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
+          <div className="min-w-[205px] flex-1 sm:flex-initial">
+            <GlassSelect
+              aria-label="Lọc theo phòng tư vấn"
+              icon={Building2}
               value={selectedRoom}
               onChange={(e) => onRoomChange(e.target.value)}
-              className="w-full pl-8 pr-7 py-1.5 text-xs sm:text-sm bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+              className="w-full h-9 min-h-[36px] text-xs sm:text-sm"
             >
               <option value="ALL">Tất cả Phòng tư vấn</option>
               {roomOptions.map((room) => (
@@ -132,7 +132,7 @@ export default function ShiftFilters({
                   {room}
                 </option>
               ))}
-            </select>
+            </GlassSelect>
           </div>
 
           {/* Nút Reset */}

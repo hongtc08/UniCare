@@ -1045,6 +1045,435 @@ body {
   background-image: linear-gradient(145deg, #0369a1 0%, #2563eb 52%, #4f46e5 100%) !important;
 }
 
+/* --- Spatial Glass Select & DatePicker Primitives --- */
+:root {
+  color-scheme: light;
+  accent-color: var(--ui-accent);
+}
+
+@supports (appearance: base-select) {
+  select {
+    appearance: base-select;
+    border-radius: var(--ui-radius-sm);
+  }
+}
+
+.glass-select-root,
+.glass-date-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+:is(.form-field, .health-form-grid) :is(.glass-select-root, .glass-date-root),
+:is(.glass-select-root, .glass-date-root):has(> .w-full),
+:is(.glass-select-root, .glass-date-root):has(> .flex-1) {
+  display: flex;
+  width: 100%;
+}
+
+:is(.glass-select-root, .glass-date-root):has(> .flex-1) {
+  flex: 1 1 0%;
+}
+
+.glass-select-trigger,
+.glass-date-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  color: var(--ui-text-main);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.glass-date-trigger.has-clear {
+  padding-right: 30px;
+}
+
+.table-toolbar :is(.glass-select-trigger, .glass-date-trigger) {
+  min-width: 175px;
+}
+
+.glass-select-trigger:hover:not(:disabled),
+.glass-date-trigger:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--ui-accent-border);
+}
+
+.glass-select-trigger.is-open,
+.glass-date-trigger.is-open,
+.glass-select-trigger:focus-visible,
+.glass-date-trigger:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.96);
+  border-color: var(--ui-accent);
+  box-shadow:
+    0 0 0 3px rgba(14, 165, 233, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+.glass-select-trigger:disabled,
+.glass-date-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: rgba(241, 245, 249, 0.8);
+}
+
+.glass-select-trigger[aria-invalid="true"],
+.glass-date-trigger[aria-invalid="true"] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
+}
+
+.glass-control-leading-icon {
+  flex-shrink: 0;
+  color: var(--ui-text-muted);
+}
+
+.glass-select-value,
+.glass-date-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glass-select-value.is-placeholder,
+.glass-date-value.is-placeholder {
+  color: #64748b;
+  font-weight: 400;
+}
+
+.glass-select-chevron {
+  flex-shrink: 0;
+  color: #64748b;
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.glass-select-chevron.is-open {
+  transform: rotate(180deg);
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-clear {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #475569;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.glass-date-clear:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #b91c1c;
+}
+
+.glass-select-popover,
+.glass-date-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 10050;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95) 0%, rgba(246, 250, 255, 0.92) 100%);
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  box-shadow:
+    0 24px 56px -16px rgba(15, 23, 42, 0.26),
+    0 0 0 1px rgba(14, 165, 233, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+  color: var(--ui-text-main);
+}
+
+.glass-select-popover {
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.glass-select-group + .glass-select-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.glass-select-group-label {
+  padding: 5px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.glass-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-text-main);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.glass-select-option:hover:not(:disabled),
+.glass-select-option.is-highlighted:not(:disabled) {
+  background: rgba(14, 165, 233, 0.09);
+  color: var(--ui-accent-strong);
+}
+
+.glass-select-option.is-selected {
+  background: rgba(14, 165, 233, 0.14);
+  color: var(--ui-accent-strong);
+  font-weight: 600;
+}
+
+.glass-select-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.glass-select-option-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.glass-select-option-check {
+  flex-shrink: 0;
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-popover {
+  padding: 12px;
+}
+
+.glass-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.glass-date-header-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.glass-date-pill {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: rgba(14, 165, 233, 0.07);
+  color: var(--ui-text-main);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.glass-date-pill:hover,
+.glass-date-pill.is-active {
+  background: rgba(14, 165, 233, 0.15);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ui-text-main);
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.glass-date-nav-btn:hover {
+  background: rgba(14, 165, 233, 0.1);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.glass-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.glass-date-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-text-main);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.glass-date-cell.is-outside {
+  color: #94a3b8;
+}
+
+.glass-date-cell.is-today:not(.is-selected) {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent-strong);
+  font-weight: 700;
+}
+
+.glass-date-cell:hover:not(:disabled):not(.is-selected) {
+  background: rgba(14, 165, 233, 0.1);
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-cell.is-selected {
+  background: var(--ui-cta-gradient);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 6px 14px -6px rgba(2, 132, 199, 0.6);
+}
+
+.glass-date-cell:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.glass-date-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 0 6px;
+}
+
+.glass-date-picker-item {
+  padding: 9px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ui-text-main);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.glass-date-picker-item:hover {
+  background: rgba(14, 165, 233, 0.1);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-picker-item.is-selected {
+  background: var(--ui-cta-gradient);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.glass-date-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.glass-date-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glass-date-footer-btn {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--ui-text-main);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.glass-date-footer-btn:hover:not(:disabled) {
+  background: rgba(14, 165, 233, 0.14);
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-footer-btn.is-primary {
+  background: rgba(14, 165, 233, 0.14);
+  color: var(--ui-accent-strong);
+}
+
+.glass-date-footer-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* --- Accessibility & Print --- */
 @media (prefers-reduced-motion: reduce) {
   * {

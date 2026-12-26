@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import Modal from "../Modal";
 import SlotPicker from "./SlotPicker";
+import GlassDatePicker from "../common/GlassDatePicker";
+import GlassSelect from "../common/GlassSelect";
 import { appointmentApi } from "../../api/appointmentApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { appointmentError, formatDay, requiredReason, slotUnavailableReason, timeLabel, todayInVietnam } from "../../utils/appointments";
@@ -45,7 +47,7 @@ export default function AppointmentActionModal({ action, appointment, appointmen
       <div className="appointment-current"><strong>{appointment.appointmentCode || `#${appointment.id}`} · Tư vấn tâm lý</strong><p>{formatDay(appointment.shiftDate)} · {timeLabel(appointment.startTime)} – {timeLabel(appointment.endTime)}</p><p>{appointment.doctorName} · {appointment.room || "Trạm y tế"}</p></div>
       {error && <p className="feedback feedback-error" role="alert">{error}</p>}
       {rescheduling && <>
-        <div className="reschedule-filters"><label className="form-field"><span>Ngày tư vấn mới</span><input type="date" required min={todayInVietnam()} value={date} disabled={busy} onChange={(event) => { setDate(event.target.value); setSlotId(null); setDoctorId(""); }} /></label><label className="form-field"><span>Chuyên gia tâm lý</span><select value={doctorId} disabled={busy || shifts.loading} onChange={(event) => { setDoctorId(event.target.value); setSlotId(null); }}><option value="">Tất cả chuyên gia tâm lý</option>{doctors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></div>
+        <div className="reschedule-filters"><label className="form-field"><span>Ngày tư vấn mới</span><GlassDatePicker required min={todayInVietnam()} value={date} disabled={busy} onChange={(event) => { setDate(event.target.value); setSlotId(null); setDoctorId(""); }} /></label><label className="form-field"><span>Chuyên gia tâm lý</span><GlassSelect value={doctorId} disabled={busy || shifts.loading} onChange={(event) => { setDoctorId(event.target.value); setSlotId(null); }}><option value="">Tất cả chuyên gia tâm lý</option>{doctors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</GlassSelect></label></div>
         {shifts.loading ? <p role="status">Đang tải ca tư vấn mới…</p> : shifts.error ? <div className="appointment-feedback" role="alert"><p>{shifts.error}</p><button type="button" className="button secondary" onClick={shifts.reload}>Thử lại</button></div> : <SlotPicker slots={slots} value={slotId} onChange={(slot) => setSlotId(slot?.id ?? null)} appointments={appointments} excludedAppointmentId={appointment.id} excludedShiftId={appointment.shiftId} disabled={busy} showDoctor={!doctorId} label="Chọn khung giờ mới" />}
       </>}
       <label className="form-field"><span>Lý do {rescheduling ? "dời" : "hủy"} lịch <span className="required">*</span></span><textarea rows={3} required maxLength={500} value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} placeholder={rescheduling ? "Vì sao bạn muốn đổi lịch hẹn?" : "Vì sao bạn cần hủy lịch hẹn?"} aria-describedby="appointment-reason-hint" /></label>

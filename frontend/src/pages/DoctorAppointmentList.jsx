@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -30,6 +29,7 @@ import DoctorCancelModal from "../components/doctor/DoctorCancelModal";
 import DoctorRescheduleModal from "../components/doctor/DoctorRescheduleModal";
 import StudentFullProfileModal from "../components/doctor/StudentFullProfileModal";
 import Toast from "../components/common/Toast";
+import GlassDatePicker from "../components/common/GlassDatePicker";
 import { useAuth } from "../hooks/useAuth";
 
 export default function DoctorAppointmentList() {
@@ -429,16 +429,12 @@ export default function DoctorAppointmentList() {
               </button>
             </div>
 
-            <div className="relative flex items-center">
-              <CalendarIcon className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-              <input
-                type="date"
-                value={filterDate}
-                onChange={(e) => setFilterDate(e.target.value)}
-                className="pl-8 pr-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium"
-                aria-label="Chọn ngày lọc lịch tư vấn"
-              />
-            </div>
+            <GlassDatePicker
+              aria-label="Chọn ngày lọc lịch tư vấn"
+              value={filterDate}
+              onChange={(e) => setFilterDate(e.target.value)}
+              className="h-9 min-h-[36px] min-w-[155px] text-xs sm:text-sm font-medium"
+            />
           </div>
 
           {/* Cụm Bộ lọc Phải */}

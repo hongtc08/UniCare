@@ -1,4 +1,5 @@
 import { useId } from "react";
+import GlassDatePicker from "../common/GlassDatePicker";
 
 export default function MedicalHistoryDateFilter({ from, to, onFromChange, onToChange }) {
   const id = useId();
@@ -8,13 +9,25 @@ export default function MedicalHistoryDateFilter({ from, to, onFromChange, onToC
     <fieldset className="history-filters history-date-filter">
       <legend>Thời gian khám</legend>
       <label htmlFor={`${id}-from`}>Từ ngày</label>
-      <input id={`${id}-from`} type="date" value={from} max={to || undefined}
-        aria-invalid={Boolean(invalid)} aria-describedby={invalid ? `${id}-error` : undefined}
-        onChange={(event) => onFromChange(event.target.value)} />
+      <GlassDatePicker
+        id={`${id}-from`}
+        value={from}
+        max={to || undefined}
+        aria-invalid={Boolean(invalid)}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        onChange={(event) => onFromChange(event.target.value)}
+        className="min-w-[160px]"
+      />
       <label htmlFor={`${id}-to`}>Đến ngày</label>
-      <input id={`${id}-to`} type="date" value={to} min={from || undefined}
-        aria-invalid={Boolean(invalid)} aria-describedby={invalid ? `${id}-error` : undefined}
-        onChange={(event) => onToChange(event.target.value)} />
+      <GlassDatePicker
+        id={`${id}-to`}
+        value={to}
+        min={from || undefined}
+        aria-invalid={Boolean(invalid)}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        onChange={(event) => onToChange(event.target.value)}
+        className="min-w-[160px]"
+      />
       {invalid && <p id={`${id}-error`} role="alert">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>}
       {(from || to) && <button type="button" className="history-action" onClick={() => {
         onFromChange("");

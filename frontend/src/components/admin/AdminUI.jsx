@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import Modal from "../Modal";
+import GlassSelect from "../common/GlassSelect";
 import { errorMessage } from "../../api/adminApi";
 
 export function PageHeading({ title, description, action }) {
@@ -312,7 +313,17 @@ export function RecordForm({
                       )}
                     </span>
                     {field.options ? (
-                      <select {...attributes}>
+                      <GlassSelect
+                        id={attributes.id}
+                        name={attributes.name}
+                        value={attributes.value}
+                        onChange={attributes.onChange}
+                        disabled={attributes.disabled}
+                        required={attributes.required}
+                        aria-invalid={attributes["aria-invalid"]}
+                        aria-describedby={attributes["aria-describedby"]}
+                        className={`w-full h-10 ${fieldErr ? "border-rose-400" : ""}`}
+                      >
                         {!field.hidePlaceholder && (
                           <option value="">Chọn {field.label.toLowerCase()}</option>
                         )}
@@ -321,7 +332,7 @@ export function RecordForm({
                             {option.label}
                           </option>
                         ))}
-                      </select>
+                      </GlassSelect>
                     ) : field.multiline ? (
                       <textarea
                         {...attributes}

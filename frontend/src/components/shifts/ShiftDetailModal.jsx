@@ -17,6 +17,8 @@ import {
   DEFAULT_MAX_SLOTS,
   SHIFT_SLOTS,
 } from "./shiftConfig";
+import GlassDatePicker from "../common/GlassDatePicker";
+import GlassSelect from "../common/GlassSelect";
 
 function formatDateDMY(dateString) {
   if (!dateString) return "";
@@ -376,16 +378,15 @@ function ShiftDetailModalContent({
                 <label htmlFor="shift-date" className="block font-semibold text-slate-700 mb-1.5">
                   Ngày trực
                 </label>
-                <input
+                <GlassDatePicker
                   id="shift-date"
-                  type="date"
                   value={createForm.shiftDate}
                   onChange={(e) => {
                     setCreateForm((prev) => ({ ...prev, shiftDate: e.target.value }));
                     if (createError) setCreateError("");
                   }}
                   disabled={submittingCreate}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600 tabular-nums"
+                  className="w-full tabular-nums"
                 />
               </div>
 
@@ -395,7 +396,7 @@ function ShiftDetailModalContent({
                   <label htmlFor="shift-doctor" className="block font-semibold text-slate-700 mb-1.5">
                     Chuyên gia phụ trách
                   </label>
-                  <select
+                  <GlassSelect
                     id="shift-doctor"
                     value={createForm.doctorId}
                     onChange={(e) => {
@@ -403,7 +404,7 @@ function ShiftDetailModalContent({
                       if (createError) setCreateError("");
                     }}
                     disabled={submittingCreate}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600"
+                    className="w-full"
                   >
                     <option value="">-- Chọn Chuyên gia tâm lý --</option>
                     {doctors.map((doc) => (
@@ -411,7 +412,7 @@ function ShiftDetailModalContent({
                         {doc.name}
                       </option>
                     ))}
-                  </select>
+                  </GlassSelect>
                 </div>
               )}
 
@@ -470,21 +471,21 @@ function ShiftDetailModalContent({
                 <label htmlFor="shift-room" className="block font-semibold text-slate-700 mb-1.5">
                   Phòng tư vấn
                 </label>
-                <select
+                <GlassSelect
                   id="shift-room"
                   value={createForm.room}
                   onChange={(e) =>
                     setCreateForm((prev) => ({ ...prev, room: e.target.value }))
                   }
                   disabled={submittingCreate}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600"
+                  className="w-full"
                 >
                   {CLINIC_ROOMS.map((room) => (
                     <option key={room} value={room}>
                       {room}
                     </option>
                   ))}
-                </select>
+                </GlassSelect>
               </div>
 
               {/* 4. Hộp thông tin */}
@@ -592,18 +593,19 @@ function ShiftDetailModalContent({
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
                             Phòng tư vấn
                           </label>
-                          <select
+                          <GlassSelect
+                            aria-label="Phòng tư vấn bổ sung"
                             value={addMissingRoom}
                             onChange={(e) => setAddMissingRoom(e.target.value)}
                             disabled={addingMissing}
-                            className="w-full h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                            className="w-full h-9 min-h-[36px] text-xs"
                           >
                             {CLINIC_ROOMS.map((r) => (
                               <option key={r} value={r}>
                                 {r}
                               </option>
                             ))}
-                          </select>
+                          </GlassSelect>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -723,7 +725,8 @@ function ShiftDetailModalContent({
                               <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Phòng tư vấn
                               </label>
-                              <select
+                              <GlassSelect
+                                aria-label="Phòng tư vấn"
                                 value={editSlotForm.room}
                                 onChange={(e) =>
                                   setEditSlotForm((prev) => ({
@@ -731,7 +734,7 @@ function ShiftDetailModalContent({
                                     room: e.target.value,
                                   }))
                                 }
-                                className="w-full h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                                className="w-full h-9 min-h-[36px] text-xs"
                               >
                                 <option value="">-- Chưa cố định phòng --</option>
                                 {Array.from(
@@ -744,7 +747,7 @@ function ShiftDetailModalContent({
                                     {r}
                                   </option>
                                 ))}
-                              </select>
+                              </GlassSelect>
                             </div>
                             <div className="sm:col-span-3">
                               <label className="block text-xs font-semibold text-slate-700 mb-1">

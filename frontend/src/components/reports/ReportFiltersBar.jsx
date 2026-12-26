@@ -1,4 +1,5 @@
 import { Filter } from "lucide-react";
+import GlassSelect from "../common/GlassSelect";
 
 const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1);
 const semesters = [
@@ -24,24 +25,26 @@ export default function ReportFiltersBar({ filters, onChange, faculties }) {
           <label className="block text-xs font-medium text-slate-600 mb-1.5">
             Loại kỳ
           </label>
-          <select
+          <GlassSelect
+            aria-label="Loại kỳ"
             value={filters.periodType}
             onChange={(event) => set("periodType", event.target.value)}
-            className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+            className="w-full h-10"
           >
             <option value="MONTH">Tháng</option>
             <option value="SEMESTER">Học kỳ</option>
-          </select>
+          </GlassSelect>
         </div>
 
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1.5">
             Năm
           </label>
-          <select
+          <GlassSelect
+            aria-label="Năm"
             value={filters.year}
             onChange={(event) => set("year", Number(event.target.value))}
-            className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl text-slate-800 tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+            className="w-full h-10 tabular-nums"
           >
             {Array.from({ length: 12 }, (_, index) => filters.currentYear + 1 - index).map(
               (year) => (
@@ -50,7 +53,7 @@ export default function ReportFiltersBar({ filters, onChange, faculties }) {
                 </option>
               )
             )}
-          </select>
+          </GlassSelect>
         </div>
 
         {filters.periodType === "MONTH" ? (
@@ -58,34 +61,36 @@ export default function ReportFiltersBar({ filters, onChange, faculties }) {
             <label className="block text-xs font-medium text-slate-600 mb-1.5">
               Tháng
             </label>
-            <select
+            <GlassSelect
+              aria-label="Tháng"
               value={filters.month}
               onChange={(event) => set("month", Number(event.target.value))}
-              className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl text-slate-800 tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+              className="w-full h-10 tabular-nums"
             >
               {monthOptions.map((month) => (
                 <option key={month} value={month}>
                   Tháng {month}
                 </option>
               ))}
-            </select>
+            </GlassSelect>
           </div>
         ) : (
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1.5">
               Học kỳ
             </label>
-            <select
+            <GlassSelect
+              aria-label="Học kỳ"
               value={filters.semester}
               onChange={(event) => set("semester", Number(event.target.value))}
-              className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+              className="w-full h-10"
             >
               {semesters.map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
-            </select>
+            </GlassSelect>
           </div>
         )}
 
@@ -93,11 +98,12 @@ export default function ReportFiltersBar({ filters, onChange, faculties }) {
           <label className="block text-xs font-medium text-slate-600 mb-1.5">
             Phạm vi
           </label>
-          <select
+          <GlassSelect
+            aria-label="Phạm vi"
             value={filters.facultyId}
             disabled={faculties.loading || Boolean(faculties.error)}
             onChange={(event) => set("facultyId", event.target.value)}
-            className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 disabled:bg-slate-50"
+            className="w-full h-10"
           >
             <option value="">Toàn trường</option>
             {faculties.data.map((faculty) => (
@@ -105,7 +111,7 @@ export default function ReportFiltersBar({ filters, onChange, faculties }) {
                 {faculty.name || faculty.facultyName || faculty.code}
               </option>
             ))}
-          </select>
+          </GlassSelect>
         </div>
       </div>
 

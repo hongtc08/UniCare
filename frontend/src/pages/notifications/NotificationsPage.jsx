@@ -21,6 +21,7 @@ import {
   getNotificationVisual,
   NOTIFICATION_FILTER_TYPES,
 } from "../../utils/notificationVisual";
+import GlassSelect from "../../components/common/GlassSelect";
 
 const BROADCAST_TYPES = new Set([
   "BROADCAST",
@@ -182,11 +183,11 @@ export default function NotificationsPage() {
           })}
         </div>
 
-        <select
+        <GlassSelect
           aria-label="Loại thông báo"
           value={type}
           onChange={(e) => setType(e.target.value)}
-          className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+          className="h-9 min-h-[36px] min-w-[200px]"
         >
           <option value="">Loại thông báo: Tất cả</option>
           {allowedFilterKeys.map((key) => (
@@ -194,7 +195,7 @@ export default function NotificationsPage() {
               {NOTIFICATION_FILTER_TYPES[key]}
             </option>
           ))}
-        </select>
+        </GlassSelect>
       </div>
 
       {!selected && actionError && (

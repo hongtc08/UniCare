@@ -21,6 +21,7 @@ import {
   RecordForm,
   SearchField,
 } from "../../components/admin/AdminUI";
+import GlassSelect from "../../components/common/GlassSelect";
 
 const catalogIcons = {
   faculties: Building2,
@@ -158,11 +159,15 @@ function CatalogContent({ resource }) {
             placeholder={`Tìm mã hoặc tên ${config.singular}…`}
           />
           {resource === "classes" && (
-            <select aria-label="Lọc theo khoa" value={facultyFilter} disabled={facultyUnavailable}
-              onChange={(event) => { setFacultyFilter(event.target.value); setPage(1); }}>
+            <GlassSelect
+              aria-label="Lọc theo khoa"
+              value={facultyFilter}
+              disabled={facultyUnavailable}
+              onChange={(event) => { setFacultyFilter(event.target.value); setPage(1); }}
+            >
               <option value="">Tất cả khoa</option>
               {faculties.records.map((faculty) => <option key={faculty.id} value={faculty.id}>{faculty.name}</option>)}
-            </select>
+            </GlassSelect>
           )}
           <button type="button" className="button secondary" disabled={loading}
             onClick={() => { reload(); if (resource === "classes") faculties.reload(); }}>

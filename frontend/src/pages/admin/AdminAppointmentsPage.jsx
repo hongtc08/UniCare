@@ -19,6 +19,8 @@ import { formatDay, timeLabel } from "../../utils/appointments";
 import AdminAppointmentActionModal from "../../components/admin/AdminAppointmentActionModal";
 import AdminStudentConsultDetailDrawer from "../../components/admin/AdminStudentConsultDetailDrawer";
 import Toast from "../../components/common/Toast";
+import GlassDatePicker from "../../components/common/GlassDatePicker";
+import GlassSelect from "../../components/common/GlassSelect";
 
 function isUpcomingConfirmedAppointment(item) {
   if (!item || item.status !== "CONFIRMED") return false;
@@ -292,11 +294,11 @@ export default function AdminAppointmentsPage() {
           </div>
 
           {/* 2. Chuyên gia tâm lý */}
-          <select
+          <GlassSelect
             aria-label="Lọc theo Chuyên gia tâm lý"
             value={filters.doctorId}
             onChange={(e) => updateFilter("doctorId", e.target.value)}
-            className="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white"
+            className="w-full h-9 min-h-[36px] text-xs sm:text-sm"
           >
             <option value="ALL">Tất cả Chuyên gia</option>
             {doctors.map((d) => (
@@ -304,14 +306,14 @@ export default function AdminAppointmentsPage() {
                 {d.name}
               </option>
             ))}
-          </select>
+          </GlassSelect>
 
           {/* 3. Khoa */}
-          <select
+          <GlassSelect
             aria-label="Lọc theo Khoa"
             value={filters.facultyId}
             onChange={(e) => updateFilter("facultyId", e.target.value)}
-            className="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white"
+            className="w-full h-9 min-h-[36px] text-xs sm:text-sm"
           >
             <option value="ALL">Tất cả Khoa</option>
             {faculties.map((f) => (
@@ -319,23 +321,22 @@ export default function AdminAppointmentsPage() {
                 {f.name || f.facultyName}
               </option>
             ))}
-          </select>
+          </GlassSelect>
 
           {/* 4. Ngày */}
-          <input
-            type="date"
+          <GlassDatePicker
             aria-label="Lọc theo Ngày"
             value={filters.date}
             onChange={(e) => updateFilter("date", e.target.value)}
-            className="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white"
+            className="w-full h-9 min-h-[36px] text-xs sm:text-sm"
           />
 
           {/* 5. Khung giờ 30p */}
-          <select
+          <GlassSelect
             aria-label="Lọc theo Khung giờ 30 phút"
             value={filters.startTime}
             onChange={(e) => updateFilter("startTime", e.target.value)}
-            className="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white"
+            className="w-full h-9 min-h-[36px] text-xs sm:text-sm"
           >
             <option value="ALL">Tất cả Khung 30p</option>
             {ALL_30M_SLOTS.map((slot) => (
@@ -343,7 +344,7 @@ export default function AdminAppointmentsPage() {
                 {slot.label}
               </option>
             ))}
-          </select>
+          </GlassSelect>
         </div>
 
         {/* 6. Trạng thái & Reset */}
