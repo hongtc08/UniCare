@@ -43,7 +43,7 @@ export default function ShiftFilters({
   );
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-4 mb-5 shadow-card">
+    <div className="bg-white rounded-xl border border-slate-200/90 p-3 mb-3.5 shadow-card">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         
         {/* Tuần & Date Picker */}

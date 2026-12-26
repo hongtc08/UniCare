@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import DassHistoryChart from "../../components/checkup/DassHistoryChart";
 import { mentalHealthApi } from "../../api/mentalHealthApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
@@ -58,8 +59,11 @@ function AssessmentHistory() {
 }
 
 export default function StudentMentalHealthPage() {
-  const [section, setSection] = useState("assessment");
-  const [visitedJournal, setVisitedJournal] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const section = sections.some(([id]) => id === tabParam) ? tabParam : "assessment";
+  const [visitedJournal, setVisitedJournal] = useState(section === "journal");
+  const mountJournal = visitedJournal || section === "journal";
 
   return <div className="student-mental">
     <header className="mental-heading">
@@ -70,12 +74,12 @@ export default function StudentMentalHealthPage() {
       {sections.map(([id, label]) => <button key={id} type="button"
         aria-current={section === id ? "page" : undefined}
         onClick={() => {
-          setSection(id);
           if (id === "journal") setVisitedJournal(true);
+          setSearchParams({ tab: id }, { replace: true });
         }}>{label}</button>)}
     </nav>
     <div hidden={section !== "assessment"}><DassAssessment /></div>
     {section === "history" && <AssessmentHistory />}
-    {visitedJournal && <div hidden={section !== "journal"}><MoodJournal /></div>}
+    {mountJournal && <div hidden={section !== "journal"}><MoodJournal /></div>}
   </div>;
 }
