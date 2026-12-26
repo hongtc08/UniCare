@@ -104,10 +104,13 @@ export const doctorAppointmentApi = {
    * @param {string} [params.date]
    * @param {string} [params.shiftType]
    * @param {string} [params.serviceType]
+   * @param {number|string} [params.doctorId]
+   * @param {number|string} [params.staffId]
    */
   async getAvailableShifts(params = {}) {
-    const { date, shiftType, serviceType } = params;
+    const { date, shiftType, serviceType, doctorId, staffId } = params;
     const effectiveType = shiftType || serviceType;
+    const effectiveDoctorId = doctorId ?? staffId ?? null;
 
     const queryParams = { status: "OPEN" };
     if (date) queryParams.date = date;
@@ -115,6 +118,20 @@ export const doctorAppointmentApi = {
       queryParams.shiftType = effectiveType;
       queryParams.serviceType = effectiveType;
     }
+    if (effectiveDoctorId !== null && effectiveDoctorId !== undefined && effectiveDoctorId !== "") {
+      queryParams.doctorId = effectiveDoctorId;
+    }
+
+    const filterByDoctor = (list) => {
+      if (effectiveDoctorId === null || effectiveDoctorId === undefined || effectiveDoctorId === "") {
+        return list;
+      }
+      const targetId = String(effectiveDoctorId);
+      return list.filter((s) => {
+        const shiftDocId = s.doctorId ?? s.staffId ?? s.doctor_id ?? s.staff_id;
+        return shiftDocId === undefined || shiftDocId === null || String(shiftDocId) === targetId;
+      });
+    };
 
     try {
       const response = await axiosClient.get("/shifts/available", { params: queryParams });
@@ -123,7 +140,7 @@ export const doctorAppointmentApi = {
         : Array.isArray(response?.data)
         ? response.data
         : [];
-      return list;
+      return filterByDoctor(list);
     } catch (err) {
       // Fallback về GET /api/shifts với status=OPEN nếu endpoint /available chưa định nghĩa
       if (err?.response?.status === 404 || err?.status === 404) {
@@ -133,11 +150,13 @@ export const doctorAppointmentApi = {
           : Array.isArray(fallbackRes?.data)
           ? fallbackRes.data
           : [];
-        return list.filter((s) => {
-          const booked = Number(s.bookedSlots ?? s.booked_slots ?? 0);
-          const max = Number(s.maxSlots ?? s.max_slots ?? 0);
-          return (s.status === "OPEN" || !s.status) && (max === 0 || booked < max);
-        });
+        return filterByDoctor(
+          list.filter((s) => {
+            const booked = Number(s.bookedSlots ?? s.booked_slots ?? 0);
+            const max = Number(s.maxSlots ?? s.max_slots ?? 0);
+            return (s.status === "OPEN" || !s.status) && (max === 0 || booked < max);
+          })
+        );
       }
       throw err;
     }

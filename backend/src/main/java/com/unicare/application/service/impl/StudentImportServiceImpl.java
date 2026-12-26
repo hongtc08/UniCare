@@ -1,5 +1,7 @@
 package com.unicare.application.service.impl;
 
+import com.unicare.application.dto.ImportStudentRowDto;
+import com.unicare.application.dto.response.ImportStudentsPreviewResponse;
 import com.unicare.application.dto.response.ImportStudentsResultResponse;
 import com.unicare.application.service.StudentImportService;
 import com.unicare.common.exception.BadRequestException;
@@ -57,8 +59,7 @@ import java.util.regex.Pattern;
 
 /**
  * Triển khai Import danh sách sinh viên từ file Excel (.xlsx) bằng Apache POI.
- * Mỗi dòng dữ liệu được validate và thực thi trong transaction riêng biệt (REQUIRES_NEW)
- * để dòng lỗi không làm rollback các dòng hợp lệ khác.
+ * Hỗ trợ xem trước (preview) không ghi DB và import từng dòng trong transaction riêng (REQUIRES_NEW).
  */
 @Service
 public class StudentImportServiceImpl implements StudentImportService {
@@ -132,16 +133,7 @@ public class StudentImportServiceImpl implements StudentImportService {
             TransactionTemplate requiresNewTransactionTemplate,
             Clock clock
     ) {
-        this(
-                userRepository,
-                studentRepository,
-                academicClassRepository,
-                null,
-                passwordEncoder,
-                requiresNewTransactionTemplate,
-                clock,
-                ""
-        );
+        this(userRepository, studentRepository, academicClassRepository, null, passwordEncoder, requiresNewTransactionTemplate, clock, "");
     }
 
     public StudentImportServiceImpl(
@@ -153,16 +145,7 @@ public class StudentImportServiceImpl implements StudentImportService {
             Clock clock,
             String defaultInitialCredential
     ) {
-        this(
-                userRepository,
-                studentRepository,
-                academicClassRepository,
-                null,
-                passwordEncoder,
-                requiresNewTransactionTemplate,
-                clock,
-                defaultInitialCredential
-        );
+        this(userRepository, studentRepository, academicClassRepository, null, passwordEncoder, requiresNewTransactionTemplate, clock, defaultInitialCredential);
     }
 
     public StudentImportServiceImpl(
@@ -196,73 +179,80 @@ public class StudentImportServiceImpl implements StudentImportService {
 
     @Override
     public ImportStudentsResultResponse importStudentsFromExcel(MultipartFile file) {
-        validateUploadedFile(file);
+        return importRawRows(readExcelRows(file));
+    }
 
-        DataFormatter formatter = new DataFormatter(Locale.ROOT);
-        int totalRows = 0;
-        int successCount = 0;
+    @Override
+    public ImportStudentsPreviewResponse previewStudentsFromExcel(MultipartFile file) {
+        List<RawStudentRow> rawRows = readExcelRows(file);
+        List<ImportStudentRowDto> previewRows = new ArrayList<>();
+        Set<String> seenStudentCodes = new HashSet<>();
+        Set<String> seenEmails = new HashSet<>();
+        int validCount = 0;
         int errorCount = 0;
-        List<ImportStudentsResultResponse.RowError> errors = new ArrayList<>();
-        Set<String> seenStudentCodesInFile = new HashSet<>();
-        Set<String> seenEmailsInFile = new HashSet<>();
 
-        try (InputStream inputStream = file.getInputStream();
-             XSSFWorkbook workbook = new XSSFWorkbook(inputStream)) {
-
-            if (workbook.getNumberOfSheets() == 0) {
-                throw new BadRequestException("File Excel không có sheet dữ liệu nào");
+        for (RawStudentRow raw : rawRows) {
+            boolean valid = true;
+            String errorReason = null;
+            try {
+                ValidatedStudentRow validated = validateAndParse(raw, seenStudentCodes, seenEmails);
+                verifyAcademicClassReadOnly(validated.classCode(), validated.facultyCode());
+                recordSeenIdentity(validated, seenStudentCodes, seenEmails);
+                validCount++;
+            } catch (Exception ex) {
+                valid = false;
+                errorReason = resolveErrorReason(ex);
+                errorCount++;
             }
 
-            Sheet sheet = workbook.getSheetAt(0);
-            if (sheet == null) {
-                throw new BadRequestException("File Excel không có dữ liệu");
-            }
-
-            validateHeaderRow(sheet.getRow(0), formatter);
-
-            int lastRowNum = sheet.getLastRowNum();
-            for (int rowIdx = 1; rowIdx <= lastRowNum; rowIdx++) {
-                Row row = sheet.getRow(rowIdx);
-                if (row == null || isRowCompletelyBlank(row, formatter)) {
-                    continue;
-                }
-
-                totalRows++;
-                int excelRowNumber = rowIdx + 1;
-                String rawStudentCode = readCellText(row.getCell(0), formatter);
-
-                try {
-                    ImportedRowIdentity imported = executeInNewTransaction(() ->
-                            processSingleRow(row, formatter, seenStudentCodesInFile, seenEmailsInFile)
-                    );
-                    if (imported != null) {
-                        seenStudentCodesInFile.add(imported.studentCode().toUpperCase(Locale.ROOT));
-                        if (imported.email() != null) {
-                            seenEmailsInFile.add(imported.email());
-                        }
-                    }
-                    successCount++;
-                } catch (Exception ex) {
-                    errorCount++;
-                    errors.add(ImportStudentsResultResponse.RowError.builder()
-                            .rowNumber(excelRowNumber)
-                            .studentCode(rawStudentCode.isEmpty() ? null : rawStudentCode)
-                            .reason(resolveErrorReason(ex))
-                            .build());
-                }
-            }
-        } catch (BadRequestException ex) {
-            throw ex;
-        } catch (IOException | POIXMLException | IllegalArgumentException ex) {
-            throw new BadRequestException("File tải lên không phải định dạng Excel (.xlsx) hợp lệ");
+            previewRows.add(ImportStudentRowDto.builder()
+                    .rowNumber(raw.rowNumber())
+                    .studentCode(raw.studentCode())
+                    .fullName(raw.fullName())
+                    .email(raw.email())
+                    .phoneNumber(raw.phoneNumber())
+                    .classCode(raw.classCode())
+                    .dateOfBirth(raw.dateOfBirth())
+                    .gender(raw.gender())
+                    .facultyCode(raw.facultyCode())
+                    .valid(valid)
+                    .errorReason(errorReason)
+                    .build());
         }
 
-        return ImportStudentsResultResponse.builder()
-                .totalRows(totalRows)
-                .successCount(successCount)
+        return ImportStudentsPreviewResponse.builder()
+                .totalRows(previewRows.size())
+                .validCount(validCount)
                 .errorCount(errorCount)
-                .errors(errors)
+                .rows(previewRows)
                 .build();
+    }
+
+    @Override
+    public ImportStudentsResultResponse importStudentsFromRows(List<ImportStudentRowDto> rows) {
+        if (rows == null || rows.isEmpty()) {
+            throw new BadRequestException("Danh sách sinh viên import không được để trống");
+        }
+        List<RawStudentRow> rawRows = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            ImportStudentRowDto item = rows.get(i);
+            if (item == null) {
+                continue;
+            }
+            int rowNum = (item.getRowNumber() != null && item.getRowNumber() > 0) ? item.getRowNumber() : (i + 2);
+            rawRows.add(new RawStudentRow(
+                    rowNum,
+                    safeTrim(item.getStudentCode()),
+                    safeTrim(item.getFullName()),
+                    safeTrim(item.getEmail()),
+                    safeTrim(item.getPhoneNumber()),
+                    safeTrim(item.getClassCode()),
+                    safeTrim(item.getDateOfBirth()),
+                    safeTrim(item.getGender()),
+                    safeTrim(item.getFacultyCode())
+            ));
+        }
+        return importRawRows(rawRows);
     }
 
     @Override
@@ -306,6 +296,181 @@ public class StudentImportServiceImpl implements StudentImportService {
         }
     }
 
+    private List<RawStudentRow> readExcelRows(MultipartFile file) {
+        validateUploadedFile(file);
+        DataFormatter formatter = new DataFormatter(Locale.ROOT);
+        List<RawStudentRow> rawRows = new ArrayList<>();
+
+        try (InputStream inputStream = file.getInputStream();
+             XSSFWorkbook workbook = new XSSFWorkbook(inputStream)) {
+
+            if (workbook.getNumberOfSheets() == 0) {
+                throw new BadRequestException("File Excel không có sheet dữ liệu nào");
+            }
+            Sheet sheet = workbook.getSheetAt(0);
+            if (sheet == null) {
+                throw new BadRequestException("File Excel không có dữ liệu");
+            }
+
+            validateHeaderRow(sheet.getRow(0), formatter);
+
+            int lastRowNum = sheet.getLastRowNum();
+            for (int rowIdx = 1; rowIdx <= lastRowNum; rowIdx++) {
+                Row row = sheet.getRow(rowIdx);
+                if (row == null || isRowCompletelyBlank(row, formatter)) {
+                    continue;
+                }
+                rawRows.add(new RawStudentRow(
+                        rowIdx + 1,
+                        readCellText(row.getCell(0), formatter),
+                        readCellText(row.getCell(1), formatter),
+                        readCellText(row.getCell(2), formatter),
+                        readCellText(row.getCell(3), formatter),
+                        readCellText(row.getCell(4), formatter),
+                        readDobRawText(row.getCell(5), formatter),
+                        readCellText(row.getCell(6), formatter),
+                        readCellText(row.getCell(FACULTY_CODE_COL_INDEX), formatter)
+                ));
+            }
+        } catch (BadRequestException ex) {
+            throw ex;
+        } catch (IOException | POIXMLException | IllegalArgumentException ex) {
+            throw new BadRequestException("File tải lên không phải định dạng Excel (.xlsx) hợp lệ");
+        }
+
+        return rawRows;
+    }
+
+    private ImportStudentsResultResponse importRawRows(List<RawStudentRow> rawRows) {
+        int successCount = 0;
+        int errorCount = 0;
+        List<ImportStudentsResultResponse.RowError> errors = new ArrayList<>();
+        Set<String> seenStudentCodes = new HashSet<>();
+        Set<String> seenEmails = new HashSet<>();
+
+        for (RawStudentRow raw : rawRows) {
+            try {
+                ValidatedStudentRow saved = executeInNewTransaction(() ->
+                        persistSingleRow(raw, seenStudentCodes, seenEmails)
+                );
+                if (saved != null) {
+                    recordSeenIdentity(saved, seenStudentCodes, seenEmails);
+                }
+                successCount++;
+            } catch (Exception ex) {
+                errorCount++;
+                errors.add(ImportStudentsResultResponse.RowError.builder()
+                        .rowNumber(raw.rowNumber())
+                        .studentCode(raw.studentCode().isEmpty() ? null : raw.studentCode())
+                        .reason(resolveErrorReason(ex))
+                        .build());
+            }
+        }
+
+        return ImportStudentsResultResponse.builder()
+                .totalRows(rawRows.size())
+                .successCount(successCount)
+                .errorCount(errorCount)
+                .errors(errors)
+                .build();
+    }
+
+    private ValidatedStudentRow persistSingleRow(
+            RawStudentRow raw,
+            Set<String> seenStudentCodes,
+            Set<String> seenEmails
+    ) {
+        ValidatedStudentRow validated = validateAndParse(raw, seenStudentCodes, seenEmails);
+        AcademicClass academicClass = resolveAcademicClass(
+                validated.classCode(), validated.facultyCode(), validated.studentCode());
+
+        User newUser = new User(
+                validated.studentCode(),
+                passwordEncoder.encode(resolveDefaultInitialCredential()),
+                validated.fullName(),
+                Role.SINH_VIEN,
+                UserStatus.ACTIVE
+        );
+        newUser.setEmail(validated.email());
+        newUser.setPhoneNumber(validated.phoneNumber());
+
+        User savedUser = userRepository.save(newUser);
+        Student student = Student.builder()
+                .user(savedUser)
+                .studentCode(validated.studentCode())
+                .academicClass(academicClass)
+                .dateOfBirth(validated.dateOfBirth())
+                .gender(validated.gender())
+                .build();
+
+        Student savedStudent = studentRepository.save(student);
+        savedUser.setStudent(savedStudent);
+        return validated;
+    }
+
+    private ValidatedStudentRow validateAndParse(
+            RawStudentRow raw,
+            Set<String> seenStudentCodes,
+            Set<String> seenEmails
+    ) {
+        String studentCode = validateStudentCode(raw.studentCode());
+        String fullName = validateFullName(raw.fullName());
+        String email = validateEmail(raw.email());
+        String phoneNumber = validatePhoneNumber(raw.phoneNumber());
+        String classCode = validateClassCode(raw.classCode());
+        LocalDate dateOfBirth = parseDateString(raw.dateOfBirth());
+        String gender = validateGender(raw.gender());
+        String facultyCode = validateFacultyCode(raw.facultyCode());
+
+        String upperStudentCode = studentCode.toUpperCase(Locale.ROOT);
+        if (seenStudentCodes.contains(upperStudentCode)
+                || userRepository.existsByUsernameIgnoreCase(studentCode)
+                || studentRepository.existsByStudentCodeIgnoreCase(studentCode)) {
+            throw new DuplicateResourceException("MSSV '" + studentCode + "' đã tồn tại trên hệ thống");
+        }
+
+        if (email != null && (seenEmails.contains(email) || userRepository.existsByEmailIgnoreCase(email))) {
+            throw new DuplicateResourceException("Email '" + email + "' đã được sử dụng bởi tài khoản khác");
+        }
+
+        return new ValidatedStudentRow(
+                studentCode, fullName, email, phoneNumber, classCode, dateOfBirth, gender, facultyCode
+        );
+    }
+
+    private void recordSeenIdentity(
+            ValidatedStudentRow validated,
+            Set<String> seenStudentCodes,
+            Set<String> seenEmails
+    ) {
+        seenStudentCodes.add(validated.studentCode().toUpperCase(Locale.ROOT));
+        if (validated.email() != null) {
+            seenEmails.add(validated.email());
+        }
+    }
+
+    private void verifyAcademicClassReadOnly(String classCode, String facultyCode) {
+        if (classCode == null) {
+            return;
+        }
+        boolean classExists = academicClassRepository != null
+                && academicClassRepository.findByClassCodeIgnoreCase(classCode).isPresent();
+        if (classExists) {
+            return;
+        }
+        if (facultyCode == null) {
+            throw new ResourceNotFoundException(
+                    "Không tìm thấy lớp học với mã lớp: " + classCode
+                            + ". Vui lòng nhập thêm cột 'Mã khoa' để tự động tạo lớp mới"
+            );
+        }
+        boolean facultyExists = facultyRepository != null
+                && facultyRepository.findByFacultyCodeIgnoreCase(facultyCode).isPresent();
+        if (!facultyExists) {
+            throw new ResourceNotFoundException("Không tìm thấy khoa với mã khoa: " + facultyCode);
+        }
+    }
+
     private void writeTemplateRow(Row row, CellStyle textStyle, String[] values) {
         for (int i = 0; i < values.length; i++) {
             Cell cell = row.createCell(i);
@@ -346,7 +511,6 @@ public class StudentImportServiceImpl implements StudentImportService {
             }
         }
 
-        // Cột thứ 8 ("Mã khoa") là tùy chọn trên file 7 cột cũ; nếu có dữ liệu tiêu đề phải khớp "Mã khoa"
         String actualFacultyHeader = normalizeHeader(readCellText(headerRow.getCell(FACULTY_CODE_COL_INDEX), formatter));
         String expectedFacultyHeader = TEMPLATE_HEADERS[FACULTY_CODE_COL_INDEX];
         if (!actualFacultyHeader.isEmpty()
@@ -363,60 +527,6 @@ public class StudentImportServiceImpl implements StudentImportService {
             return "";
         }
         return raw.trim().replaceAll("\\s+", " ");
-    }
-
-    private ImportedRowIdentity processSingleRow(
-            Row row,
-            DataFormatter formatter,
-            Set<String> seenStudentCodesInFile,
-            Set<String> seenEmailsInFile
-    ) {
-        String studentCode = validateStudentCode(readCellText(row.getCell(0), formatter));
-        String fullName = validateFullName(readCellText(row.getCell(1), formatter));
-        String email = validateEmail(readCellText(row.getCell(2), formatter));
-        String phoneNumber = validatePhoneNumber(readCellText(row.getCell(3), formatter));
-        String classCode = validateClassCode(readCellText(row.getCell(4), formatter));
-        LocalDate dateOfBirth = parseAndValidateDateOfBirth(row.getCell(5), formatter);
-        String gender = validateGender(readCellText(row.getCell(6), formatter));
-        String facultyCode = validateFacultyCode(readCellText(row.getCell(FACULTY_CODE_COL_INDEX), formatter));
-
-        String upperStudentCode = studentCode.toUpperCase(Locale.ROOT);
-        if (seenStudentCodesInFile.contains(upperStudentCode)
-                || userRepository.existsByUsernameIgnoreCase(studentCode)
-                || studentRepository.existsByStudentCodeIgnoreCase(studentCode)) {
-            throw new DuplicateResourceException("MSSV '" + studentCode + "' đã tồn tại trên hệ thống");
-        }
-
-        if (email != null && (seenEmailsInFile.contains(email) || userRepository.existsByEmailIgnoreCase(email))) {
-            throw new DuplicateResourceException("Email '" + email + "' đã được sử dụng bởi tài khoản khác");
-        }
-
-        AcademicClass academicClass = resolveAcademicClass(classCode, facultyCode, studentCode);
-
-        User newUser = new User(
-                studentCode,
-                passwordEncoder.encode(resolveDefaultInitialCredential()),
-                fullName,
-                Role.SINH_VIEN,
-                UserStatus.ACTIVE
-        );
-        newUser.setEmail(email);
-        newUser.setPhoneNumber(phoneNumber);
-
-        User savedUser = userRepository.save(newUser);
-
-        Student student = Student.builder()
-                .user(savedUser)
-                .studentCode(studentCode)
-                .academicClass(academicClass)
-                .dateOfBirth(dateOfBirth)
-                .gender(gender)
-                .build();
-
-        Student savedStudent = studentRepository.save(student);
-        savedUser.setStudent(savedStudent);
-
-        return new ImportedRowIdentity(studentCode, email);
     }
 
     private <T> T executeInNewTransaction(java.util.function.Supplier<T> action) {
@@ -445,6 +555,20 @@ public class StudentImportServiceImpl implements StudentImportService {
         }
         String formatted = formatter.formatCellValue(cell);
         return formatted != null ? formatted.trim() : "";
+    }
+
+    private String readDobRawText(Cell cell, DataFormatter formatter) {
+        if (cell == null) {
+            return "";
+        }
+        if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+            return cell.getLocalDateTimeCellValue().toLocalDate().toString();
+        }
+        return readCellText(cell, formatter);
+    }
+
+    private String safeTrim(String value) {
+        return value == null ? "" : value.trim();
     }
 
     private String validateStudentCode(String rawStudentCode) {
@@ -566,32 +690,22 @@ public class StudentImportServiceImpl implements StudentImportService {
         return "K" + LocalDate.now(clock).getYear();
     }
 
-    private LocalDate parseAndValidateDateOfBirth(Cell cell, DataFormatter formatter) {
-        if (cell == null) {
+    private LocalDate parseDateString(String rawDob) {
+        if (rawDob == null || rawDob.isEmpty()) {
             return null;
         }
-
         LocalDate dob = null;
-        if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
-            dob = cell.getLocalDateTimeCellValue().toLocalDate();
-        } else {
-            String rawDob = readCellText(cell, formatter);
-            if (rawDob.isEmpty()) {
-                return null;
-            }
-            for (DateTimeFormatter dtf : DOB_FORMATTERS) {
-                try {
-                    dob = LocalDate.parse(rawDob, dtf);
-                    break;
-                } catch (DateTimeParseException ignored) {
-                    // thử định dạng tiếp theo
-                }
-            }
-            if (dob == null) {
-                throw new BadRequestException("Ngày sinh không đúng định dạng (chấp nhận yyyy-MM-dd hoặc dd/MM/yyyy)");
+        for (DateTimeFormatter dtf : DOB_FORMATTERS) {
+            try {
+                dob = LocalDate.parse(rawDob, dtf);
+                break;
+            } catch (DateTimeParseException ignored) {
+                // thử định dạng tiếp theo
             }
         }
-
+        if (dob == null) {
+            throw new BadRequestException("Ngày sinh không đúng định dạng (chấp nhận yyyy-MM-dd hoặc dd/MM/yyyy)");
+        }
         if (dob.isAfter(LocalDate.now(clock))) {
             throw new BadRequestException("Ngày sinh không được lớn hơn ngày hiện tại");
         }
@@ -626,6 +740,28 @@ public class StudentImportServiceImpl implements StudentImportService {
         return defaultInitialCredential;
     }
 
-    private record ImportedRowIdentity(String studentCode, String email) {
+    private record RawStudentRow(
+            int rowNumber,
+            String studentCode,
+            String fullName,
+            String email,
+            String phoneNumber,
+            String classCode,
+            String dateOfBirth,
+            String gender,
+            String facultyCode
+    ) {
+    }
+
+    private record ValidatedStudentRow(
+            String studentCode,
+            String fullName,
+            String email,
+            String phoneNumber,
+            String classCode,
+            LocalDate dateOfBirth,
+            String gender,
+            String facultyCode
+    ) {
     }
 }

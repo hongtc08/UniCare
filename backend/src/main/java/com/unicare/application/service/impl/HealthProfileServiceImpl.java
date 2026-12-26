@@ -99,7 +99,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         }
 
         String cleanKeyword = keyword != null ? keyword.trim() : "";
-        List<Student> students = studentRepository.searchStudentsByKeyword(cleanKeyword);
+        List<Student> students = currentUser.getRole() == Role.NHAN_VIEN_Y_TE
+                ? studentRepository.searchStudentsForDoctorByStaffId(currentUser.getId(), cleanKeyword)
+                : studentRepository.searchStudentsByKeyword(cleanKeyword);
         if (students == null || students.isEmpty()) {
             return Collections.emptyList();
         }

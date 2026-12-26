@@ -2,9 +2,43 @@ import { useState, useEffect } from "react";
 import { Calendar, Clock, MapPin, RefreshCw, User, X, AlertCircle } from "lucide-react";
 import SlotPicker from "../appointments/SlotPicker";
 import { doctorAppointmentApi } from "../../api/doctorAppointmentApi";
+import { useAuth } from "../../hooks/useAuth";
 import { formatDay, serviceLabel, timeLabel, todayInVietnam } from "../../utils/appointments";
 
+function normalizeRescheduleShifts(available, currentDoctorId, currentShiftId) {
+  return available
+    .filter((s) => {
+      if (currentShiftId != null && String(s.id) === String(currentShiftId)) {
+        return false;
+      }
+      if (currentDoctorId != null) {
+        const shiftDoctorId = s.doctorId ?? s.staffId ?? s.doctor_id ?? s.staff_id;
+        if (shiftDoctorId != null && String(shiftDoctorId) !== String(currentDoctorId)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .map((s) => ({
+      ...s,
+      id: s.id,
+      startTime: s.startTime || s.start_time,
+      endTime: s.endTime || s.end_time,
+      shiftDate: s.shiftDate || s.shift_date,
+      room: s.room || "Phòng tư vấn tâm lý",
+      availableSlots:
+        s.availableSlots !== undefined
+          ? s.availableSlots
+          : Math.max(0, (s.maxSlots || s.max_slots || 1) - (s.bookedSlots || s.booked_slots || 0)),
+      maxSlots: s.maxSlots || s.max_slots || 1,
+      bookedSlots: s.bookedSlots || s.booked_slots || 0,
+      status: s.status || "OPEN",
+      doctorName: s.doctorName || s.doctor_name,
+    }));
+}
+
 export default function DoctorRescheduleModal({ isOpen, appointment, onClose, onSuccess }) {
+  const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState(() => todayInVietnam());
   const [shifts, setShifts] = useState([]);
   const [loadingShifts, setLoadingShifts] = useState(true);
@@ -13,31 +47,21 @@ export default function DoctorRescheduleModal({ isOpen, appointment, onClose, on
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Tải danh sách khung giờ tư vấn khả dụng theo ngày chọn
+  const currentDoctorId =
+    user?.role === "NHAN_VIEN_Y_TE"
+      ? (user?.id ?? appointment?.doctorId ?? appointment?.staffId ?? null)
+      : (appointment?.doctorId ?? appointment?.staffId ?? null);
+  const currentShiftId = appointment?.shiftId ?? appointment?.shift_id ?? null;
+
+  // Tải danh sách khung giờ tư vấn khả dụng của CHÍNH bác sĩ đang phụ trách theo ngày chọn
   useEffect(() => {
     let active = true;
     const serviceType = appointment?.shiftType || appointment?.shift_type || "TU_VAN_TAM_LY";
     doctorAppointmentApi
-      .getAvailableShifts({ date: selectedDate, serviceType })
+      .getAvailableShifts({ date: selectedDate, serviceType, doctorId: currentDoctorId })
       .then((available) => {
         if (!active) return;
-        const normalized = available.map((s) => ({
-          ...s,
-          id: s.id,
-          startTime: s.startTime || s.start_time,
-          endTime: s.endTime || s.end_time,
-          shiftDate: s.shiftDate || s.shift_date,
-          room: s.room || "Phòng tư vấn tâm lý",
-          availableSlots:
-            s.availableSlots !== undefined
-              ? s.availableSlots
-              : Math.max(0, (s.maxSlots || s.max_slots || 1) - (s.bookedSlots || s.booked_slots || 0)),
-          maxSlots: s.maxSlots || s.max_slots || 1,
-          bookedSlots: s.bookedSlots || s.booked_slots || 0,
-          status: s.status || "OPEN",
-          doctorName: s.doctorName || s.doctor_name,
-        }));
-        setShifts(normalized);
+        setShifts(normalizeRescheduleShifts(available, currentDoctorId, currentShiftId));
       })
       .catch((cause) => {
         if (active) {
@@ -51,7 +75,7 @@ export default function DoctorRescheduleModal({ isOpen, appointment, onClose, on
     return () => {
       active = false;
     };
-  }, [selectedDate, appointment]);
+  }, [selectedDate, appointment, currentDoctorId, currentShiftId]);
 
   const handleDateChange = (e) => {
     const newDate = e.target.value;
@@ -64,25 +88,9 @@ export default function DoctorRescheduleModal({ isOpen, appointment, onClose, on
     setError("");
     const serviceType = appointment?.shiftType || appointment?.shift_type || "TU_VAN_TAM_LY";
     doctorAppointmentApi
-      .getAvailableShifts({ date: selectedDate, serviceType })
+      .getAvailableShifts({ date: selectedDate, serviceType, doctorId: currentDoctorId })
       .then((available) => {
-        const normalized = available.map((s) => ({
-          ...s,
-          id: s.id,
-          startTime: s.startTime || s.start_time,
-          endTime: s.endTime || s.end_time,
-          shiftDate: s.shiftDate || s.shift_date,
-          room: s.room || "Phòng tư vấn tâm lý",
-          availableSlots:
-            s.availableSlots !== undefined
-              ? s.availableSlots
-              : Math.max(0, (s.maxSlots || s.max_slots || 1) - (s.bookedSlots || s.booked_slots || 0)),
-          maxSlots: s.maxSlots || s.max_slots || 1,
-          bookedSlots: s.bookedSlots || s.booked_slots || 0,
-          status: s.status || "OPEN",
-          doctorName: s.doctorName || s.doctor_name,
-        }));
-        setShifts(normalized);
+        setShifts(normalizeRescheduleShifts(available, currentDoctorId, currentShiftId));
       })
       .catch((cause) => {
         setError(cause?.message || "Không thể tải danh sách khung giờ tư vấn khả dụng. Vui lòng thử lại.");

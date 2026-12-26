@@ -199,7 +199,7 @@ export default function DoctorMedicalRecordsPage() {
             Hồ sơ tư vấn Sinh viên
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Tra cứu lịch sử phiếu tư vấn tâm lý, thông tin sức khỏe tham chiếu và in lại phiếu đề xuất khám chuyên sâu.
+            Chỉ hiển thị các sinh viên đã từng hoặc sắp có lịch tư vấn với bạn. Tra cứu phiếu tư vấn tâm lý và in lại phiếu đề xuất khám chuyên sâu.
           </p>
         </div>
 
@@ -297,7 +297,7 @@ export default function DoctorMedicalRecordsPage() {
                   Không tìm thấy sinh viên phù hợp
                 </p>
                 <p className="text-[11px] text-slate-400">
-                  Hãy thử tìm theo MSSV, họ tên đầy đủ hoặc mã lớp.
+                  Danh sách chỉ hiển thị sinh viên đã từng hoặc sắp có lịch tư vấn với bạn.
                 </p>
               </div>
             ) : (

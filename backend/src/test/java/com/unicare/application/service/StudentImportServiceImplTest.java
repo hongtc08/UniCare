@@ -432,6 +432,97 @@ class StudentImportServiceImplTest {
         assertThat(noRepoRes.getErrors().get(0).getReason()).contains("chưa sẵn sàng tra cứu mã khoa");
     }
 
+    @Test
+    @DisplayName("previewStudentsFromExcel: Validate đầy đủ không ghi DB, hỗ trợ ngày số Excel, phát hiện trùng và kiểm tra lớp/khoa")
+    void previewStudentsFromExcel_ValidatesWithoutPersisting() throws Exception {
+        String[] headers8 = {"MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính", "Mã khoa"};
+        Date excelDate = Date.from(LocalDate.of(2006, 5, 15).atStartOfDay(ZoneOffset.UTC).toInstant());
+        when(facultyRepository.findByFacultyCodeIgnoreCase("CNPM")).thenReturn(Optional.of(faculty));
+        when(facultyRepository.findByFacultyCodeIgnoreCase("NOFAC")).thenReturn(Optional.empty());
+
+        byte[] bytes = buildWorkbookWithCustomHeaders(headers8, List.of(
+                // Row 2: Hợp lệ, lớp có sẵn, ngày kiểu Date Excel
+                new Object[]{"24529101", "Nguyễn Preview Một", "p1@gm.uit.edu.vn", "0901000001", "SE104.O11", excelDate, "Nam", "CNPM"},
+                // Row 3: Trùng MSSV trong file
+                new Object[]{"24529101", "Trùng MSSV", "p2@gm.uit.edu.vn", "0901000002", "SE104.O11", "2006-01-01", "Nữ", "CNPM"},
+                // Row 4: Lớp mới hợp lệ (có Mã khoa tồn tại)
+                new Object[]{"24529102", "Lớp Mới OK", "p3@gm.uit.edu.vn", "0901000003", "NEWCLS01", "2006-02-02", "Nam", "CNPM"},
+                // Row 5: Lớp mới thiếu Mã khoa
+                new Object[]{"24529103", "Thiếu Khoa", "p4@gm.uit.edu.vn", "", "NEWCLS02", "", "", ""},
+                // Row 6: Lớp mới sai Mã khoa
+                new Object[]{"24529104", "Sai Khoa", "p5@gm.uit.edu.vn", "", "NEWCLS03", "", "", "NOFAC"},
+                // Row 7: Không có lớp (bỏ qua check lớp)
+                new Object[]{"24529105", "Không Lớp", "", "", "", "", "", ""},
+                // Row 8: Dòng trống (bỏ qua)
+                new Object[]{"", "", "", "", "", "", "", ""}
+        ));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "preview.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                bytes
+        );
+
+        var preview = studentImportService.previewStudentsFromExcel(file);
+
+        assertThat(preview.getTotalRows()).isEqualTo(6);
+        assertThat(preview.getValidCount()).isEqualTo(3);
+        assertThat(preview.getErrorCount()).isEqualTo(3);
+        assertThat(preview.getRows().get(0).isValid()).isTrue();
+        assertThat(preview.getRows().get(0).getDateOfBirth()).isEqualTo("2006-05-15");
+        assertThat(preview.getRows().get(1).isValid()).isFalse();
+        assertThat(preview.getRows().get(1).getErrorReason()).contains("MSSV");
+        assertThat(preview.getRows().get(2).isValid()).isTrue();
+        assertThat(preview.getRows().get(3).getErrorReason()).contains("Mã khoa");
+        assertThat(preview.getRows().get(4).getErrorReason()).contains("NOFAC");
+        assertThat(preview.getRows().get(5).isValid()).isTrue();
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(studentRepository, never()).save(any(Student.class));
+        verify(academicClassRepository, never()).save(any(AcademicClass.class));
+    }
+
+    @Test
+    @DisplayName("importStudentsFromRows: Import danh sách đã tinh chỉnh, bỏ qua dòng null, tách lỗi độc lập và báo lỗi list rỗng")
+    void importStudentsFromRows_ProcessesValidAndErrorRowsIndependently() {
+        assertThatThrownBy(() -> studentImportService.importStudentsFromRows(null))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> studentImportService.importStudentsFromRows(List.of()))
+                .isInstanceOf(BadRequestException.class);
+
+        when(academicClassRepository.findByClassCodeIgnoreCase("SE104.O11")).thenReturn(Optional.of(academicClass));
+
+        var row1 = com.unicare.application.dto.ImportStudentRowDto.builder()
+                .rowNumber(2)
+                .studentCode("24529201")
+                .fullName("Sinh Viên Hợp Lệ")
+                .email("row1@gm.uit.edu.vn")
+                .phoneNumber("0902000001")
+                .classCode("SE104.O11")
+                .dateOfBirth("2006-06-15")
+                .gender("Nam")
+                .facultyCode("CNPM")
+                .build();
+        var rowBad = com.unicare.application.dto.ImportStudentRowDto.builder()
+                .studentCode("24529201")
+                .fullName("Trùng MSSV")
+                .email("bad@gm.uit.edu.vn")
+                .build();
+        var rowList = new java.util.ArrayList<com.unicare.application.dto.ImportStudentRowDto>();
+        rowList.add(row1);
+        rowList.add(null);
+        rowList.add(rowBad);
+
+        ImportStudentsResultResponse result = studentImportService.importStudentsFromRows(rowList);
+
+        assertThat(result.getTotalRows()).isEqualTo(2);
+        assertThat(result.getSuccessCount()).isEqualTo(1);
+        assertThat(result.getErrorCount()).isEqualTo(1);
+        assertThat(result.getErrors()).hasSize(1);
+        assertThat(result.getErrors().get(0).getRowNumber()).isEqualTo(4);
+        assertThat(result.getErrors().get(0).getReason()).contains("MSSV");
+    }
+
     private byte[] buildWorkbookBytes(List<Object[]> rows) throws Exception {
         String[] headers = {"MSSV", "Họ tên", "Email", "SĐT", "Mã lớp", "Ngày sinh", "Giới tính"};
         return buildWorkbookWithCustomHeaders(headers, rows);
