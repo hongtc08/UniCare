@@ -1,13 +1,19 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
+  Building2,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Clock,
+  Eye,
+  FileHeart,
   Loader2,
   RefreshCw,
   ShieldCheck,
+  Stethoscope,
   UserCheck,
   X,
 } from "lucide-react";
@@ -18,6 +24,14 @@ const VERIFY_TABS = [
   { value: "false", label: "Chờ xác nhận" },
   { value: "true", label: "Đã tiếp nhận" },
   { value: "ALL", label: "Tất cả" },
+];
+
+const PRIORITY_OPTIONS = [
+  { value: "ALL", label: "Tất cả mức độ", dotClass: "bg-slate-300" },
+  { value: "CRITICAL", label: "Khẩn cấp", dotClass: "bg-rose-500" },
+  { value: "HIGH", label: "Ưu tiên cao", dotClass: "bg-orange-500" },
+  { value: "MEDIUM", label: "Trung bình", dotClass: "bg-amber-500" },
+  { value: "LOW", label: "Thấp", dotClass: "bg-emerald-500" },
 ];
 
 const PRIORITY_META = {
@@ -87,21 +101,55 @@ function getPriorityInfo(rawLevel) {
 
 /**
  * Trang Tiếp nhận & Xác nhận (Verify) Kết quả tư vấn tâm lý dành cho Phòng CTSV (/admin/counseling-results).
- * Tuyệt đối không hiển thị dữ liệu lâm sàng nhạy cảm (symptoms, diagnosisNotes).
+ * Hiển thị ghi nhận tư vấn từ chuyên gia, phiếu đề xuất khám chuyên sâu (nếu có) và trạng thái tiếp nhận.
  */
 export default function AdminCounselingResultsPage() {
   const [verifiedFilter, setVerifiedFilter] = useState("false");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [priorityMenuOpen, setPriorityMenuOpen] = useState(false);
+  const priorityMenuRef = useRef(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [revision, setRevision] = useState(0);
 
+  const [detailTarget, setDetailTarget] = useState(null);
   const [verifyTarget, setVerifyTarget] = useState(null);
   const [ctsvNote, setCtsvNote] = useState("");
   const [verifying, setVerifying] = useState(false);
 
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!priorityMenuOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (!priorityMenuRef.current?.contains(event.target)) {
+        setPriorityMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setPriorityMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [priorityMenuOpen]);
+
+  useEffect(() => {
+    if (!detailTarget) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setDetailTarget(null);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [detailTarget]);
 
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type });
@@ -213,7 +261,7 @@ export default function AdminCounselingResultsPage() {
             Tiếp nhận kết quả tư vấn
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Theo dõi đề xuất hỗ trợ học vụ / sinh viên từ Chuyên gia tâm lý và xác nhận tiếp nhận (ẩn chi tiết bệnh án nhạy cảm).
+            Theo dõi ghi nhận của Chuyên gia tâm lý, phiếu đề xuất khám chuyên sâu và xác nhận tiếp nhận từ Phòng CTSV.
           </p>
         </div>
 
@@ -256,21 +304,73 @@ export default function AdminCounselingResultsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <label htmlFor="priority-filter" className="text-xs font-semibold text-slate-500">
+          <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
             Mức độ ưu tiên:
-          </label>
-          <select
-            id="priority-filter"
-            value={priorityFilter}
-            onChange={(e) => handlePriorityFilterChange(e.target.value)}
-            className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
-          >
-            <option value="ALL">Tất cả mức độ</option>
-            <option value="CRITICAL">Khẩn cấp (CRITICAL)</option>
-            <option value="HIGH">Ưu tiên cao (HIGH)</option>
-            <option value="MEDIUM">Trung bình (MEDIUM)</option>
-            <option value="LOW">Thấp (LOW)</option>
-          </select>
+          </span>
+          <div className="relative" ref={priorityMenuRef}>
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={priorityMenuOpen}
+              aria-label="Lọc theo mức độ ưu tiên"
+              onClick={() => setPriorityMenuOpen((open) => !open)}
+              className={`h-9 min-w-[175px] px-3.5 text-sm bg-white/90 border rounded-xl text-slate-700 flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                priorityMenuOpen
+                  ? "border-sky-500 ring-2 ring-sky-500/20"
+                  : "border-slate-200/90 hover:border-sky-400"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2 truncate font-medium">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    (PRIORITY_OPTIONS.find((opt) => opt.value === priorityFilter) || PRIORITY_OPTIONS[0]).dotClass
+                  }`}
+                />
+                <span>
+                  {(PRIORITY_OPTIONS.find((opt) => opt.value === priorityFilter) || PRIORITY_OPTIONS[0]).label}
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 ${
+                  priorityMenuOpen ? "rotate-180 text-sky-600" : ""
+                }`}
+              />
+            </button>
+
+            {priorityMenuOpen && (
+              <ul
+                role="listbox"
+                aria-label="Chọn mức độ ưu tiên"
+                className="absolute right-0 top-[calc(100%+6px)] z-40 min-w-[200px] p-1.5 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-xl shadow-xl shadow-sky-900/10 space-y-0.5"
+              >
+                {PRIORITY_OPTIONS.map((option) => {
+                  const selected = priorityFilter === option.value;
+                  return (
+                    <li key={option.value} role="option" aria-selected={selected}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handlePriorityFilterChange(option.value);
+                          setPriorityMenuOpen(false);
+                        }}
+                        className={`w-full px-3 py-2 rounded-xl text-sm flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                          selected
+                            ? "bg-sky-50 text-sky-800 font-semibold"
+                            : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${option.dotClass}`} />
+                          <span>{option.label}</span>
+                        </span>
+                        {selected && <Check className="w-4 h-4 shrink-0 text-sky-600" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       </div>
 
@@ -332,6 +432,7 @@ export default function AdminCounselingResultsPage() {
                   const doctorName = item?.doctorName || "Chuyên gia tâm lý";
                   const completedAt = item?.completedAt || item?.updatedAt;
                   const suggestion = item?.schoolSupportSuggestion?.trim();
+                  const hasTransfer = Boolean(item?.transferRecord || item?.hasTransferRecord);
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/70 transition-colors align-top">
@@ -355,13 +456,19 @@ export default function AdminCounselingResultsPage() {
                         <div className="text-sm font-medium text-slate-800">
                           {doctorName}
                         </div>
-                        <div className="mt-1">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${priority.badgeClass}`}
                           >
                             <span className={`w-1.5 h-1.5 rounded-full ${priority.dotClass}`} />
                             <span>{priority.label}</span>
                           </span>
+                          {hasTransfer && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                              <FileHeart className="w-3 h-3 shrink-0" />
+                              <span>Phiếu khám chuyên sâu</span>
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3.5 max-w-xs text-sm text-slate-700 leading-relaxed">
@@ -399,21 +506,31 @@ export default function AdminCounselingResultsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        {!isVerified ? (
+                        <div className="inline-flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => openVerifyModal(item)}
-                            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0"
+                            onClick={() => setDetailTarget(item)}
+                            className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                            <span>Xác nhận đã tiếp nhận</span>
+                            <Eye className="w-3.5 h-3.5 shrink-0" />
+                            <span>Xem chi tiết</span>
                           </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 whitespace-nowrap">
-                            <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                            <span>Đã xử lý</span>
-                          </span>
-                        )}
+                          {!isVerified ? (
+                            <button
+                              type="button"
+                              onClick={() => openVerifyModal(item)}
+                              className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>Xác nhận</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-1.5 text-xs font-medium text-emerald-700 whitespace-nowrap">
+                              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>Đã xử lý</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -423,6 +540,242 @@ export default function AdminCounselingResultsPage() {
           </div>
         )}
       </div>
+
+      {/* MODAL XEM CHI TIẾT KẾT QUẢ TƯ VẤN & PHIẾU KHÁM CHUYÊN SÂU */}
+      {detailTarget &&
+        createPortal(
+          <div
+            className="fixed inset-0 !m-0 z-[9998] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-counseling-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setDetailTarget(null);
+              }
+            }}
+          >
+            <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/90 max-w-2xl w-full max-h-[88dvh] overflow-hidden flex flex-col">
+              <div className="px-6 py-4 bg-gradient-to-r from-sky-50 via-blue-50/70 to-indigo-50/80 border-b border-sky-200/70 flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-white border border-sky-200/80 text-sky-600 shadow-xs flex items-center justify-center shrink-0">
+                    <Stethoscope className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3
+                      id="detail-counseling-title"
+                      className="text-base font-bold text-slate-900 truncate"
+                    >
+                      Chi tiết kết quả buổi tư vấn
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5 tabular-nums truncate">
+                      Mã lịch: {detailTarget.appointmentCode || `#${detailTarget.appointmentId || detailTarget.id}`}
+                      {detailTarget.checkupCode ? ` · Phiếu: ${detailTarget.checkupCode}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  className="w-9 h-9 text-slate-500 hover:text-slate-800 hover:bg-white/70 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5 overflow-y-auto">
+                {/* Thông tin hành chính */}
+                <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block">
+                        Sinh viên
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong className="text-[15px] font-bold text-slate-900">
+                          {detailTarget.studentName || "Sinh viên"}
+                        </strong>
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-xs text-slate-600 tabular-nums">
+                          {detailTarget.studentCode || "—"}
+                        </span>
+                      </div>
+                      {(detailTarget.className || detailTarget.facultyName) && (
+                        <p className="text-xs text-slate-500">
+                          {[detailTarget.className, detailTarget.facultyName].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${
+                        getPriorityInfo(detailTarget.priorityLevel).badgeClass
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          getPriorityInfo(detailTarget.priorityLevel).dotClass
+                        }`}
+                      />
+                      {getPriorityInfo(detailTarget.priorityLevel).label}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200/70 text-xs">
+                    <div>
+                      <span className="text-slate-400 uppercase font-semibold tracking-wide block">Chuyên gia</span>
+                      <span className="text-sm font-medium text-slate-800 mt-0.5 block">
+                        {detailTarget.doctorName || "Chuyên gia tâm lý"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase font-semibold tracking-wide block">Hoàn tất lúc</span>
+                      <span className="text-sm font-medium text-slate-800 mt-0.5 block tabular-nums">
+                        {formatDateTime(detailTarget.completedAt || detailTarget.updatedAt)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase font-semibold tracking-wide block">Phòng / Ca trực</span>
+                      <span className="text-sm font-medium text-slate-800 mt-0.5 block">
+                        {detailTarget.room || "—"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Ghi nhận từ bác sĩ / chuyên gia */}
+                <div className="space-y-3">
+                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Stethoscope className="w-4 h-4 text-sky-600" />
+                    <span>Ghi nhận của chuyên gia tâm lý</span>
+                  </h4>
+                  <div className="grid gap-3">
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 space-y-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block">
+                        Triệu chứng / Biểu hiện ghi nhận
+                      </span>
+                      <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+                        {detailTarget.symptoms?.trim() || "Chưa có ghi nhận."}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 space-y-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block">
+                        Đánh giá / Ghi chú chuyên môn
+                      </span>
+                      <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+                        {detailTarget.diagnosisNotes?.trim() || "Chưa có ghi nhận."}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 space-y-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block">
+                        Hướng xử lý &amp; Khuyến nghị
+                      </span>
+                      <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+                        {detailTarget.treatmentSuggestions?.trim() || "Chưa có ghi nhận."}
+                      </p>
+                    </div>
+                    <div className={`rounded-xl border p-3.5 space-y-1 ${getSuggestionBoxClass(detailTarget.priorityLevel)}`}>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block">
+                        Đề xuất hỗ trợ từ nhà trường (CTSV)
+                      </span>
+                      <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+                        {detailTarget.schoolSupportSuggestion?.trim() || "Không có đề xuất hỗ trợ đặc biệt."}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Phiếu đề xuất khám chuyên sâu */}
+                <div className="space-y-2.5">
+                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <FileHeart className="w-4 h-4 text-rose-600" />
+                    <span>Phiếu đề xuất khám chuyên sâu</span>
+                  </h4>
+                  {detailTarget.transferRecord ? (
+                    <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-2 text-sm font-bold text-rose-900">
+                          <Building2 className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{detailTarget.transferRecord.targetHospital}</span>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-md bg-white border border-rose-200 font-mono text-xs font-semibold text-rose-700">
+                          {detailTarget.transferRecord.recordCode}
+                        </span>
+                      </div>
+                      <div className="space-y-2 text-sm">
+                        <div>
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-rose-700/80 block">
+                            Tình trạng hiện tại
+                          </span>
+                          <p className="text-slate-800 whitespace-pre-wrap leading-relaxed mt-0.5">
+                            {detailTarget.transferRecord.currentCondition || "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-rose-700/80 block">
+                            Lý do đề xuất khám chuyên sâu
+                          </span>
+                          <p className="text-slate-800 whitespace-pre-wrap leading-relaxed mt-0.5">
+                            {detailTarget.transferRecord.transferReason || "—"}
+                          </p>
+                        </div>
+                        <div className="text-xs text-rose-700/90 tabular-nums pt-1 border-t border-rose-200/70">
+                          Lập phiếu lúc: {formatDateTime(detailTarget.transferRecord.transferredAt)}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-500 italic">
+                      Chuyên gia không lập phiếu đề xuất khám chuyên sâu cho buổi tư vấn này.
+                    </div>
+                  )}
+                </div>
+
+                {/* Trạng thái tiếp nhận CTSV */}
+                {detailTarget.ctsvVerified && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-1.5 text-sm">
+                    <div className="flex flex-wrap items-center gap-2 text-emerald-800 font-semibold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Đã tiếp nhận bởi {detailTarget.ctsvVerifiedByName || "Phòng CTSV"}</span>
+                      <span className="text-xs font-normal text-emerald-700 tabular-nums">
+                        ({formatDateTime(detailTarget.ctsvVerifiedAt)})
+                      </span>
+                    </div>
+                    {detailTarget.ctsvNote && (
+                      <p className="text-slate-700 whitespace-pre-wrap pl-6">
+                        {detailTarget.ctsvNote}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  className="h-10 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl cursor-pointer"
+                >
+                  Đóng
+                </button>
+                {!detailTarget.ctsvVerified && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = detailTarget;
+                      setDetailTarget(null);
+                      openVerifyModal(target);
+                    }}
+                    className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-cta cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Xác nhận đã tiếp nhận</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* MODAL XÁC NHẬN ĐÃ TIẾP NHẬN (VERIFY) */}
       {verifyTarget &&
