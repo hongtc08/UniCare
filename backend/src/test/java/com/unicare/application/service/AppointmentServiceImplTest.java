@@ -532,6 +532,27 @@ class AppointmentServiceImplTest {
     }
 
     @Test
+    @DisplayName("Dời lịch hẹn: Chặn khi Bác sĩ cố tình dời sang ca trực của Bác sĩ khác")
+    void rescheduleAppointment_AccessDenied_WhenDoctorMovesToAnotherDoctorsShift() {
+        com.unicare.domain.entity.MedicalStaff otherStaff = new com.unicare.domain.entity.MedicalStaff();
+        otherStaff.setId(otherDoctorUser.getId());
+        otherStaff.setUser(otherDoctorUser);
+        targetShift.setStaff(otherStaff);
+
+        when(userRepository.findByUsername("bs001")).thenReturn(Optional.of(doctorUser));
+        when(appointmentRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(appointment));
+        when(shiftRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(currentShift));
+        when(shiftRepository.findByIdForUpdate(102L)).thenReturn(Optional.of(targetShift));
+
+        RescheduleAppointmentRequest request = new RescheduleAppointmentRequest(102L, "Thử dời sang ca bác sĩ B");
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(1L, request, "bs001"))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("chính mình phụ trách");
+
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("Dời lịch hẹn: Lỗi validation khi request null hoặc thiếu ca mới hoặc lý do rỗng")
     void rescheduleAppointment_BadRequest_WhenInvalidRequest() {
         assertThatThrownBy(() -> appointmentService.rescheduleAppointment(1L, null, "sv001"))

@@ -331,30 +331,32 @@ function ImportStudentsModalContent({ onClose, onImported }) {
               </button>
             </div>
 
-            <div
+            <label
+              htmlFor="import-students-file-input"
               onDragOver={(e) => {
                 e.preventDefault();
                 setIsDragging(true);
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              onClick={() => !previewing && fileInputRef.current?.click()}
-              className={`p-8 rounded-2xl border-2 border-dashed text-center cursor-pointer transition-all ${
+              className={`block p-8 rounded-2xl border-2 border-dashed text-center cursor-pointer transition-all ${
                 isDragging
                   ? "border-sky-500 bg-sky-50/70"
                   : "border-slate-300 bg-slate-50/60 hover:border-sky-400 hover:bg-sky-50/30"
-              }`}
+              } ${previewing ? "pointer-events-none opacity-75" : ""}`}
             >
               <input
+                id="import-students-file-input"
                 ref={fileInputRef}
                 type="file"
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                disabled={previewing}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   loadPreviewForFile(file);
                 }}
-                className="hidden"
+                className="sr-only"
               />
               {previewing ? (
                 <div className="space-y-2">
@@ -374,7 +376,7 @@ function ImportStudentsModalContent({ onClose, onImported }) {
                   </p>
                 </>
               )}
-            </div>
+            </label>
 
             {error && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-2 font-medium">
