@@ -10,21 +10,21 @@
   --ui-heading-tracking: -0.025em;
   --ui-canvas: #eef7ff;
   --ui-canvas-bg:
-    radial-gradient(circle at 6% 18%, rgba(14, 165, 233, 0.22), transparent 36%),
-    radial-gradient(circle at 92% 14%, rgba(99, 102, 241, 0.22), transparent 38%),
-    radial-gradient(circle at 50% 95%, rgba(45, 212, 191, 0.14), transparent 38%),
+    radial-gradient(circle at 6% 18%, rgba(14, 165, 233, 0.21), transparent 36%),
+    radial-gradient(circle at 92% 14%, rgba(99, 102, 241, 0.21), transparent 38%),
+    radial-gradient(circle at 50% 95%, rgba(45, 212, 191, 0.13), transparent 38%),
     #eef7ff;
-  --ui-surface: rgba(255, 255, 255, 0.86);
-  --ui-card-bg: rgba(255, 255, 255, 0.78);
-  --ui-card-blur: blur(22px);
-  --ui-popover-bg: rgba(255, 255, 255, 0.96);
+  --ui-surface: rgba(255, 255, 255, 0.88);
+  --ui-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(250, 252, 255, 0.80) 100%);
+  --ui-card-blur: blur(20px) saturate(135%);
+  --ui-popover-bg: rgba(255, 255, 255, 0.92);
   --ui-navy: #0c4a6e;
   --ui-text-main: #0f172a;
   --ui-text-muted: #475569;
-  --ui-border: rgba(255, 255, 255, 0.84);
+  --ui-border: rgba(255, 255, 255, 0.86);
   --ui-hairline: rgba(148, 163, 184, 0.28);
   --ui-control-border: rgba(2, 132, 199, 0.28);
-  --ui-input-bg: rgba(255, 255, 255, 0.72);
+  --ui-input-bg: rgba(255, 255, 255, 0.58);
   --ui-accent: #0284c7;
   --ui-accent-strong: #0369a1;
   --ui-accent-soft: rgba(14, 165, 233, 0.12);
@@ -38,11 +38,12 @@
   --ui-nav-radius: 16px;
   --ui-tab-radius: 16px;
   --ui-tab-item-radius: 12px;
-  --ui-tab-track-bg: rgba(255, 255, 255, 0.65);
+  --ui-tab-track-bg: rgba(255, 255, 255, 0.68);
   --ui-card-shadow:
-    0 12px 34px -18px rgba(3, 105, 161, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --ui-header-bg: rgba(255, 255, 255, 0.74);
+    0 14px 36px -18px rgba(3, 105, 161, 0.26),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.45);
+  --ui-header-bg: rgba(255, 255, 255, 0.78);
   --ui-table-head-bg: rgba(224, 242, 254, 0.68);
 
   /* Override shared shell tokens from global.css */
@@ -143,9 +144,12 @@ body {
   min-width: 160px;
   height: 36px;
   padding: 0 10px 0 12px;
-  border: 1px solid var(--ui-hairline);
+  border: 1px solid rgba(255, 255, 255, 0.82);
   border-radius: var(--ui-radius-sm);
-  background: var(--ui-input-bg);
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   color: var(--ui-text-muted);
   font-size: 12.5px;
   text-align: left;
@@ -154,10 +158,12 @@ body {
 }
 
 .unicare-command-trigger:hover {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.78);
   border-color: var(--ui-accent-border);
   color: var(--ui-text-main);
-  box-shadow: 0 4px 14px -8px rgba(2, 132, 199, 0.35);
+  box-shadow:
+    0 6px 18px -8px rgba(2, 132, 199, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .unicare-command-trigger-label {
@@ -191,8 +197,8 @@ body {
   justify-content: center;
   padding: min(11vh, 96px) 16px 24px;
   background: rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 }
 
 .unicare-command-modal {
@@ -201,14 +207,21 @@ body {
   width: min(620px, 100%);
   max-height: min(560px, calc(100dvh - 130px));
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(26px);
-  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 24px;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(247, 250, 255, 0.81) 52%,
+    rgba(255, 255, 255, 0.84) 100%
+  );
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
   box-shadow:
-    0 28px 70px -20px rgba(15, 23, 42, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    0 32px 84px -20px rgba(15, 23, 42, 0.32),
+    0 0 0 1px rgba(14, 165, 233, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .unicare-command-input-wrap {
@@ -216,7 +229,8 @@ body {
   align-items: center;
   gap: 10px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--ui-hairline);
+  background: rgba(255, 255, 255, 0.58);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
   color: var(--ui-text-muted);
 }
 
@@ -268,7 +282,7 @@ body {
 .unicare-command-group + .unicare-command-group {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  border-top: 1px solid rgba(255, 255, 255, 0.55);
 }
 
 .unicare-command-group-title {
@@ -277,7 +291,7 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.055em;
-  color: #64748b;
+  color: #475569;
 }
 
 .unicare-command-item {
@@ -286,15 +300,20 @@ body {
   gap: 11px;
   width: 100%;
   padding: 9px 10px;
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 13px;
   text-align: left;
   color: var(--ui-text-main);
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease, box-shadow 110ms ease;
 }
 
 .unicare-command-item[aria-selected="true"] {
-  background: var(--ui-accent-soft);
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 8px 20px -12px rgba(2, 132, 199, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
   color: var(--ui-accent-strong);
 }
 
@@ -304,14 +323,16 @@ body {
   flex-shrink: 0;
   width: 32px;
   height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 10px;
-  background: rgba(241, 245, 249, 0.9);
+  background: rgba(255, 255, 255, 0.88);
   color: #475569;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
 }
 
 .unicare-command-item[aria-selected="true"] .unicare-command-item-icon {
   background: var(--ui-cta-gradient);
+  border-color: transparent;
   color: #ffffff;
   box-shadow: 0 6px 14px -8px rgba(2, 132, 199, 0.65);
 }
@@ -338,7 +359,7 @@ body {
   max-width: 240px;
   font-size: 11.5px;
   font-weight: 500;
-  color: #64748b;
+  color: #475569;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -346,7 +367,7 @@ body {
 
 .unicare-command-item[aria-selected="true"] .unicare-command-item-meta {
   color: var(--ui-accent-strong);
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .unicare-command-empty {
@@ -362,11 +383,11 @@ body {
   align-items: center;
   gap: 16px;
   padding: 9px 16px;
-  border-top: 1px solid var(--ui-hairline);
-  background: rgba(248, 250, 252, 0.78);
+  border-top: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(248, 250, 252, 0.74);
   font-size: 11.5px;
   font-weight: 500;
-  color: #64748b;
+  color: #475569;
 }
 
 .unicare-command-footer span {
@@ -488,13 +509,13 @@ body {
     height: calc(100dvh - 28px);
     top: 14px;
     border-radius: 26px;
-    background: rgba(255, 255, 255, 0.72);
+    background: linear-gradient(175deg, rgba(255, 255, 255, 0.82) 0%, rgba(247, 250, 255, 0.76) 100%);
     border: 1px solid rgba(255, 255, 255, 0.9);
     box-shadow:
       0 20px 44px -20px rgba(3, 105, 161, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
     overflow-x: hidden;
   }
 
@@ -588,9 +609,11 @@ body {
     border-radius: 20px;
     background: var(--ui-header-bg);
     border: 1px solid rgba(255, 255, 255, 0.88);
-    box-shadow: 0 14px 32px -18px rgba(3, 105, 161, 0.24);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    box-shadow:
+      0 14px 34px -18px rgba(3, 105, 161, 0.26),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
   }
 
   .app-content {
@@ -652,6 +675,8 @@ body {
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-tab-radius);
   background: var(--ui-tab-track-bg);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
   overflow-x: auto;
 }
 
@@ -698,10 +723,13 @@ body {
 
 .header-popover {
   border-radius: var(--ui-radius-md);
-  border: 1px solid var(--ui-hairline);
+  border: 1px solid rgba(255, 255, 255, 0.86);
   background: var(--ui-popover-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    0 20px 48px -16px rgba(15, 23, 42, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 /* --- Student Dashboard: Chart-Hero Left + Metrics Stack Right --- */
@@ -1004,11 +1032,13 @@ body {
 /* --- Dialogs & Login Harmonization --- */
 .app-dialog {
   border-radius: var(--ui-radius-lg);
-  border: 1px solid var(--ui-hairline);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 24px 64px -18px rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.93) 0%, rgba(249, 251, 255, 0.88) 100%);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    0 24px 64px -18px rgba(15, 23, 42, 0.28),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
 }
 
 #root > .min-h-screen > div:first-child {

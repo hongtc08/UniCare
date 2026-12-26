@@ -46,6 +46,28 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
            "ORDER BY s.studentCode ASC")
     List<Student> searchStudentsByKeyword(@Param("keyword") String keyword);
 
+    @Query("SELECT DISTINCT s FROM Student s " +
+           "JOIN FETCH s.user u " +
+           "LEFT JOIN FETCH s.academicClass c " +
+           "LEFT JOIN FETCH c.faculty f " +
+           "WHERE (EXISTS (" +
+           "  SELECT 1 FROM Appointment a " +
+           "  WHERE a.student.id = s.id " +
+           "    AND a.shift.staff.id = :staffId " +
+           "    AND UPPER(COALESCE(a.status, '')) NOT IN ('CANCELED', 'CANCELLED')" +
+           ") OR EXISTS (" +
+           "  SELECT 1 FROM MedicalCheckup mc " +
+           "  WHERE mc.student.id = s.id " +
+           "    AND mc.staff.id = :staffId" +
+           ")) " +
+           "AND (:keyword = '' OR " +
+           "LOWER(s.studentCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+           "LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+           "LOWER(c.classCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+           "LOWER(c.className) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "ORDER BY s.studentCode ASC")
+    List<Student> searchStudentsForDoctorByStaffId(@Param("staffId") Long staffId, @Param("keyword") String keyword);
+
     @Query("SELECT f.id, f.facultyName, COUNT(s) " +
            "FROM Student s " +
            "LEFT JOIN s.academicClass c " +

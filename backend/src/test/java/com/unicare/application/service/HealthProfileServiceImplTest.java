@@ -722,17 +722,18 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
-    @DisplayName("Bác sĩ tra cứu nhanh sinh viên theo từ khóa (MSSV / Họ tên / Lớp) phục vụ tiếp nhận khẩn cấp")
+    @DisplayName("Bác sĩ chỉ tra cứu sinh viên liên quan (đã/sắp khám); CTSV tra cứu toàn trường")
     void searchStudentsForDoctor_SuccessAndSecurity() {
         when(userRepository.findByUsername("NV001")).thenReturn(Optional.of(doctorUser));
-        when(studentRepository.searchStudentsByKeyword("24520579")).thenReturn(List.of(studentEntity));
+        when(studentRepository.searchStudentsForDoctorByStaffId(doctorUser.getId(), "24520579"))
+                .thenReturn(List.of(studentEntity));
 
         List<StudentPersonalInfoResponse> results = healthProfileService.searchStudentsForDoctor("NV001", "  24520579  ");
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getStudentCode()).isEqualTo("24520579");
         assertThat(results.get(0).getFullName()).isEqualTo("Tăng Chấn Hồng");
 
-        when(studentRepository.searchStudentsByKeyword("")).thenReturn(List.of());
+        when(studentRepository.searchStudentsForDoctorByStaffId(doctorUser.getId(), "")).thenReturn(List.of());
         assertThat(healthProfileService.searchStudentsForDoctor("NV001", null)).isEmpty();
 
         assertThatThrownBy(() -> healthProfileService.searchStudentsForDoctor(null, "2452"))
@@ -741,6 +742,7 @@ class HealthProfileServiceImplTest {
                 .isInstanceOf(AccessDeniedException.class);
 
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+        when(studentRepository.searchStudentsByKeyword("24520579")).thenReturn(List.of(studentEntity));
         List<StudentPersonalInfoResponse> adminSearchResults = healthProfileService.searchStudentsForDoctor("admin", "24520579");
         assertThat(adminSearchResults).hasSize(1);
         assertThat(adminSearchResults.get(0).getStudentCode()).isEqualTo("24520579");

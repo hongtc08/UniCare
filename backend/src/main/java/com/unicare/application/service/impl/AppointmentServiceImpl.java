@@ -266,6 +266,12 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy ca khám mới với mã ID: " + request.getNewShiftId()));
 
+        if (currentUser.getRole() == Role.NHAN_VIEN_Y_TE
+                && (newShift.getStaff() == null || !newShift.getStaff().getId().equals(currentUser.getId()))) {
+            throw new AccessDeniedException(
+                    "Bác sĩ chỉ được phép dời lịch hẹn sang ca trực do chính mình phụ trách");
+        }
+
         validateShiftNotEndedOrPast(newShift, "đăng ký dời sang");
 
         // Kiểm tra loại hình dịch vụ của ca khám phải tương thích

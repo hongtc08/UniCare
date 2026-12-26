@@ -83,6 +83,18 @@ export const adminApi = {
     });
     return unwrap(response);
   },
+  async previewImportStudentsExcel(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await axiosClient.post("/admin/users/import-preview", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return unwrap(response);
+  },
+  async importStudentsRows(rows) {
+    const response = await axiosClient.post("/admin/users/import-rows", rows);
+    return unwrap(response);
+  },
 };
 
 export function errorMessage(error) {

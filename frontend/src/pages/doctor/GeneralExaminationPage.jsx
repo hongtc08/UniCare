@@ -71,6 +71,8 @@ export default function GeneralExaminationPage() {
     symptoms: "",
     treatmentSuggestions: "",
     diagnosisNotes: "",
+    priorityLevel: "",
+    schoolSupportSuggestion: "",
   });
 
   // Trạng thái phiếu tư vấn: DRAFT hoặc COMPLETED
@@ -120,6 +122,8 @@ export default function GeneralExaminationPage() {
               symptoms: detail.symptoms || "",
               treatmentSuggestions: detail.treatmentSuggestions || "",
               diagnosisNotes: detail.diagnosisNotes || "",
+              priorityLevel: detail.priorityLevel || "",
+              schoolSupportSuggestion: detail.schoolSupportSuggestion || "",
             });
           }
           return;
@@ -138,6 +142,8 @@ export default function GeneralExaminationPage() {
                 symptoms: existing.symptoms || "",
                 treatmentSuggestions: existing.treatmentSuggestions || "",
                 diagnosisNotes: existing.diagnosisNotes || "",
+                priorityLevel: existing.priorityLevel || "",
+                schoolSupportSuggestion: existing.schoolSupportSuggestion || "",
               });
               return;
             }
@@ -233,6 +239,8 @@ export default function GeneralExaminationPage() {
     symptoms: formData.symptoms?.trim() || null,
     treatmentSuggestions: formData.treatmentSuggestions?.trim() || null,
     diagnosisNotes: formData.diagnosisNotes?.trim() || null,
+    priorityLevel: formData.priorityLevel || null,
+    schoolSupportSuggestion: formData.schoolSupportSuggestion?.trim() || null,
     status: targetStatus,
   });
 
@@ -280,10 +288,20 @@ export default function GeneralExaminationPage() {
     if (isReadOnly || isSavingDraft || isCompleting) return;
 
     const formVal = validateCheckupForm(formData, true);
-    if (!formVal.isValid) {
-      setErrors(formVal.errors || {});
+    const nextErrors = { ...(formVal.errors || {}) };
+    if (!String(formData.priorityLevel || "").trim()) {
+      nextErrors.priorityLevel =
+        "Vui lòng chọn mức độ ưu tiên hỗ trợ trước khi hoàn tất phiếu tư vấn tâm lý";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
       setActiveRightTab("record");
-      showToast("Vui lòng điền đầy đủ cả 3 nội dung bắt buộc trước khi hoàn tất.", "error");
+      showToast(
+        nextErrors.priorityLevel && formVal.isValid
+          ? "Vui lòng chọn mức độ ưu tiên hỗ trợ trước khi hoàn tất."
+          : "Vui lòng điền đầy đủ nội dung bắt buộc và chọn mức độ ưu tiên trước khi hoàn tất.",
+        "error"
+      );
       return;
     }
 
@@ -363,6 +381,9 @@ export default function GeneralExaminationPage() {
         symptoms: transferred.symptoms || prev.symptoms,
         diagnosisNotes: transferred.diagnosisNotes || prev.diagnosisNotes,
         treatmentSuggestions: transferred.treatmentSuggestions || prev.treatmentSuggestions,
+        priorityLevel: transferred.priorityLevel || prev.priorityLevel || "HIGH",
+        schoolSupportSuggestion:
+          transferred.schoolSupportSuggestion ?? prev.schoolSupportSuggestion,
       }));
       setTransferModalOpen(false);
       showToast(

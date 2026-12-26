@@ -3,6 +3,8 @@ package com.unicare.presentation.controller;
 import com.unicare.application.dto.request.CreateUserRequest;
 import com.unicare.application.dto.request.UpdateUserRequest;
 import com.unicare.application.dto.request.UpdateUserStatusRequest;
+import com.unicare.application.dto.ImportStudentRowDto;
+import com.unicare.application.dto.response.ImportStudentsPreviewResponse;
 import com.unicare.application.dto.response.ImportStudentsResultResponse;
 import com.unicare.application.dto.response.UserResponse;
 import com.unicare.application.service.StudentImportService;
@@ -142,7 +144,39 @@ public class AdminUserController {
     }
 
     /**
-     * Tải xuống file Excel mẫu (.xlsx) chuẩn 7 cột để import danh sách sinh viên
+     * Xem trước & validate dữ liệu file Excel (.xlsx) trước khi import chính thức (không ghi DB).
+     * POST /api/admin/users/import-preview
+     */
+    @PostMapping(value = "/import-preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<ImportStudentsPreviewResponse>> previewStudentsFromExcel(
+            @RequestParam("file") MultipartFile file
+    ) {
+        ImportStudentsPreviewResponse preview = studentImportService.previewStudentsFromExcel(file);
+        String message = String.format(
+                "Đã đọc %d dòng: %d hợp lệ, %d dòng cần kiểm tra",
+                preview.getTotalRows(), preview.getValidCount(), preview.getErrorCount()
+        );
+        return ResponseEntity.ok(ApiResponse.success(message, preview));
+    }
+
+    /**
+     * Import danh sách sinh viên từ dữ liệu đã xem trước và tinh chỉnh.
+     * POST /api/admin/users/import-rows
+     */
+    @PostMapping("/import-rows")
+    public ResponseEntity<ApiResponse<ImportStudentsResultResponse>> importStudentsFromRows(
+            @RequestBody List<ImportStudentRowDto> rows
+    ) {
+        ImportStudentsResultResponse result = studentImportService.importStudentsFromRows(rows);
+        String message = String.format(
+                "Import hoàn tất: %d/%d dòng thành công, %d dòng lỗi",
+                result.getSuccessCount(), result.getTotalRows(), result.getErrorCount()
+        );
+        return ResponseEntity.ok(ApiResponse.success(message, result));
+    }
+
+    /**
+     * Tải xuống file Excel mẫu (.xlsx) chuẩn 8 cột để import danh sách sinh viên
      * GET /api/admin/users/import-template
      */
     @GetMapping("/import-template")
