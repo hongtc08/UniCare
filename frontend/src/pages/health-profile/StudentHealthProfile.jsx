@@ -6,6 +6,8 @@ import BmiMeter from "../../components/health-profile/BmiMeter";
 import HealthInsuranceCard from "../../components/health-profile/HealthInsuranceCard";
 import { normalizeInsuranceImageDate, scanInsuranceImage } from "../../utils/health-profile/insuranceImage";
 import Modal from "../../components/Modal";
+import GlassDatePicker from "../../components/common/GlassDatePicker";
+import GlassSelect from "../../components/common/GlassSelect";
 import { useAuth } from "../../hooks/useAuth";
 import { healthProfileApi } from "../../api/healthProfileApi";
 import { fromHealthResponse, toHealthRequest, validateHealthDraft } from "../../utils/health-profile/healthProfile";
@@ -395,7 +397,7 @@ export default function StudentHealthProfile() {
                       <small id={`${key}-hint`}>Từ {min} đến {max} {unit}.</small>
                     </label>
                   ))}
-                  <label className="form-field"><span>Nhóm máu</span><select id="biology-bloodGroup" aria-invalid={Boolean(draftErrors.bloodGroup)} aria-describedby={draftErrors.bloodGroup ? "bloodGroup-error" : undefined} value={draft.bloodGroup} onChange={(e) => { setDraft({ ...draft, bloodGroup: e.target.value }); setDraftErrors((previous) => ({ ...previous, bloodGroup: "" })); }}><option value="">Chưa xác định</option>{bloodGroups.map((group) => <option key={group}>{group}</option>)}</select>{draftErrors.bloodGroup && <small id="bloodGroup-error" role="alert" className="health-field-error">{draftErrors.bloodGroup}</small>}</label>
+                  <label className="form-field"><span>Nhóm máu</span><GlassSelect id="biology-bloodGroup" aria-invalid={Boolean(draftErrors.bloodGroup)} aria-describedby={draftErrors.bloodGroup ? "bloodGroup-error" : undefined} value={draft.bloodGroup} onChange={(e) => { setDraft({ ...draft, bloodGroup: e.target.value }); setDraftErrors((previous) => ({ ...previous, bloodGroup: "" })); }}><option value="">Chưa xác định</option>{bloodGroups.map((group) => <option key={group}>{group}</option>)}</GlassSelect>{draftErrors.bloodGroup && <small id="bloodGroup-error" role="alert" className="health-field-error">{draftErrors.bloodGroup}</small>}</label>
                   {["allergies", "conditions", "vaccinations"].map((key) => <label className="form-field" key={key}><span>{labels[key]}</span><textarea id={`biology-${key}`} rows={3} maxLength={2000} value={draft[key]} aria-invalid={Boolean(draftErrors[key])} aria-describedby={draftErrors[key] ? `${key}-error` : undefined} onChange={(e) => { setDraft({ ...draft, [key]: e.target.value }); setDraftErrors((previous) => ({ ...previous, [key]: "" })); }} placeholder={key === "vaccinations" ? "Tên vắc-xin, số mũi và ngày tiêm (nếu biết)" : "Ghi rõ thông tin hoặc nhập ‘Không có’"} />{draftErrors[key] && <small id={`${key}-error`} role="alert" className="health-field-error">{draftErrors[key]}</small>}</label>)}
                 </fieldset>
                 <p className="form-note">Thông tin được lưu vào hồ sơ sức khỏe của tài khoản đang đăng nhập.</p>
@@ -465,8 +467,7 @@ export default function StudentHealthProfile() {
                   </label>
                   <label className="form-field">
                     <span>Ngày sinh <span className="required">*</span></span>
-                    <input
-                      type="date"
+                    <GlassDatePicker
                       required
                       value={holderDraft.dateOfBirth}
                       onChange={(e) => setHolderDraft({ ...holderDraft, dateOfBirth: e.target.value })}
@@ -484,7 +485,7 @@ export default function StudentHealthProfile() {
                     />
                   </label>
                   <label className="form-field"><span>Email</span><input type="email" maxLength={100} value={holderDraft.email} onChange={(e) => setHolderDraft({ ...holderDraft, email: e.target.value })} /></label>
-                  <label className="form-field"><span>Giới tính</span><select value={holderDraft.gender} onChange={(e) => setHolderDraft({ ...holderDraft, gender: e.target.value })}><option value="">Chưa cập nhật</option><option value="Nam">Nam</option><option value="Nữ">Nữ</option><option value="Khác">Khác</option></select></label>
+                  <label className="form-field"><span>Giới tính</span><GlassSelect value={holderDraft.gender} onChange={(e) => setHolderDraft({ ...holderDraft, gender: e.target.value })}><option value="">Chưa cập nhật</option><option value="Nam">Nam</option><option value="Nữ">Nữ</option><option value="Khác">Khác</option></GlassSelect></label>
                 </fieldset>
                 <div className="dialog-actions">
                   <button type="button" className="button secondary" disabled={savingHolder || savingInsurance} onClick={closeInsuranceModal}>Hủy thay đổi</button>
@@ -523,8 +524,7 @@ export default function StudentHealthProfile() {
             </label>
             <label className="form-field">
               <span>Ngày có hiệu lực <span className="required">*</span></span>
-              <input
-                type="date"
+              <GlassDatePicker
                 required
                 value={insuranceDraft.validFrom}
                 onChange={(e) => setInsuranceDraft({ ...insuranceDraft, validFrom: e.target.value })}
@@ -532,8 +532,7 @@ export default function StudentHealthProfile() {
             </label>
             <label className="form-field">
               <span>Ngày hết hạn <span className="required">*</span></span>
-              <input
-                type="date"
+              <GlassDatePicker
                 required
                 min={insuranceDraft.validFrom || undefined}
                 value={insuranceDraft.validUntil}

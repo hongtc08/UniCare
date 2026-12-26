@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Calendar, Clock, MapPin, RefreshCw, User, X, AlertCircle } from "lucide-react";
 import SlotPicker from "../appointments/SlotPicker";
+import GlassDatePicker from "../common/GlassDatePicker";
 import { doctorAppointmentApi } from "../../api/doctorAppointmentApi";
 import { useAuth } from "../../hooks/useAuth";
 import { formatDay, serviceLabel, timeLabel, todayInVietnam } from "../../utils/appointments";
@@ -223,14 +224,13 @@ export default function DoctorRescheduleModal({ isOpen, appointment, onClose, on
               1. Chọn ngày tư vấn mới <span className="text-rose-500">*</span>
             </label>
             <div className="flex gap-2">
-              <input
+              <GlassDatePicker
                 id="new-shift-date"
-                type="date"
                 min={todayInVietnam()}
                 value={selectedDate}
                 onChange={handleDateChange}
                 disabled={submitting}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                className="flex-1"
               />
               <button
                 type="button"

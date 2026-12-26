@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import SlotPicker from "../appointments/SlotPicker";
+import GlassDatePicker from "../common/GlassDatePicker";
 import { adminAppointmentApi } from "../../api/adminAppointmentApi";
 import {
   formatDay,
@@ -265,14 +266,13 @@ function AdminAppointmentActionModalContent({
                   Ngày tư vấn mới <span className="text-red-500">*</span>
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <GlassDatePicker
                     id="admin-reschedule-date"
-                    type="date"
                     min={todayInVietnam()}
                     value={selectedDate}
                     onChange={handleDateChange}
                     disabled={submitting}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="flex-1"
                   />
                   <button
                     type="button"

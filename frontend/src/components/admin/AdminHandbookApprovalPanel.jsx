@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { notificationApi } from "../../api/notificationApi";
 import Toast from "../common/Toast";
+import GlassSelect from "../common/GlassSelect";
 import {
   extractPlainExcerpt,
   parseMarkdownToBlocks,
@@ -354,13 +355,14 @@ export default function AdminHandbookApprovalPanel({ onStatusChanged }) {
               />
             </div>
 
-            <select
+            <GlassSelect
+              aria-label="Lọc theo chủ đề"
               value={handbookFilter.topic}
               onChange={(e) => {
                 setHandbookLoading(true);
                 setHandbookFilter((prev) => ({ ...prev, topic: e.target.value }));
               }}
-              className="h-10 px-3 text-sm border border-slate-200 rounded-xl bg-white text-slate-700 focus:outline-none focus:border-blue-600"
+              className="h-10 min-w-[175px]"
             >
               <option value="">Tất cả chủ đề</option>
               {HANDBOOK_TOPICS.map((t) => (
@@ -368,7 +370,7 @@ export default function AdminHandbookApprovalPanel({ onStatusChanged }) {
                   {t.label}
                 </option>
               ))}
-            </select>
+            </GlassSelect>
 
             <button
               type="button"

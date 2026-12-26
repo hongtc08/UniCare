@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import { Annoyed, CalendarDays, Frown, Laugh, Meh, NotebookPen, Smile } from "lucide-react";
+import { Annoyed, Frown, Laugh, Meh, NotebookPen, Smile } from "lucide-react";
 import { mentalHealthApi } from "../../api/mentalHealthApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { appointmentError, formatDay, todayInVietnam } from "../../utils/appointments";
+import GlassDatePicker from "../../components/common/GlassDatePicker";
+import GlassSelect from "../../components/common/GlassSelect";
 import LoadError from "./LoadError";
 
 const moods = [
@@ -20,48 +22,20 @@ function tagPattern(tag) {
 }
 
 function ReferenceDate({ date, max, onChange }) {
-  const [value, setValue] = useState(() => formatDay(date));
-  const [invalid, setInvalid] = useState(false);
-  const picker = useRef(null);
-  const input = useRef(null);
-
-  function commit() {
-    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
-    const iso = match && `${match[3]}-${match[2]}-${match[1]}`;
-    const parsed = iso && new Date(`${iso}T00:00:00Z`);
-    const valid = parsed && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso && iso <= max;
-    setInvalid(!valid);
-    if (valid) {
-      setValue(formatDay(iso));
-      if (iso !== date) onChange(iso);
-    }
-  }
-
   return <div className="form-field">
     <label htmlFor="mood-reference-date">Ngày tham chiếu</label>
-    <div className="mental-date">
-      <input ref={input} id="mood-reference-date" type="text" placeholder="dd/mm/yyyy" maxLength={10}
-        value={value} aria-invalid={invalid} aria-describedby={invalid ? "mood-date-error" : undefined}
-        onChange={(event) => { setValue(event.target.value); setInvalid(false); }}
-        onBlur={commit} onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          }
-        }} />
-      <input className="mental-date-picker" ref={picker} type="date" tabIndex={-1} aria-hidden="true"
-        value={date} max={max} onChange={(event) => {
-          const next = event.target.value;
-          if (next && next <= max) onChange(next);
-        }} />
-      <button type="button" aria-label="Mở lịch chọn ngày" onClick={() => {
-        if (typeof picker.current?.showPicker === "function") picker.current.showPicker();
-        else input.current?.focus();
-      }}><CalendarDays size={17} aria-hidden="true" /></button>
-    </div>
-    {invalid && <span id="mood-date-error" className="mental-warning" role="alert">
-      Nhập ngày hợp lệ theo dd/mm/yyyy, tối đa là hôm nay.
-    </span>}
+    <GlassDatePicker
+      id="mood-reference-date"
+      required
+      value={date}
+      max={max}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (next && next <= max) onChange(next);
+      }}
+      className="w-full"
+      aria-label="Chọn ngày mốc thống kê"
+    />
   </div>;
 }
 
@@ -204,9 +178,9 @@ export default function MoodJournal() {
       <h2 id="mood-list-title">Lịch sử tâm trạng</h2>
       <div className="mental-filters">
         <label className="form-field"><span>Khoảng thời gian</span>
-          <select value={period} onChange={(event) => changeRange(setPeriod, event.target.value)}>
+          <GlassSelect value={period} onChange={(event) => changeRange(setPeriod, event.target.value)} className="w-full">
             <option value="WEEK">Theo tuần</option><option value="MONTH">Theo tháng</option>
-          </select>
+          </GlassSelect>
         </label>
         <ReferenceDate key={date} date={date} max={today} onChange={(next) => changeRange(setDate, next)} />
       </div>

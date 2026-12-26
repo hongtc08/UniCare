@@ -13,6 +13,7 @@ import {
 import axiosClient from "../../api/axiosClient";
 import { errorMessage } from "../../api/adminApi";
 import { normalizeSearch } from "../../utils/search";
+import GlassSelect from "../common/GlassSelect";
 
 const EMPTY_FORM = {
   id: null,
@@ -318,17 +319,18 @@ function ClassManagementModalContent({ onClose, onChanged }) {
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Khoa đào tạo <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <GlassSelect
+                  aria-label="Khoa đào tạo"
                   value={form.facultyId || defaultFacultyId}
                   onChange={(e) => setForm((p) => ({ ...p, facultyId: e.target.value }))}
-                  className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  className="w-full h-10"
                 >
                   {faculties.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.facultyName || f.name || f.facultyCode}
                     </option>
                   ))}
-                </select>
+                </GlassSelect>
               </div>
             </div>
 
@@ -365,11 +367,11 @@ function ClassManagementModalContent({ onClose, onChanged }) {
                 className="w-full h-10 pl-9 pr-3 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
               />
             </div>
-            <select
+            <GlassSelect
               aria-label="Lọc theo khoa"
               value={facultyFilter}
               onChange={(e) => setFacultyFilter(e.target.value)}
-              className="h-10 px-3 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-blue-600"
+              className="h-10 min-w-[180px]"
             >
               <option value="">Tất cả khoa</option>
               {faculties.map((f) => (
@@ -377,7 +379,7 @@ function ClassManagementModalContent({ onClose, onChanged }) {
                   {f.facultyName || f.name || f.facultyCode}
                 </option>
               ))}
-            </select>
+            </GlassSelect>
           </div>
 
           {/* Bảng danh sách lớp học */}
