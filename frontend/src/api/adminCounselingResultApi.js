@@ -9,18 +9,19 @@ function unwrap(response) {
 
 /**
  * Service API Tiếp nhận & Xác nhận (Verify) Kết quả tư vấn tâm lý dành cho Phòng CTSV (BAN_QUAN_LY).
- * DTO trả về chỉ gồm thông tin hành chính + mức độ ưu tiên + đề xuất hỗ trợ (ẩn triệu chứng & chẩn đoán lâm sàng).
+ * DTO trả về gồm thông tin hành chính, ghi nhận tư vấn của chuyên gia, phiếu đề xuất khám chuyên sâu (nếu có) và trạng thái CTSV tiếp nhận.
  */
 export const adminCounselingResultApi = {
   /**
-   * GET /api/admin/counseling-results
+   * GET /api/admin/counseling-results?verified=false&priorityLevel=HIGH
    */
-  async getCounselingResults({ ctsvVerified, priorityLevel } = {}) {
+  async getCounselingResults({ ctsvVerified, verified, priorityLevel } = {}) {
     const params = {};
-    if (ctsvVerified === "true" || ctsvVerified === true) {
-      params.ctsvVerified = true;
-    } else if (ctsvVerified === "false" || ctsvVerified === false) {
-      params.ctsvVerified = false;
+    const flag = verified !== undefined ? verified : ctsvVerified;
+    if (flag === "true" || flag === true) {
+      params.verified = true;
+    } else if (flag === "false" || flag === false) {
+      params.verified = false;
     }
     if (priorityLevel && priorityLevel !== "ALL") {
       params.priorityLevel = priorityLevel;

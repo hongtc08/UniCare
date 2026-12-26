@@ -6,6 +6,7 @@ import com.unicare.domain.entity.MedicalCheckup;
 import com.unicare.domain.entity.MedicalStaff;
 import com.unicare.domain.entity.Shift;
 import com.unicare.domain.entity.Student;
+import com.unicare.domain.entity.TransferRecord;
 import com.unicare.domain.entity.User;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,8 +19,8 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
 /**
- * DTO tóm tắt kết quả buổi tư vấn tâm lý dành cho Phòng CTSV tiếp nhận và xác nhận (verify).
- * Cố ý ẩn thông tin bệnh án nhạy cảm (triệu chứng, chẩn đoán lâm sàng chi tiết).
+ * DTO kết quả buổi tư vấn tâm lý dành cho Phòng CTSV xem chi tiết, theo dõi
+ * phiếu đề xuất khám chuyên sâu (nếu có) và xác nhận tiếp nhận (verify).
  */
 @Getter
 @Setter
@@ -27,6 +28,20 @@ import java.time.OffsetDateTime;
 @AllArgsConstructor
 @Builder
 public class CounselingResultResponse {
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class TransferRecordSummary {
+        private Long id;
+        private String recordCode;
+        private String targetHospital;
+        private String transferReason;
+        private String currentCondition;
+        private OffsetDateTime transferredAt;
+    }
 
     private Long id;
     private String checkupCode;
@@ -52,9 +67,18 @@ public class CounselingResultResponse {
     private Long staffId;
     private String doctorName;
 
+    // Ghi nhận kết quả buổi tư vấn từ bác sĩ / chuyên gia tâm lý
+    private String symptoms;
+    private String diagnosisNotes;
+    private String treatmentSuggestions;
+
     // Tóm tắt điều phối & hỗ trợ CTSV
     private String priorityLevel;
     private String schoolSupportSuggestion;
+
+    // Phiếu đề xuất khám chuyên sâu (nếu có)
+    private boolean hasTransferRecord;
+    private TransferRecordSummary transferRecord;
 
     // Trạng thái CTSV tiếp nhận (verify)
     private boolean ctsvVerified;
@@ -76,6 +100,17 @@ public class CounselingResultResponse {
         Appointment appointment = entity.getAppointment();
         Shift shift = appointment != null ? appointment.getShift() : null;
         User verifiedBy = entity.getCtsvVerifiedBy();
+        TransferRecord transfer = entity.getTransferRecord();
+        TransferRecordSummary transferSummary = transfer != null
+                ? TransferRecordSummary.builder()
+                        .id(transfer.getId())
+                        .recordCode(transfer.getRecordCode())
+                        .targetHospital(transfer.getTargetHospital())
+                        .transferReason(transfer.getTransferReason())
+                        .currentCondition(transfer.getCurrentCondition())
+                        .transferredAt(transfer.getTransferredAt())
+                        .build()
+                : null;
 
         return CounselingResultResponse.builder()
                 .id(entity.getId())
@@ -97,8 +132,13 @@ public class CounselingResultResponse {
                         : null)
                 .staffId(staff != null ? staff.getId() : null)
                 .doctorName(staffUser != null ? staffUser.getFullName() : null)
+                .symptoms(entity.getSymptoms())
+                .diagnosisNotes(entity.getDiagnosisNotes())
+                .treatmentSuggestions(entity.getTreatmentSuggestions())
                 .priorityLevel(entity.getPriorityLevel())
                 .schoolSupportSuggestion(entity.getSchoolSupportSuggestion())
+                .hasTransferRecord(transferSummary != null)
+                .transferRecord(transferSummary)
                 .ctsvVerified(entity.isCtsvVerified())
                 .ctsvVerifiedAt(entity.getCtsvVerifiedAt())
                 .ctsvVerifiedById(verifiedBy != null ? verifiedBy.getId() : null)
