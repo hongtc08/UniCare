@@ -328,6 +328,124 @@ class MoodLogControllerTest {
     }
 
     @Test
+    @DisplayName("POST/PUT/GET /api/mental-health/mood-logs - Hỗ trợ 6 chỉ số áp lực (1–5), validate 400 và trả trung bình")
+    void sixPressureMetrics_EndpointsAndValidation() throws Exception {
+        String validPayload = """
+                {
+                  "moodLevel": 3,
+                  "notes": "Áp lực cuối kỳ",
+                  "studyPressure": 5,
+                  "financialPressure": 3,
+                  "familyPressure": 2,
+                  "socialPressure": 1,
+                  "healthSleepPressure": 4,
+                  "futurePressure": 5
+                }
+                """;
+
+        MoodLogResponse pressureResponse = MoodLogResponse.builder()
+                .id(10L)
+                .studentId(2L)
+                .moodLevel(3)
+                .moodLabel("Bình thường")
+                .notes("Áp lực cuối kỳ")
+                .studyPressure(5)
+                .financialPressure(3)
+                .familyPressure(2)
+                .socialPressure(1)
+                .healthSleepPressure(4)
+                .futurePressure(5)
+                .logTime(OffsetDateTime.parse("2026-11-22T09:00:00+07:00"))
+                .logDate(LocalDate.of(2026, 11, 22))
+                .build();
+
+        when(moodLogService.createMoodLog(any(MoodLogRequest.class), eq("24520579")))
+                .thenReturn(pressureResponse);
+
+        mockMvc.perform(post("/api/mental-health/mood-logs")
+                        .principal(studentPrincipal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.studyPressure").value(5))
+                .andExpect(jsonPath("$.data.financialPressure").value(3))
+                .andExpect(jsonPath("$.data.familyPressure").value(2))
+                .andExpect(jsonPath("$.data.socialPressure").value(1))
+                .andExpect(jsonPath("$.data.healthSleepPressure").value(4))
+                .andExpect(jsonPath("$.data.futurePressure").value(5));
+
+        String invalidLowJson = """
+                {
+                  "moodLevel": 3,
+                  "studyPressure": 0
+                }
+                """;
+        mockMvc.perform(post("/api/mental-health/mood-logs")
+                        .principal(studentPrincipal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidLowJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data.studyPressure").exists());
+
+        String invalidHighJson = """
+                {
+                  "moodLevel": 3,
+                  "futurePressure": 6
+                }
+                """;
+        mockMvc.perform(put("/api/mental-health/mood-logs/10")
+                        .principal(studentPrincipal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidHighJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data.futurePressure").exists());
+
+        MoodLogHistoryResponse.PressureAverages averages = MoodLogHistoryResponse.PressureAverages.builder()
+                .studyPressure(4.5)
+                .financialPressure(2.5)
+                .familyPressure(3.0)
+                .socialPressure(2.5)
+                .healthSleepPressure(4.5)
+                .futurePressure(4.0)
+                .build();
+
+        MoodLogHistoryResponse monthHistory = MoodLogHistoryResponse.builder()
+                .period("MONTH")
+                .fromDate(LocalDate.of(2026, 11, 1))
+                .toDate(LocalDate.of(2026, 11, 30))
+                .totalLogs(2)
+                .averageMoodLevel(3.5)
+                .averageStudyPressure(4.5)
+                .averageFinancialPressure(2.5)
+                .averageFamilyPressure(3.0)
+                .averageSocialPressure(2.5)
+                .averageHealthSleepPressure(4.5)
+                .averageFuturePressure(4.0)
+                .averagePressures(averages)
+                .logs(List.of(pressureResponse))
+                .build();
+
+        when(moodLogService.getMyMoodLogs(
+                eq("24520579"), isNull(), eq("MONTH"), isNull(), isNull(), isNull(), isNull(), isNull()))
+                .thenReturn(monthHistory);
+
+        mockMvc.perform(get("/api/mental-health/mood-logs")
+                        .param("period", "MONTH")
+                        .principal(studentPrincipal))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.averageStudyPressure").value(4.5))
+                .andExpect(jsonPath("$.data.averageFinancialPressure").value(2.5))
+                .andExpect(jsonPath("$.data.averageFamilyPressure").value(3.0))
+                .andExpect(jsonPath("$.data.averageSocialPressure").value(2.5))
+                .andExpect(jsonPath("$.data.averageHealthSleepPressure").value(4.5))
+                .andExpect(jsonPath("$.data.averageFuturePressure").value(4.0))
+                .andExpect(jsonPath("$.data.averagePressures.studyPressure").value(4.5))
+                .andExpect(jsonPath("$.data.averagePressures.futurePressure").value(4.0));
+    }
+
+    @Test
     @DisplayName("Kiểm tra annotation @PreAuthorize chỉ cho phép SINH_VIEN")
     void controllerRequiresStudentRole() {
         PreAuthorize annotation = MoodLogController.class.getAnnotation(PreAuthorize.class);

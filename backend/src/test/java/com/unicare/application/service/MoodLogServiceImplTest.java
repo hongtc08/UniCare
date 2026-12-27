@@ -594,6 +594,52 @@ class MoodLogServiceImplTest {
         assertThat(created.getHealthSleepPressure()).isEqualTo(4);
         assertThat(created.getFuturePressure()).isEqualTo(5);
 
+        // Tạo mới với cả 6 chỉ số để trống (null) -> hợp lệ
+        MoodLogResponse createdNullPressures = moodLogService.createMoodLog(
+                MoodLogRequest.builder().moodLevel(4).notes("Không chọn khía cạnh").build(),
+                "24520579"
+        );
+        assertThat(createdNullPressures.getStudyPressure()).isNull();
+        assertThat(createdNullPressures.getFinancialPressure()).isNull();
+        assertThat(createdNullPressures.getFamilyPressure()).isNull();
+        assertThat(createdNullPressures.getSocialPressure()).isNull();
+        assertThat(createdNullPressures.getHealthSleepPressure()).isNull();
+        assertThat(createdNullPressures.getFuturePressure()).isNull();
+
+        // Cập nhật 6 chỉ số áp lực (cho phép đổi điểm hoặc xóa về null)
+        MoodLog existingForUpdate = MoodLog.builder()
+                .id(60L)
+                .student(studentEntity)
+                .moodLevel(3)
+                .studyPressure(5)
+                .financialPressure(4)
+                .familyPressure(3)
+                .socialPressure(2)
+                .healthSleepPressure(4)
+                .futurePressure(5)
+                .logTime(OffsetDateTime.parse("2026-11-22T08:00:00+07:00"))
+                .build();
+        when(moodLogRepository.findByIdWithStudent(60L)).thenReturn(Optional.of(existingForUpdate));
+        MoodLogResponse updatedPressures = moodLogService.updateMoodLog(
+                60L,
+                MoodLogRequest.builder()
+                        .moodLevel(4)
+                        .studyPressure(2)
+                        .financialPressure(null)
+                        .familyPressure(1)
+                        .socialPressure(3)
+                        .healthSleepPressure(null)
+                        .futurePressure(2)
+                        .build(),
+                "24520579"
+        );
+        assertThat(updatedPressures.getStudyPressure()).isEqualTo(2);
+        assertThat(updatedPressures.getFinancialPressure()).isNull();
+        assertThat(updatedPressures.getFamilyPressure()).isEqualTo(1);
+        assertThat(updatedPressures.getSocialPressure()).isEqualTo(3);
+        assertThat(updatedPressures.getHealthSleepPressure()).isNull();
+        assertThat(updatedPressures.getFuturePressure()).isEqualTo(2);
+
         // Validate ngoài thang 1..5 -> BadRequestException
         assertThatThrownBy(() -> moodLogService.createMoodLog(
                 MoodLogRequest.builder().moodLevel(3).studyPressure(0).build(), "24520579"))
