@@ -8,7 +8,6 @@ import com.unicare.application.service.NotificationDispatchService;
 import com.unicare.common.exception.BadRequestException;
 import com.unicare.common.exception.ResourceNotFoundException;
 import com.unicare.common.util.HandbookContentUtils;
-import com.unicare.common.util.ValidationUtils;
 import com.unicare.domain.entity.Handbook;
 import com.unicare.domain.entity.ManagementStaff;
 import com.unicare.domain.entity.Notification;
@@ -185,7 +184,7 @@ public class HandbookServiceImpl implements HandbookService {
                 .title(request.getTitle().trim())
                 .content(resolved.markdownContent())
                 .contentBlocks(resolved.blocksJson())
-                .coverImageUrl(resolved.coverImageUrl())
+                .coverImageUrl(null)
                 .topic(cleanTopic)
                 .status(STATUS_PENDING)
                 .publishedAt(null)
@@ -213,16 +212,18 @@ public class HandbookServiceImpl implements HandbookService {
         String currentStatus = existing.getStatus() != null
                 ? existing.getStatus().trim().toUpperCase(Locale.ROOT)
                 : "";
-        if (!STATUS_PENDING.equals(currentStatus) && !STATUS_REJECTED.equals(currentStatus)) {
+        if (!STATUS_PENDING.equals(currentStatus)
+                && !STATUS_REJECTED.equals(currentStatus)
+                && !STATUS_PUBLISHED.equals(currentStatus)) {
             throw new BadRequestException(
-                    "Chỉ có thể chỉnh sửa bài viết đang chờ duyệt (PENDING) hoặc bị từ chối (REJECTED)"
+                    "Chỉ có thể chỉnh sửa bài viết ở trạng thái chờ duyệt (PENDING), bị từ chối (REJECTED) hoặc đã xuất bản (PUBLISHED)"
             );
         }
 
         existing.setTitle(request.getTitle().trim());
         existing.setContent(resolved.markdownContent());
         existing.setContentBlocks(resolved.blocksJson());
-        existing.setCoverImageUrl(resolved.coverImageUrl());
+        existing.setCoverImageUrl(null);
         existing.setTopic(validateAndNormalizeTopic(request.getTopic()));
         existing.setStatus(STATUS_PENDING);
         existing.setRejectReason(null);
@@ -230,7 +231,7 @@ public class HandbookServiceImpl implements HandbookService {
         existing.setPublishedAt(null);
 
         Handbook saved = handbookRepository.save(existing);
-        if (STATUS_REJECTED.equals(currentStatus)) {
+        if (STATUS_REJECTED.equals(currentStatus) || STATUS_PUBLISHED.equals(currentStatus)) {
             notifyAdminsAboutSubmission(saved, doctor, true);
         }
         return HandbookResponse.fromEntity(saved);
@@ -462,20 +463,10 @@ public class HandbookServiceImpl implements HandbookService {
         }
 
         String blocksJson = HandbookContentUtils.toJson(normalizedSections);
-        String coverImageUrl = resolveCoverImageUrl(request.getCoverImageUrl(), normalizedSections);
-        return new ResolvedHandbookContent(markdownContent, blocksJson, coverImageUrl);
+        return new ResolvedHandbookContent(markdownContent, blocksJson);
     }
 
-    private String resolveCoverImageUrl(String rawCoverImageUrl, List<HandbookSectionDto> sections) {
-        String explicitCover = ValidationUtils.optionalBoundedText(rawCoverImageUrl, 500, "Đường dẫn ảnh bìa");
-        if (explicitCover != null) {
-            return explicitCover;
-        }
-        String firstImage = HandbookContentUtils.extractFirstImageUrl(sections);
-        return (firstImage != null && firstImage.length() <= 500) ? firstImage : null;
-    }
-
-    private record ResolvedHandbookContent(String markdownContent, String blocksJson, String coverImageUrl) {
+    private record ResolvedHandbookContent(String markdownContent, String blocksJson) {
     }
 
     private String validateAndNormalizeTopic(String rawTopic) {

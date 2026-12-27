@@ -107,7 +107,7 @@ public class DoctorHandbookController {
     }
 
     /**
-     * Chỉnh sửa bài viết khi đang PENDING hoặc REJECTED (tự chuyển lại PENDING để duyệt lại).
+     * Chỉnh sửa bài viết khi đang PENDING, REJECTED hoặc PUBLISHED (tự chuyển về PENDING để Phòng CTSV duyệt lại).
      * PUT /api/doctor/handbooks/{id}
      */
     @PutMapping("/{id:\\d+}")
@@ -117,6 +117,6 @@ public class DoctorHandbookController {
             Principal principal) {
         String currentUsername = principal != null ? principal.getName() : null;
         HandbookResponse updated = handbookService.updateDoctorHandbook(id, request, currentUsername);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật bài viết cẩm nang và gửi duyệt lại thành công", updated));
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật bài viết cẩm nang và gửi Phòng CTSV duyệt lại thành công", updated));
     }
 }
