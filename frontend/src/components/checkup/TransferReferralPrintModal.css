@@ -1,0 +1,23 @@
+/* Native dialog mode is used above another native dialog in the student view.
+   A regular portal/backdrop would sit behind the browser's modal top layer. */
+.app-dialog.referral-print-dialog { width:min(920px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:0; }
+.app-dialog.referral-print-dialog[open] { display:flex; flex-direction:column; overflow:hidden; }
+.referral-print-dialog>.dialog-heading { flex-shrink:0; background:#fff; }
+.referral-print-dialog>.dialog-heading h2 { font-size:18px; }
+.referral-print-dialog>.dialog-heading p { margin-top:4px; font-size:12px; color:#64748b; }
+.referral-print-dialog>.dialog-body { padding:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+.referral-print-native,.referral-print-panel { display:flex; flex-direction:column; min-height:0; }
+@media print {
+  body:has(>.referral-print-dialog[open]) { height:auto !important; min-height:0 !important; margin:0 !important; padding:0 !important; }
+  body:has(>.referral-print-dialog[open])>:not(.referral-print-dialog) { display:none !important; }
+  body:has(.referral-print-dialog[open]) .consultation-result { display:none !important; }
+  .referral-print-dialog[open],.referral-print-dialog>.dialog-body,.referral-print-native,.referral-print-panel,.referral-print-dialog .referral-print-content {
+    position:static !important; height:auto !important; min-height:0 !important; max-height:none !important; width:100% !important; max-width:none !important; overflow:visible !important; margin:0 !important; padding:0 !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; background:#fff !important; transform:none !important; backdrop-filter:none !important; display:block !important;
+  }
+  .referral-print-dialog>.dialog-heading { display:none !important; }
+  .referral-print-dialog::backdrop { background:transparent !important; }
+  .referral-print-dialog .transfer-print-area { position:static !important; font-size:12px !important; line-height:1.5 !important; }
+  .referral-print-dialog .transfer-print-area>*+* { margin-top:14px !important; }
+  .referral-print-dialog .transfer-print-signature { break-inside:avoid; page-break-inside:avoid; }
+  .referral-print-dialog .transfer-print-area section { break-inside:avoid; }
+}

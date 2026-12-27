@@ -9,6 +9,9 @@ export default defineConfig({
   build: {
     outDir: "../.taste-skill/qa-build",
     emptyOutDir: true,
-    rollupOptions: { input: fileURLToPath(new URL("./appointments.html", import.meta.url)) },
+    rollupOptions: { input: {
+      appointments: fileURLToPath(new URL("./appointments.html", import.meta.url)),
+      fe1FiveItems: fileURLToPath(new URL("./fe1FiveItems.html", import.meta.url)),
+    } },
   },
 });

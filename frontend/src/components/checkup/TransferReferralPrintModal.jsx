@@ -2,23 +2,22 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X, AlertCircle, RefreshCw, FileText } from "lucide-react";
 import { medicalRecordApi } from "../../api/medicalRecordApi";
+import Modal from "../Modal";
+import { medicalDate } from "../medical-history/medicalHistoryDisplay";
+import "./TransferReferralPrintModal.css";
 
-function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  return Number.isNaN(d.getTime()) ? dateStr : d.toLocaleDateString("vi-VN");
+function formatDate(value) {
+  return value ? medicalDate(value) : "—";
 }
 
-function formatDateTime(dateStr) {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  return Number.isNaN(d.getTime()) ? dateStr : d.toLocaleString("vi-VN");
+function formatDateTime(value) {
+  return value ? medicalDate(value, true) : "—";
 }
 
 /**
  * Modal Xem trước & In Phiếu Đề xuất Khám chuyên sâu Tâm lý / Tâm thần (GET /api/medical-records/{id}/transfer/print).
  */
-export default function TransferReferralPrintModal({ isOpen, onClose, checkupId }) {
+export default function TransferReferralPrintModal({ isOpen, onClose, checkupId, nativeDialog = false }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -49,6 +48,7 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
       .then(() => {
         if (!active) return null;
         setLoading(true);
+        setData(null);
         setError(null);
         return medicalRecordApi.getTransferReferralPrint(checkupId);
       })
@@ -102,18 +102,20 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
     window.print();
   };
 
-  const transferDate = data?.transferredAt ? new Date(data.transferredAt) : new Date();
+  const transferDate = formatDate(data?.transferredAt);
+  const [day, month, year] = transferDate.split("/");
+  const signatureDate = /^\d{2}\/\d{2}\/\d{4}$/.test(transferDate) ? `Ngày ${day} tháng ${month} năm ${year}` : "Chưa ghi nhận ngày lập phiếu";
 
-  return createPortal(
+  const content = (
     <div
-      className="fixed inset-0 !m-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="transfer-print-modal-title"
+      className={nativeDialog ? "referral-print-native" : "fixed inset-0 !m-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-[2px]"}
+      role={nativeDialog ? undefined : "dialog"}
+      aria-modal={nativeDialog ? undefined : "true"}
+      aria-labelledby={nativeDialog ? undefined : "transfer-print-modal-title"}
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div className={nativeDialog ? "referral-print-panel" : "bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden"}>
         {/* HEADER MODAL (ẨN KHI IN) */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0 no-print">
+        {!nativeDialog && <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0 no-print">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-white border border-blue-200/80 text-blue-600 shadow-xs flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
@@ -138,17 +140,17 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
           >
             <X className="w-5 h-5" />
           </button>
-        </div>
+        </div>}
 
         {/* BODY MODAL */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-100/70">
+        <div className="referral-print-content p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-100/70">
           {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500 text-sm">
+            <div role="status" className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500 text-sm">
               <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
               <span>Đang tải dữ liệu phiếu đề xuất khám chuyên sâu...</span>
             </div>
           ) : error ? (
-            <div className="p-5 bg-red-50 border border-red-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-red-700 text-sm">
+            <div role="alert" className="p-5 bg-red-50 border border-red-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-red-700 text-sm">
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
                 <div>
@@ -353,12 +355,11 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
               </section>
 
               {/* CHỮ KÝ CHUYÊN GIA TÂM LÝ */}
-              <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="transfer-print-signature pt-4 grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="text-center text-[11px] text-slate-500 hidden sm:block" />
                 <div className="text-center space-y-1">
                   <p className="italic text-slate-600">
-                    Ngày {transferDate.getDate()} tháng {transferDate.getMonth() + 1} năm{" "}
-                    {transferDate.getFullYear()}
+                    {signatureDate}
                   </p>
                   <p className="font-bold uppercase text-slate-800">Chuyên gia tâm lý</p>
                   <p className="text-[11px] text-slate-500 italic">(Ký và ghi rõ họ tên)</p>
@@ -384,19 +385,19 @@ export default function TransferReferralPrintModal({ isOpen, onClose, checkupId 
           >
             Đóng
           </button>
-          {data && !loading && (
+          {data && !loading && !error && (
             <button
               type="button"
               onClick={handlePrint}
               className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl transition-all duration-200 shadow-cta"
             >
               <Printer className="w-4 h-4" />
-              <span>In phiếu đề xuất</span>
+              <span>{nativeDialog ? "In / Lưu PDF" : "In phiếu đề xuất"}</span>
             </button>
           )}
         </div>
       </div>
-    </div>,
-    document.body
+    </div>
   );
+  return createPortal(nativeDialog ? <Modal isOpen title="Bản in phiếu đề xuất khám chuyên sâu" description={data?.recordCode ? `Mã phiếu ${data.recordCode}` : undefined} onClose={onClose} className="referral-print-dialog">{content}</Modal> : content, document.body);
 }
