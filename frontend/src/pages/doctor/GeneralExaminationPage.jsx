@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Lock,
   Clock,
+  Clock3,
   AlertCircle,
   Save,
   CheckCircle2,
@@ -27,6 +28,10 @@ import DassHistoryChart from "../../components/checkup/DassHistoryChart";
 import StudentMoodLogHistory from "../../components/checkup/StudentMoodLogHistory";
 import ExpertPreSessionBriefCard from "../../components/mental-health/ExpertPreSessionBriefCard";
 import { validateCheckupForm } from "../../utils/checkupValidation";
+import {
+  getCheckupEditLockState,
+  isCheckupExpiredApiError,
+} from "../../utils/checkupLock";
 
 export default function GeneralExaminationPage() {
   const { id: pathId } = useParams();
@@ -77,7 +82,17 @@ export default function GeneralExaminationPage() {
 
   // Trạng thái phiếu tư vấn: DRAFT hoặc COMPLETED
   const [status, setStatus] = useState("DRAFT");
-  const isReadOnly = status === "COMPLETED";
+  const [serverLockedExpired, setServerLockedExpired] = useState(false);
+  const [serverLockMessage, setServerLockMessage] = useState("");
+
+  const lockSource = {
+    ...(appointmentData || {}),
+    ...(checkupDetail || {}),
+  };
+  const lockInfo = getCheckupEditLockState(lockSource);
+  const isCompleted = status === "COMPLETED";
+  const isExpiredLocked = !isCompleted && (lockInfo.isExpired || serverLockedExpired);
+  const isReadOnly = isCompleted || isExpiredLocked;
 
   const showToast = (message, type = "success") => {
     setToast({ message, type });
@@ -125,6 +140,19 @@ export default function GeneralExaminationPage() {
               priorityLevel: detail.priorityLevel || "",
               schoolSupportSuggestion: detail.schoolSupportSuggestion || "",
             });
+            // Nếu DTO phiếu khám chưa có mốc giờ ca khám, tải thêm appointment để kiểm tra quá hạn
+            const hasTiming =
+              typeof detail.editable === "boolean" ||
+              Boolean(detail.editDeadline) ||
+              Boolean(detail.shiftDate && detail.endTime);
+            if (!hasTiming && detail.appointmentId) {
+              try {
+                const appt = await medicalRecordApi.getAppointmentById(detail.appointmentId);
+                if (active && appt) setAppointmentData(appt);
+              } catch {
+                // Không làm gián đoạn việc xem phiếu nếu không lấy được chi tiết lịch hẹn
+              }
+            }
           }
           return;
         }
@@ -145,6 +173,18 @@ export default function GeneralExaminationPage() {
                 priorityLevel: existing.priorityLevel || "",
                 schoolSupportSuggestion: existing.schoolSupportSuggestion || "",
               });
+              const hasTiming =
+                typeof existing.editable === "boolean" ||
+                Boolean(existing.editDeadline) ||
+                Boolean(existing.shiftDate && existing.endTime);
+              if (!hasTiming) {
+                try {
+                  const appt = await medicalRecordApi.getAppointmentById(appointmentId);
+                  if (active && appt) setAppointmentData(appt);
+                } catch {
+                  // Bỏ qua nếu không tải được lịch hẹn bổ sung
+                }
+              }
               return;
             }
           } catch (err) {
@@ -276,7 +316,12 @@ export default function GeneralExaminationPage() {
       console.error("Lỗi khi lưu nháp phiếu tư vấn:", err);
       const msg =
         err?.response?.data?.message || err?.message || "Không thể lưu nháp phiếu tư vấn.";
-      setError(msg);
+      if (isCheckupExpiredApiError(err)) {
+        setServerLockedExpired(true);
+        setServerLockMessage(msg);
+      } else {
+        setError(msg);
+      }
       showToast(msg, "error");
     } finally {
       setIsSavingDraft(false);
@@ -343,7 +388,12 @@ export default function GeneralExaminationPage() {
       console.error("Lỗi khi hoàn tất buổi tư vấn:", err);
       const msg =
         err?.response?.data?.message || err?.message || "Không thể hoàn tất buổi tư vấn.";
-      setError(msg);
+      if (isCheckupExpiredApiError(err)) {
+        setServerLockedExpired(true);
+        setServerLockMessage(msg);
+      } else {
+        setError(msg);
+      }
       showToast(msg, "error");
       setConfirmModalOpen(false);
     } finally {
@@ -398,7 +448,13 @@ export default function GeneralExaminationPage() {
         err?.response?.data?.message ||
         err?.message ||
         "Không thể lập phiếu đề xuất khám chuyên sâu.";
-      setTransferApiError(msg);
+      if (isCheckupExpiredApiError(err)) {
+        setServerLockedExpired(true);
+        setServerLockMessage(msg);
+        setTransferModalOpen(false);
+      } else {
+        setTransferApiError(msg);
+      }
       showToast(msg, "error");
     } finally {
       setIsSubmittingTransfer(false);
@@ -434,10 +490,15 @@ export default function GeneralExaminationPage() {
                   ? "Phiếu tư vấn tâm lý"
                   : "Lập phiếu tư vấn tâm lý mới"}
               </h1>
-              {isReadOnly ? (
+              {isCompleted ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <Lock className="w-3.5 h-3.5 text-emerald-600" />
                   Đã hoàn tất
+                </span>
+              ) : isExpiredLocked ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                  <Lock className="w-3.5 h-3.5 text-rose-600" />
+                  Đã khóa (Quá hạn)
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
@@ -462,6 +523,28 @@ export default function GeneralExaminationPage() {
           </div>
         </div>
       </div>
+
+      {/* BANNER CẢNH BÁO QUÁ HẠN CẬP NHẬT PHIẾU KHÁM */}
+      {isExpiredLocked && (
+        <div
+          role="alert"
+          className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-amber-900 text-sm"
+        >
+          <Clock3 className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+          <div className="flex-1 space-y-0.5">
+            <p className="font-semibold">
+              Đã quá thời hạn cập nhật phiếu khám cho ca tư vấn này.
+            </p>
+            <p className="text-xs text-amber-800 leading-relaxed">
+              {serverLockMessage
+                ? serverLockMessage
+                : lockInfo.deadlineLabel
+                ? `Thời hạn chỉnh sửa đã đóng lúc ${lockInfo.deadlineLabel}. Phiếu hiện đang ở chế độ Chỉ đọc để đối chiếu dữ liệu.`
+                : "Phiếu hiện đang ở chế độ Chỉ đọc để đối chiếu dữ liệu và không thể lưu thay đổi."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* THÔNG BÁO LỖI NẾU CÓ */}
       {error && (
@@ -667,14 +750,20 @@ export default function GeneralExaminationPage() {
                 />
 
                 {/* CỤM NÚT HÀNH ĐỘNG NGAY TRONG LUỒNG NHẬP LIỆU */}
-                {!isReadOnly && (
+                {!isCompleted && (
                   <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                     {!hasTransferRecord && (
                       <button
                         type="button"
                         onClick={handleOpenTransferModal}
-                        disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                        className="h-10 inline-flex items-center gap-1.5 px-3.5 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
+                        disabled={
+                          isReadOnly ||
+                          loading ||
+                          isSavingDraft ||
+                          isCompleting ||
+                          isSubmittingTransfer
+                        }
+                        className="h-10 inline-flex items-center gap-1.5 px-3.5 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-xs"
                       >
                         <FilePlus2 className="w-4 h-4 text-indigo-600" />
                         <span>Đề xuất khám chuyên sâu</span>
@@ -684,8 +773,14 @@ export default function GeneralExaminationPage() {
                     <button
                       type="button"
                       onClick={handleSaveDraft}
-                      disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                      className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200/90 rounded-xl hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 transition-all duration-200 shadow-xs"
+                      disabled={
+                        isReadOnly ||
+                        loading ||
+                        isSavingDraft ||
+                        isCompleting ||
+                        isSubmittingTransfer
+                      }
+                      className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200/90 rounded-xl hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-xs"
                     >
                       <Save className="w-4 h-4 text-slate-500" />
                       <span>{isSavingDraft ? "Đang lưu nháp..." : "Lưu nháp"}</span>
@@ -694,8 +789,14 @@ export default function GeneralExaminationPage() {
                     <button
                       type="button"
                       onClick={handleOpenCompleteModal}
-                      disabled={loading || isSavingDraft || isCompleting || isSubmittingTransfer}
-                      className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] disabled:opacity-50 rounded-xl transition-all duration-200 shadow-cta"
+                      disabled={
+                        isReadOnly ||
+                        loading ||
+                        isSavingDraft ||
+                        isCompleting ||
+                        isSubmittingTransfer
+                      }
+                      className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all duration-200 shadow-cta"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>{isCompleting ? "Đang hoàn tất..." : "Hoàn tất buổi tư vấn"}</span>

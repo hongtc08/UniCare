@@ -21,10 +21,13 @@ import {
   ShieldAlert,
   UserCheck,
   RefreshCw,
+  Lock,
+  Clock3,
 } from "lucide-react";
 import { bmiPosition, formatMeasurement, measurementNumber } from "../utils/health-profile/measurements";
 import { doctorAppointmentApi } from "../api/doctorAppointmentApi";
 import { formatDay, serviceLabel, timeLabel, todayInVietnam } from "../utils/appointments";
+import { getCheckupEditLockState } from "../utils/checkupLock";
 import DoctorCancelModal from "../components/doctor/DoctorCancelModal";
 import DoctorRescheduleModal from "../components/doctor/DoctorRescheduleModal";
 import StudentFullProfileModal from "../components/doctor/StudentFullProfileModal";
@@ -281,6 +284,14 @@ export default function DoctorAppointmentList() {
     );
     reloadAppointments();
   };
+
+  // Trạng thái quá hạn cập nhật phiếu khám cho lịch hẹn đang chọn
+  const selectedLockState = useMemo(
+    () => getCheckupEditLockState(selectedAppointment),
+    [selectedAppointment]
+  );
+  const isSelectedExpiredLocked =
+    selectedAppointment?.status === "CONFIRMED" && selectedLockState.isExpired;
 
   // Bắt đầu khám bệnh: Điều hướng sang /doctor/checkups/new?appointmentId={id}
   const handleStartExamination = () => {
@@ -581,6 +592,8 @@ export default function DoctorAppointmentList() {
                 const initials = getInitials(studentName);
                 const isMorning =
                   item.shift_session === "MORNING" || isMorningShift(startTime);
+                const itemLock = getCheckupEditLockState(item);
+                const isItemExpiredLocked = item.status === "CONFIRMED" && itemLock.isExpired;
 
                 return (
                   <button
@@ -650,7 +663,21 @@ export default function DoctorAppointmentList() {
 
                     {/* Badge trạng thái */}
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {renderStatusBadge(item.status)}
+                      {isItemExpiredLocked ? (
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap"
+                          title={
+                            itemLock.deadlineLabel
+                              ? `Đã quá thời hạn cập nhật phiếu khám (đóng lúc ${itemLock.deadlineLabel})`
+                              : "Đã quá thời hạn cập nhật phiếu khám cho ca này"
+                          }
+                        >
+                          <Lock className="w-3 h-3" />
+                          <span>Đã khóa</span>
+                        </span>
+                      ) : (
+                        renderStatusBadge(item.status)
+                      )}
                       <ChevronRightIcon
                         className={`w-4 h-4 transition-all ${
                           isSelected ? "text-blue-600 translate-x-0.5" : "text-slate-300 group-hover:text-blue-500 group-hover:translate-x-0.5"
@@ -961,37 +988,65 @@ export default function DoctorAppointmentList() {
               {/* FOOTER CỘT PHẢI - Cụm nút hành động */}
               <div className="p-4 border-t border-slate-200/80 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
                 {selectedAppointment.status === "CONFIRMED" ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {/* Nút Hủy hẹn */}
-                      <button
-                        type="button"
-                        onClick={() => setCancelModalOpen(true)}
-                        className="h-10 px-4 text-sm font-medium text-red-600 bg-white hover:bg-red-50 border border-red-200 hover:border-red-300 rounded-xl transition-all duration-200"
-                      >
-                        Hủy hẹn
-                      </button>
+                  isSelectedExpiredLocked ? (
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl">
+                        <Clock3 className="w-4 h-4 shrink-0 text-rose-600" />
+                        <span>
+                          Đã quá thời hạn cập nhật phiếu khám
+                          {selectedLockState.deadlineLabel
+                            ? ` (đóng lúc ${selectedLockState.deadlineLabel})`
+                            : ""}
+                        </span>
+                      </span>
 
-                      {/* Nút Dời lịch */}
                       <button
                         type="button"
-                        onClick={() => setRescheduleModalOpen(true)}
-                        className="h-10 px-4 text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 hover:border-slate-300 rounded-xl transition-all duration-200"
+                        onClick={handleStartExamination}
+                        title={
+                          selectedLockState.deadlineLabel
+                            ? `Phiếu đã khóa chỉ đọc từ ${selectedLockState.deadlineLabel}`
+                            : "Phiếu đã khóa chỉ đọc do quá thời hạn ca tư vấn"
+                        }
+                        className="h-10 inline-flex items-center gap-1.5 px-4 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-all duration-200 ml-auto"
                       >
-                        Dời lịch
+                        <Lock className="w-4 h-4 text-slate-500" />
+                        <span>Xem phiếu (Đã khóa)</span>
                       </button>
                     </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Nút Hủy hẹn */}
+                        <button
+                          type="button"
+                          onClick={() => setCancelModalOpen(true)}
+                          className="h-10 px-4 text-sm font-medium text-red-600 bg-white hover:bg-red-50 border border-red-200 hover:border-red-300 rounded-xl transition-all duration-200"
+                        >
+                          Hủy hẹn
+                        </button>
 
-                    {/* Nút Bắt đầu tư vấn */}
-                    <button
-                      type="button"
-                      onClick={handleStartExamination}
-                      className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-cta transition-all duration-200 ml-auto"
-                    >
-                      <Play className="w-4 h-4 fill-current" />
-                      <span>Bắt đầu tư vấn</span>
-                    </button>
-                  </>
+                        {/* Nút Dời lịch */}
+                        <button
+                          type="button"
+                          onClick={() => setRescheduleModalOpen(true)}
+                          className="h-10 px-4 text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 hover:border-slate-300 rounded-xl transition-all duration-200"
+                        >
+                          Dời lịch
+                        </button>
+                      </div>
+
+                      {/* Nút Bắt đầu tư vấn */}
+                      <button
+                        type="button"
+                        onClick={handleStartExamination}
+                        className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-semibold text-white bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] hover:from-[#2F57E0] hover:to-[#4338CA] rounded-xl shadow-cta transition-all duration-200 ml-auto"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Bắt đầu tư vấn</span>
+                      </button>
+                    </>
+                  )
                 ) : selectedAppointment.status === "COMPLETED" ? (
                   <div className="w-full flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
                     <span className="flex items-center gap-1.5">
