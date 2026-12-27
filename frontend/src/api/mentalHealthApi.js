@@ -37,8 +37,12 @@ export const mentalHealthApi = {
   async moodHistory(period, date, signal) {
     return read(await axiosClient.get(mood, { params: { period, date }, signal }), (value) => Array.isArray(value?.logs));
   },
-  async saveMood({ id, moodLevel, notes }) {
-    const payload = { moodLevel, notes: notes.trim() };
+  async saveMood({ id, moodLevel, notes, studyPressure = null, financialPressure = null, familyPressure = null, socialPressure = null, healthSleepPressure = null, futurePressure = null }) {
+    const pressures = { studyPressure, financialPressure, familyPressure, socialPressure, healthSleepPressure, futurePressure };
+    if (Object.values(pressures).some((value) => value != null && (!Number.isInteger(value) || value < 1 || value > 5))) {
+      throw new Error("Điểm áp lực phải là số nguyên từ 1 đến 5 hoặc để trống.");
+    }
+    const payload = { moodLevel, notes: (notes ?? "").trim(), ...pressures };
     const response = id == null
       ? await axiosClient.post(mood, payload)
       : await axiosClient.put(`${mood}/${encodeURIComponent(id)}`, payload);

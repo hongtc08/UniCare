@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Loader2 } from "lucide-react";
 import { getStudentMedicalHistory } from "../../api/studentMedicalHistoryApi";
 import MedicalHistoryDetailModal from "../../components/medical-history/MedicalHistoryDetailModal";
 import MedicalHistoryDateFilter from "../../components/medical-history/MedicalHistoryDateFilter";
@@ -7,6 +7,7 @@ import MedicalHistoryTimeline from "../../components/medical-history/MedicalHist
 import { isPsychologicalCheckup, checkupDateKey } from "../../components/medical-history/medicalHistoryDisplay";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import "./StudentMedicalHistory.css";
+import { canViewStudentResult } from "../../utils/studentResults";
 
 export default function StudentMedicalHistory() {
   const { data, error, loading, reload } = useAppointmentQuery(getStudentMedicalHistory);
@@ -17,7 +18,7 @@ export default function StudentMedicalHistory() {
   const consultations = data.filter(isPsychologicalCheckup);
   let content;
   if (loading) {
-    content = <p className="history-state" role="status">Đang tải lịch sử tư vấn…</p>;
+    content = <p className="history-state" role="status"><Loader2 size={17} className="animate-spin" aria-hidden="true" />Đang tải lịch sử tư vấn…</p>;
   } else if (error) {
     content = (
       <div className="history-state">
@@ -40,7 +41,7 @@ export default function StudentMedicalHistory() {
         </aside>
         <div className="history-results" aria-live="polite">
           {visibleRecords.length ? (
-            <MedicalHistoryTimeline records={visibleRecords} onSelect={setSelected} />
+            <MedicalHistoryTimeline records={visibleRecords} onSelect={(record) => { if (canViewStudentResult(record)) setSelected(record); }} />
           ) : (
             <div className="history-state">
               <p>Không có buổi tư vấn phù hợp với bộ lọc.</p>

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Download, Pencil } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronRight, Download, Loader2, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import "./StudentHealthProfile.css";
 import BmiMeter from "../../components/health-profile/BmiMeter";
 import HealthInsuranceCard from "../../components/health-profile/HealthInsuranceCard";
-import { normalizeInsuranceImageDate, scanInsuranceImage } from "../../utils/health-profile/insuranceImage";
+import { insuranceImageFields, normalizeInsuranceExtraction } from "../../utils/health-profile/insuranceImage";
 import Modal from "../../components/Modal";
 import GlassDatePicker from "../../components/common/GlassDatePicker";
 import GlassSelect from "../../components/common/GlassSelect";
@@ -73,6 +73,7 @@ export default function StudentHealthProfile() {
   const [savingInsurance, setSavingInsurance] = useState(false);
   const [readingInsurance, setReadingInsurance] = useState(false);
   const [imageMessage, setImageMessage] = useState("");
+  const [imageResult, setImageResult] = useState(null);
   const [insuranceError, setInsuranceError] = useState("");
   const [insuranceLoadError, setInsuranceLoadError] = useState("");
 
@@ -234,71 +235,44 @@ export default function StudentHealthProfile() {
     }
     setReadingInsurance(true);
     setInsuranceError("");
-    setImageMessage("Đang quét QR/mã vạch trên ảnh…");
-    let extracted = {};
-    try { extracted = await scanInsuranceImage(file); } catch { /* Fall back to the existing OCR endpoint. */ }
-    const cardWarning = () => extracted.cardNumber && !/^(?:\d{10}|\d{12}|[A-Z]{2}\d{13})$/.test(extracted.cardNumber)
-      ? `Số thẻ đọc từ QR có ${extracted.cardNumber.length} ký tự, chưa phù hợp định dạng 10 chữ số, 12 chữ số (CCCD) hoặc 15 ký tự hệ thống chấp nhận. Hãy kiểm tra lại số thẻ; hệ thống không tự cắt số.` : "";
-    // Apply QR values before network requests. A new scan must not inherit old validity dates.
-    const imageFields = { cardNumber: "", validFrom: "", validUntil: "", initialProvider: "", issuedAt: "" };
-    setInsuranceDraft((previous) => ({ ...previous, ...imageFields, ...extracted }));
-    setImageMessage(extracted.cardNumber ? "Đã đọc QR. Đang tải ảnh và kiểm tra thông tin còn thiếu…" : "Chưa đọc được QR BHYT. Đang tải ảnh và thử đọc thông tin bằng AI…");
-    let uploadError = "";
-    let uploadedUrl = "";
+    setImageResult(null);
+    setImageMessage("Đang đọc chữ trên ảnh thẻ BHYT bằng AI…");
+    const emptyFields = Object.fromEntries(insuranceImageFields.map(({ key }) => [key, ""]));
+    // Clear old scan values so a second card cannot inherit the first card's dates.
+    setInsuranceDraft((previous) => ({ ...previous, ...emptyFields, cardImageUrl: "" }));
     try {
-      const upload = await healthProfileApi.uploadInsuranceImage(file);
-      const url = upload?.data?.secureUrl || upload?.data?.url;
-      if (upload?.success === false || !url) throw new Error(upload?.message || "Không tải được ảnh thẻ. Vui lòng thử lại.");
-      uploadedUrl = url;
-      setInsuranceDraft((previous) => ({ ...previous, cardImageUrl: url }));
-    } catch (failure) {
-      uploadError = requestError(failure, "Chưa lưu được ảnh gốc lên máy chủ.");
-    }
-
-    let ocrError = "";
-    if (!extracted.cardNumber || !extracted.validFrom || !extracted.validUntil || !extracted.initialProvider || !extracted.issuedAt) {
-      try {
-        const response = await healthProfileApi.extractInsuranceImage(file);
-        if (response?.success === false || !response?.data) throw new Error(response?.message || "Không đọc được thông tin từ ảnh.");
-        const normalized = fromInsuranceResponse(response.data);
-        normalized.validFrom = normalizeInsuranceImageDate(normalized.validFrom);
-        normalized.validUntil = normalizeInsuranceImageDate(normalized.validUntil);
-        const ocrFields = Object.fromEntries(Object.keys(imageFields).filter((key) => normalized[key]).map((key) => [key, normalized[key]]));
-        extracted = { ...ocrFields, ...extracted };
-      } catch (failure) {
-        ocrError = requestError(failure, "Không đọc bổ sung được thông tin từ ảnh.");
+      // OCR starts immediately; storing the original image is independent of reading it.
+      const [readResult, uploadResult] = await Promise.allSettled([
+        healthProfileApi.extractInsuranceImage(file),
+        healthProfileApi.uploadInsuranceImage(file),
+      ]);
+      let extracted = emptyFields;
+      const errors = [];
+      if (readResult.status === "fulfilled" && readResult.value?.success === true && readResult.value.data) {
+        extracted = normalizeInsuranceExtraction(readResult.value.data);
+      } else {
+        const failure = readResult.status === "rejected" ? readResult.reason : new Error(readResult.value?.message || "AI chưa đọc được ảnh thẻ BHYT.");
+        errors.push(requestError(failure, "Không đọc được thông tin từ ảnh."));
       }
+      const upload = uploadResult.status === "fulfilled" ? uploadResult.value : null;
+      const url = upload?.success === true ? upload.data?.secureUrl || upload.data?.url : "";
+      if (!url) {
+        errors.push(uploadResult.status === "rejected" ? requestError(uploadResult.reason, "Chưa lưu được ảnh gốc.") : upload?.message || "Chưa lưu được ảnh gốc. Bạn vẫn có thể kiểm tra và lưu thông tin thẻ.");
+      }
+      setInsuranceDraft((previous) => ({ ...previous, ...extracted, cardImageUrl: url || "" }));
+      setImageResult(extracted);
+      const count = insuranceImageFields.filter(({ key }) => extracted[key]).length;
+      setImageMessage(count ? `AI đã đọc và điền ${count}/5 trường. Hãy kiểm tra thông tin trước khi lưu.` : "Chưa đọc được trường nào. Hãy chọn ảnh toàn bộ thẻ rõ chữ hoặc nhập thông tin thủ công.");
+      if (errors.length) setInsuranceError(errors.join(" "));
+    } catch (failure) {
+      setInsuranceError(requestError(failure, "Không thể xử lý ảnh. Vui lòng thử lại."));
+    } finally {
+      setReadingInsurance(false);
     }
-
-    const hasExtractedData = Object.keys(imageFields).some((key) => Boolean(extracted[key]));
-    setInsuranceDraft((previous) => ({
-      ...previous,
-      ...imageFields,
-      ...extracted,
-      ...(uploadedUrl ? { cardImageUrl: uploadedUrl } : {}),
-    }));
-
-    if (hasExtractedData) {
-      const missing = [["cardNumber", "số thẻ"], ["validFrom", "ngày hiệu lực"], ["validUntil", "ngày hết hạn"], ["initialProvider", "nơi đăng ký KCB"]]
-        .filter(([key]) => !extracted[key]).map(([, label]) => label);
-      const statusPrefix = uploadedUrl ? "Ảnh đã tải lên." : "Đã đọc thông tin từ ảnh.";
-      const readMessage = missing.length
-        ? `${statusPrefix} Chưa đọc được: ${missing.join(", ")}. Hãy bổ sung các ô còn thiếu trước khi lưu. ${ocrError}`.trim()
-        : `${statusPrefix} Đã điền thông tin từ ảnh. Hãy kiểm tra trước khi lưu thẻ BHYT.`;
-      const uploadNote = uploadError
-        ? `(Lưu ý: chưa lưu được ảnh gốc lên máy chủ — ${uploadError}; bạn vẫn có thể lưu thông tin thẻ BHYT.)`
-        : "";
-      setImageMessage([readMessage, cardWarning(), uploadNote].filter(Boolean).join(" "));
-    } else if (ocrError || uploadError) {
-      setInsuranceError(ocrError || uploadError);
-      setImageMessage(uploadedUrl ? "Ảnh đã tải lên nhưng chưa đọc được thông tin BHYT từ ảnh này." : "Chưa đọc được thông tin BHYT từ ảnh này.");
-    } else {
-      setImageMessage(uploadedUrl ? "Ảnh đã tải lên. Chưa đọc được thông tin BHYT, vui lòng nhập thủ công." : "Chưa đọc được thông tin BHYT từ ảnh này.");
-    }
-    setReadingInsurance(false);
   }
 
   function openInsuranceModal() {
+    setImageResult(null);
     setImageMessage("");
     editHolder();
     setInsuranceDraft({ ...insuranceData });
@@ -495,8 +469,19 @@ export default function StudentHealthProfile() {
         <h3>Thẻ BHYT</h3>
         <form className="record-form" onSubmit={saveInsurance}>
           {insuranceError && <div role="alert" className="feedback feedback-error">{insuranceError}</div>}
-          <label className="form-field"><span>Tải ảnh thẻ BHYT lên</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={readingInsurance || savingInsurance} onChange={readInsuranceImage} aria-describedby="insurance-image-hint" /><small id="insurance-image-hint">JPG, PNG, WebP · tối đa 10 MB. Thông tin đọc từ ảnh cần được kiểm tra trước khi lưu.</small></label>
-          {imageMessage && <p role="status" className="form-note">{imageMessage}</p>}
+          <label className="form-field"><span>Tải ảnh thẻ BHYT lên</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={readingInsurance || savingInsurance} onChange={readInsuranceImage} aria-describedby="insurance-image-hint" /><small id="insurance-image-hint">JPG, PNG, WebP · tối đa 10 MB. Chọn ảnh toàn bộ thẻ BHYT hoặc VssID rõ chữ; ảnh chỉ có QR không đủ thông tin. Kiểm tra dữ liệu AI đọc trước khi lưu.</small></label>
+          {imageMessage && <p role="status" className="form-note insurance-image-status">{readingInsurance && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}{imageMessage}</p>}
+          {imageResult && <section className="insurance-ai-result" aria-label="Kết quả đọc ảnh bằng AI">
+            <h3>Kết quả đọc ảnh bằng AI</h3>
+            <ul>{insuranceImageFields.map(({ key, label }) => <li key={key} data-read={Boolean(imageResult[key])}>
+              {imageResult[key] ? <CheckCircle2 size={17} aria-hidden="true" /> : <AlertCircle size={17} aria-hidden="true" />}
+              <div><strong>{label}</strong><span>{imageResult[key]
+                ? `${["validFrom", "validUntil"].includes(key) ? formatInsuranceDate(imageResult[key]) : imageResult[key]} · Đã tự điền`
+                : key === "validUntil" ? "Thẻ điện tử có thể không in ngày hết hạn hoặc AI chưa đọc được. Kiểm tra và bổ sung nếu cần."
+                : "Chưa đọc được giá trị hợp lệ. Hãy kiểm tra ảnh và bổ sung."}</span></div>
+            </li>)}</ul>
+            <p>Thông tin AI đọc từ ảnh chưa được lưu. Bạn có thể chỉnh sửa các ô bên dưới trước khi xác nhận.</p>
+          </section>}
           {insuranceDraft.cardImageUrl && <img src={insuranceDraft.cardImageUrl} alt="Ảnh thẻ BHYT đã chọn" style={{ maxWidth: "100%", maxHeight: 220, objectFit: "contain" }} />}
           <fieldset className="insurance-modal-grid" disabled={savingInsurance || readingInsurance}>
             <label className="form-field">
@@ -510,7 +495,7 @@ export default function StudentHealthProfile() {
                 placeholder="VD: SV4790123456789"
                 aria-describedby="bhyt-card-hint"
               />
-              <small id="bhyt-card-hint">10 chữ số, 12 chữ số (CCCD) hoặc 15 ký tự (2 chữ cái đầu + 13 chữ số).</small>
+              <small id="bhyt-card-hint">10 chữ số hoặc 15 ký tự (2 chữ cái đầu + 13 chữ số). Không nhập số CCCD.</small>
             </label>
             <label className="form-field">
               <span>Nơi cấp, đổi thẻ BHYT</span>
@@ -554,7 +539,7 @@ export default function StudentHealthProfile() {
           <p className="form-note">Trạng thái hiệu lực của thẻ BHYT sẽ tự động tính theo ngày có hiệu lực và ngày hết hạn.</p>
           <div className="dialog-actions">
             <button type="button" className="button secondary" disabled={savingInsurance || readingInsurance} onClick={closeInsuranceModal}>Hủy</button>
-            <button type="submit" disabled={savingInsurance || readingInsurance} className="button primary">{savingInsurance ? "Đang lưu…" : "Lưu thẻ BHYT"}</button>
+            <button type="submit" disabled={savingInsurance || readingInsurance} className="button primary">{savingInsurance && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}{savingInsurance ? "Đang lưu…" : "Lưu thẻ BHYT"}</button>
           </div>
         </form>
       </Modal>

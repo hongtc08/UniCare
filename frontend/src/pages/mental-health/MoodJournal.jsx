@@ -1,11 +1,14 @@
 import { useCallback, useRef, useState } from "react";
-import { Annoyed, Frown, Laugh, Meh, NotebookPen, Smile } from "lucide-react";
+import { Annoyed, Frown, Laugh, Loader2, Meh, NotebookPen, Smile } from "lucide-react";
+import MoodPressureChart from "../../components/mental-health/MoodPressureChart";
+import { pressureAspects, pressureScore, pressureTone, pressureValues } from "../../utils/moodPressures";
 import { mentalHealthApi } from "../../api/mentalHealthApi";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { appointmentError, formatDay, todayInVietnam } from "../../utils/appointments";
 import GlassDatePicker from "../../components/common/GlassDatePicker";
 import GlassSelect from "../../components/common/GlassSelect";
 import LoadError from "./LoadError";
+import "./MoodJournal.css";
 
 const moods = [
   { label: "Rất tệ", Icon: Frown },
@@ -56,6 +59,10 @@ function MoodHistoryEntry({ log, active, onEdit }) {
       {tags.length > 0 && <div className="mental-history-tags" aria-label="Thẻ cảm xúc">
         {tags.map((tag) => <span key={tag}>{tag}</span>)}
       </div>}
+      <div className="mental-pressure-chips" aria-label="Điểm các khía cạnh cuộc sống">
+        {pressureAspects.filter(({ key }) => pressureScore(log[key]) != null).map(({ key, label }) =>
+          <span key={key} data-tone={pressureTone(log[key])}>{label}: {log[key]}/5</span>)}
+      </div>
     </div>
     <button className="button secondary" type="button" disabled={active} onClick={onEdit}>
       {active ? "Đang sửa..." : "Sửa"}
@@ -66,6 +73,7 @@ function MoodHistoryEntry({ log, active, onEdit }) {
 function MoodForm({ log, onSaved, onCancel }) {
   const [moodLevel, setMoodLevel] = useState(log?.moodLevel ?? null);
   const [notes, setNotes] = useState(log?.notes ?? "");
+  const [pressures, setPressures] = useState(() => pressureValues(log));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -81,7 +89,7 @@ function MoodForm({ log, onSaved, onCancel }) {
     setBusy(true);
     setError("");
     try {
-      await mentalHealthApi.saveMood({ id: log?.id, moodLevel, notes });
+      await mentalHealthApi.saveMood({ id: log?.id, moodLevel, notes, ...pressures });
       onSaved(log != null);
     } catch (cause) {
       setError(appointmentError(cause, "Chưa lưu được nhật ký tâm trạng."));
@@ -102,6 +110,18 @@ function MoodForm({ log, onSaved, onCancel }) {
           <span>{label}</span>
         </label>)}
       </div>
+    </fieldset>
+    <fieldset disabled={busy} className="mental-pressure-form" aria-describedby="pressure-scale-hint">
+      <legend>Tự đánh giá các khía cạnh cuộc sống</legend>
+      <p id="pressure-scale-hint" className="mental-muted">Tùy chọn · 1: rất ít áp lực, 5: rất nhiều áp lực. Bấm lại mức đã chọn để bỏ đánh giá.</p>
+      {pressureAspects.map(({ key, label }) => <div className="mental-pressure-aspect" key={key}>
+        <span id={`pressure-${key}`}>{label}</span>
+        <div role="group" aria-labelledby={`pressure-${key}`}>
+          {[1, 2, 3, 4, 5].map((score) => <button key={score} type="button" aria-pressed={pressures[key] === score}
+            aria-label={`${label}: ${score}/5`} data-tone={pressureTone(score)}
+            onClick={() => setPressures((current) => ({ ...current, [key]: current[key] === score ? null : score }))}>{score}</button>)}
+        </div>
+      </div>)}
     </fieldset>
     <div className="mental-tags" role="group" aria-label="Gợi ý nhanh cho ghi chú">
       <span>Gợi ý nhanh</span>
@@ -126,7 +146,7 @@ function MoodForm({ log, onSaved, onCancel }) {
     {error && <p className="mental-warning" role="alert">{error}</p>}
     <div className="mental-actions">
       {onCancel && <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Hủy chỉnh sửa</button>}
-      <button type="submit" className="button primary" disabled={busy}>{busy ? "Đang lưu…" : log ? "Cập nhật nhật ký" : "Lưu nhật ký"}</button>
+      <button type="submit" className="button primary" disabled={busy}>{busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}{busy ? "Đang lưu…" : log ? "Cập nhật nhật ký" : "Lưu nhật ký"}</button>
     </div>
   </form>;
 }
@@ -172,7 +192,7 @@ export default function MoodJournal() {
           onClick={() => changeRange(setDate, today)}>Về hôm nay để ghi nhật ký</button>
       </div>}
       {error && <LoadError error={error} reload={reload} />}
-      {loading && <p role="status">Đang tải nhật ký…</p>}
+      {loading && <p role="status"><Loader2 size={16} className="animate-spin inline" aria-hidden="true" /> Đang tải nhật ký…</p>}
     </section>
     <section className="mental-panel" aria-labelledby="mood-list-title">
       <h2 id="mood-list-title">Lịch sử tâm trạng</h2>
@@ -184,6 +204,7 @@ export default function MoodJournal() {
         </label>
         <ReferenceDate key={date} date={date} max={today} onChange={(next) => changeRange(setDate, next)} />
       </div>
+      <MoodPressureChart logs={logs} period={period} fromDate={data.fromDate} toDate={data.toDate} loading={loading} error={error} onRetry={reload} />
       {!loading && !error && <>
         <p className="mental-muted">{formatDay(data.fromDate)} – {formatDay(data.toDate)}</p>
         {logs.length === 0 ? <div className="mental-journal-empty">

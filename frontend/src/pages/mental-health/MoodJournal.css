@@ -1,0 +1,15 @@
+.mental-pressure-form { margin:22px 0 16px; padding:0; border:0; min-width:0; }
+.mental-pressure-form legend { font-weight:650; font-size:16px; margin-bottom:8px; }
+.mental-pressure-aspect { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 12px; padding:8px 0; font-size:14px; }
+.mental-pressure-aspect>div { display:flex; gap:6px; }
+.mental-pressure-aspect button { min-width:36px; min-height:36px; border:1px solid #d8e0ea; border-radius:8px; background:#fff; color:#475569; font-weight:600; }
+.mental-pressure-aspect button[aria-pressed="true"][data-tone="emerald"],.mental-pressure-chips [data-tone="emerald"] { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
+.mental-pressure-aspect button[aria-pressed="true"][data-tone="amber"],.mental-pressure-chips [data-tone="amber"] { background:#fffbeb; color:#92400e; border-color:#fde68a; }
+.mental-pressure-aspect button[aria-pressed="true"][data-tone="rose"],.mental-pressure-chips [data-tone="rose"] { background:#fff1f2; color:#be123c; border-color:#fecdd3; }
+.mental-pressure-aspect button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.mental-pressure-aspect button:disabled { opacity:.6; cursor:default; }
+.mental-pressure-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+.mental-pressure-chips:empty { display:none; }
+.mental-pressure-chips span { font-size:12px; padding:3px 8px; border:1px solid; border-radius:999px; }
+.mental-journal .mood-pressure-chart { margin:18px 0 24px; }
+@media(max-width:520px) { .mental-pressure-aspect { align-items:flex-start; flex-direction:column; } .mental-pressure-aspect>div { width:100%; } .mental-pressure-aspect button { flex:1; min-height:40px; } }

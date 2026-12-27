@@ -1,0 +1,26 @@
+.mood-pressure-chart { min-width:0; color:#17233a; }
+.mood-chart-heading { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
+.mood-chart-heading h3 { margin:0 0 5px; font-size:17px; font-weight:650; }
+.mood-chart-heading p,.mood-chart-range { color:#475569; font-size:13px; margin:0 0 14px; }
+.mood-chart-tabs { display:flex; flex-wrap:wrap; gap:4px; }
+.mood-chart-tabs button { padding:7px 10px; min-height:36px; border-radius:8px; color:#475569; font-size:13px; }
+.mood-chart-tabs button[aria-pressed="true"] { background:#eff4ff; color:#1d4ed8; font-weight:600; }
+.mood-chart-bars { display:grid; gap:16px; margin:18px 0; }
+.mood-chart-row { display:grid; grid-template-columns:minmax(130px,1fr) minmax(80px,1.4fr) 100px; align-items:center; gap:12px; font-size:14px; }
+.mood-chart-row small { display:block; color:#64748b; font-size:12px; }
+.mood-chart-row svg { width:100%; height:18px; }
+.mood-chart-row strong { text-align:right; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+.mood-chart-empty { padding:16px; background:#f8fafc; border-radius:12px; color:#475569; }
+.mood-chart-trends { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.mood-chart-trend { min-width:0; padding:12px; background:#f8fafc; border-radius:12px; }
+.mood-chart-trend h4 { margin:0 0 6px; font-size:13px; font-weight:600; }
+.mood-chart-trend svg { display:block; width:100%; }
+.mood-trend-dates { display:flex; justify-content:space-between; font-size:12px; color:#64748b; }
+.mood-trend-data { grid-column:1/-1; font-size:13px; }
+.mood-trend-data summary { cursor:pointer; color:#1d4ed8; }
+.mood-trend-table { overflow-x:auto; margin-top:12px; }
+.mood-trend-table table { width:100%; border-collapse:collapse; }
+.mood-trend-table :is(th,td) { padding:8px; border-bottom:1px solid #e2e8f0; text-align:right; }
+.mood-trend-table th:first-child { text-align:left; white-space:nowrap; }
+.mood-pressure-chart button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+@media(max-width:520px) { .mood-chart-row { grid-template-columns:minmax(0,1fr) 100px; gap:5px 12px; } .mood-chart-row svg { grid-column:1; grid-row:auto; } .mood-chart-row strong { grid-column:2; grid-row:auto; } .mood-chart-row>span { grid-column:1/-1; } .mood-chart-trends { grid-template-columns:1fr; } }

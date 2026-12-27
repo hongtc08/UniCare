@@ -31,7 +31,7 @@ test("DASS results, AI retries and mood notes use the Sprint 7 contract", async 
     ["POST", "/mental-health/dass21", { answers }],
     ["GET", "/mental-health/dass21/12", { signal }],
     ["POST", "/mental-health/dass21/12/reanalyze"],
-    ["PUT", "/mental-health/mood-logs/7", { moodLevel: 4, notes: "Hôm nay tốt hơn" }],
+    ["PUT", "/mental-health/mood-logs/7", { moodLevel: 4, notes: "Hôm nay tốt hơn", studyPressure: null, financialPressure: null, familyPressure: null, socialPressure: null, healthSleepPressure: null, futurePressure: null }],
   ]);
 });
 
@@ -43,4 +43,19 @@ test("handbook sends topic and keyword and displays published articles", async (
   assert.deepEqual(await api.list({ keyword: "giấc ngủ", topic: "SLEEP_HYGIENE" }, signal), [published]);
   assert.deepEqual(calls[0], ["GET", "/handbooks", { params: { keyword: "giấc ngủ", topic: "SLEEP_HYGIENE" }, signal }]);
   await assert.rejects(api.detail(2, signal), /Chưa tải được/);
+});
+
+
+test("mood API creates/edits all six aspect scores and can explicitly clear a previous score", async () => {
+  const { api, calls } = await load("mentalHealthApi", () => ({ id: 12 }));
+  const scores = { studyPressure: 1, financialPressure: 2, familyPressure: 3, socialPressure: 4, healthSleepPressure: 5, futurePressure: null };
+  await api.saveMood({ moodLevel: 3, notes: " mẫu ", ...scores });
+  await api.saveMood({ id: 12, moodLevel: 4, notes: "", ...scores, studyPressure: null });
+  assert.deepEqual(calls[0], ["POST", "/mental-health/mood-logs", { moodLevel: 3, notes: "mẫu", ...scores }]);
+  assert.equal(calls[1][0], "PUT");
+  assert.equal(calls[1][2].studyPressure, null);
+  for (const score of [0, 6, 1.5, "3", NaN]) {
+    await assert.rejects(api.saveMood({ moodLevel: 4, studyPressure: score }), /số nguyên/);
+  }
+  assert.equal(calls.length, 2, "invalid scores never reach the server");
 });

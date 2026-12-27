@@ -117,3 +117,8 @@
 
 .booking-stage-0 .booking-summary { grid-column:auto; }
 @media(min-width:1201px) { .booking-stage-1 .booking-summary { grid-column:auto; } }
+.appointment-row-actions .student-result-pending { max-width:250px; }
+.appointment-result-status { display:flex; align-items:center; gap:8px; font-size:13px; color:#475569; }
+.appointment-result-error { max-width:250px; font-size:13px; }
+.appointment-result-error p { color:#be123c; margin-bottom:8px; }
+@media(max-width:800px) { .appointment-row-actions { flex-wrap:wrap; } .appointment-row-actions .student-result-pending { max-width:100%; } }
