@@ -42,6 +42,11 @@ public class MedicalCheckupDetailResponse {
     private OffsetDateTime createdAt;
     private OffsetDateTime completedAt;
 
+    // Thời hạn chỉnh sửa phiếu khám theo ca tư vấn
+    private OffsetDateTime editDeadline;
+    private Boolean editLockedByTime;
+    private Integer editGraceMinutes;
+
     // Sinh viên
     private Long studentId;
     private String studentCode;
@@ -119,5 +124,30 @@ public class MedicalCheckupDetailResponse {
                 .shiftType(shift != null ? shift.getShiftType() : null)
                 .transferRecord(TransferRecordResponse.fromEntity(entity.getTransferRecord()))
                 .build();
+    }
+
+    /**
+     * Tạo phản hồi cho Sinh viên: khi chưa được Phòng CTSV xác nhận (ctsvVerified == false),
+     * ẩn toàn bộ nội dung chuyên môn và chỉ giữ lại metadata cơ bản.
+     */
+    public static MedicalCheckupDetailResponse fromEntityForStudent(MedicalCheckup entity) {
+        if (entity == null) {
+            return null;
+        }
+        if (entity.isCtsvVerified()) {
+            return fromEntity(entity);
+        }
+
+        MedicalCheckupDetailResponse response = fromEntity(entity);
+        response.setSymptoms(null);
+        response.setDiagnosisNotes(null);
+        response.setTreatmentSuggestions(null);
+        response.setPriorityLevel(null);
+        response.setSchoolSupportSuggestion(null);
+        response.setTransferRecord(null);
+        response.setCtsvNote(null);
+        response.setCtsvVerified(false);
+        response.setCtsvVerifiedAt(null);
+        return response;
     }
 }
