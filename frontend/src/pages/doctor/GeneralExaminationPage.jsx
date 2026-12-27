@@ -14,6 +14,7 @@ import {
   Building2,
   Sparkles,
   FileEdit,
+  BarChart3,
 } from "lucide-react";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
 import { medicalRecordApi, CHECKUP_TYPES } from "../../api/medicalRecordApi";
@@ -27,6 +28,7 @@ import TransferReferralPrintModal from "../../components/checkup/TransferReferra
 import DassHistoryChart from "../../components/checkup/DassHistoryChart";
 import StudentMoodLogHistory from "../../components/checkup/StudentMoodLogHistory";
 import ExpertPreSessionBriefCard from "../../components/mental-health/ExpertPreSessionBriefCard";
+import MoodPressureChart from "../../components/mental-health/MoodPressureChart";
 import { validateCheckupForm } from "../../utils/checkupValidation";
 import {
   getCheckupEditLockState,
@@ -69,6 +71,7 @@ export default function GeneralExaminationPage() {
 
   // State lịch sử DASS-21 & Nhật ký tâm trạng
   const [moodPeriod, setMoodPeriod] = useState("MONTH");
+  const [pressureView, setPressureView] = useState("average");
 
   // Form state tư vấn tâm lý (Khớp với Create/UpdateMedicalCheckupRequest DTO)
   const [formData, setFormData] = useState({
@@ -642,6 +645,96 @@ export default function GeneralExaminationPage() {
                       error={mentalHealthError}
                       onRetry={handleRetryMentalHealth}
                     />
+                    {formData.checkupType === CHECKUP_TYPES.PSYCHOLOGICAL && (
+                      <div className="bg-surface rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
+                        <div className="px-5 py-4 bg-amber-50/70 border-b border-amber-100 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-white border border-amber-200/80 text-amber-600 shadow-xs flex items-center justify-center shrink-0">
+                              <BarChart3 className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-base font-semibold text-amber-950">
+                                Nguồn gốc căng thẳng
+                              </h3>
+                              <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                                {moodHistory.data?.fromDate && moodHistory.data?.toDate
+                                  ? `${String(moodHistory.data.fromDate).slice(0, 10).split("-").reverse().join("/")} – ${String(moodHistory.data.toDate).slice(0, 10).split("-").reverse().join("/")} · `
+                                  : ""}
+                                Thang 1 (rất ít) – 5 (rất nhiều)
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <div
+                              className="inline-flex items-center p-1 rounded-xl bg-white/90 border border-amber-200/80 gap-0.5"
+                              role="group"
+                              aria-label="Chọn khoảng thời gian biểu đồ áp lực"
+                            >
+                              {[
+                                { value: "WEEK", label: "7 ngày" },
+                                { value: "MONTH", label: "30 ngày" },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  aria-pressed={moodPeriod === opt.value}
+                                  onClick={() => setMoodPeriod(opt.value)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                    moodPeriod === opt.value
+                                      ? "bg-brand-600 text-white shadow-xs"
+                                      : "text-slate-600 hover:text-slate-900"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            <div
+                              className="inline-flex items-center p-1 rounded-xl bg-white/90 border border-amber-200/80 gap-0.5"
+                              role="group"
+                              aria-label="Chế độ xem biểu đồ áp lực"
+                            >
+                              {[
+                                { value: "average", label: "Trung bình" },
+                                { value: "trend", label: "Xu hướng" },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  aria-pressed={pressureView === opt.value}
+                                  onClick={() => setPressureView(opt.value)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                    pressureView === opt.value
+                                      ? "bg-brand-600 text-white shadow-xs"
+                                      : "text-slate-600 hover:text-slate-900"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="p-5">
+                          <MoodPressureChart
+                            hideHeader
+                            columns={2}
+                            view={pressureView}
+                            onViewChange={setPressureView}
+                            logs={Array.isArray(moodHistory.data?.logs) ? moodHistory.data.logs : []}
+                            period={moodPeriod === "WEEK" ? "WEEK" : "MONTH"}
+                            fromDate={moodHistory.data?.fromDate}
+                            toDate={moodHistory.data?.toDate}
+                            loading={moodHistory.loading}
+                            error={moodHistory.error || ""}
+                            onRetry={moodHistory.reload}
+                          />
+                        </div>
+                      </div>
+                    )}
                     <StudentMoodLogHistory
                       moodHistory={moodHistory.data || null}
                       loading={moodHistory.loading}

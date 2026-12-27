@@ -204,9 +204,10 @@ export default function MoodJournal() {
         </label>
         <ReferenceDate key={date} date={date} max={today} onChange={(next) => changeRange(setDate, next)} />
       </div>
-      <MoodPressureChart logs={logs} period={period} fromDate={data.fromDate} toDate={data.toDate} loading={loading} error={error} onRetry={reload} />
+      <div className="border-t border-slate-100 pt-5 my-5">
+        <MoodPressureChart logs={logs} period={period} fromDate={data.fromDate} toDate={data.toDate} loading={loading} error={error} onRetry={reload} />
+      </div>
       {!loading && !error && <>
-        <p className="mental-muted">{formatDay(data.fromDate)} – {formatDay(data.toDate)}</p>
         {logs.length === 0 ? <div className="mental-journal-empty">
           <NotebookPen size={28} aria-hidden="true" />
           <p><strong>Chưa có nhật ký trong khoảng thời gian này</strong></p>
