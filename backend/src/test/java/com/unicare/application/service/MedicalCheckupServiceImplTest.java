@@ -30,9 +30,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -69,7 +72,10 @@ class MedicalCheckupServiceImplTest {
     @Mock
     private NotificationDispatchService notificationDispatchService;
 
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private MedicalCheckupServiceImpl medicalCheckupService;
+    private LocalDate shiftDate;
 
     private User studentUser;
     private User otherStudentUser;
@@ -99,6 +105,13 @@ class MedicalCheckupServiceImplTest {
                 healthInsuranceRepository,
                 notificationDispatchService
         );
+        shiftDate = LocalDate.now(VIETNAM_ZONE);
+        Clock fixedClock = Clock.fixed(
+                ZonedDateTime.of(shiftDate, LocalTime.of(14, 20), VIETNAM_ZONE).toInstant(),
+                VIETNAM_ZONE
+        );
+        medicalCheckupService.setClock(fixedClock);
+        medicalCheckupService.setEditGraceMinutes(15);
 
         Faculty faculty = Faculty.builder()
                 .id(1)
@@ -184,7 +197,7 @@ class MedicalCheckupServiceImplTest {
 
         psychologicalShift = Shift.builder()
                 .id(51L)
-                .shiftDate(LocalDate.now())
+                .shiftDate(shiftDate)
                 .startTime(LocalTime.of(14, 0))
                 .endTime(LocalTime.of(14, 30))
                 .shiftType(ServiceType.TU_VAN_TAM_LY)
@@ -889,5 +902,192 @@ class MedicalCheckupServiceImplTest {
         medicalCheckupService.createTransferRecord(77L, transferReq, "cg001");
         verify(notificationDispatchService, times(3)).notifyCounselingCompleted(any(MedicalCheckup.class));
         verify(notificationDispatchService, times(1)).notifyCounselingCompleted(transferDraft);
+    }
+
+    @Test
+    @DisplayName("BE1-1: Sinh viên xem phiếu chưa được CTSV xác nhận sẽ bị ẩn toàn bộ nội dung chuyên môn và chặn xuất phiếu chuyển viện")
+    void studentViewsUnverifiedCheckup_MasksClinicalFieldsAndBlocksTransferPrint() {
+        TransferRecord transfer = TransferRecord.builder()
+                .id(80L)
+                .recordCode("CV2612270080")
+                .targetHospital("Bệnh viện Tâm thần TP.HCM")
+                .transferReason("Cần đánh giá chuyên sâu")
+                .currentCondition("Lo âu mức nặng")
+                .transferredAt(OffsetDateTime.now(VIETNAM_ZONE).minusMinutes(10))
+                .build();
+
+        MedicalCheckup unverifiedCompleted = MedicalCheckup.builder()
+                .id(30L)
+                .checkupCode("PK2612270030")
+                .student(student)
+                .staff(counselorStaff)
+                .appointment(confirmedAppointment)
+                .checkupType("PSYCHOLOGICAL")
+                .symptoms("Mất ngủ, căng thẳng kéo dài")
+                .diagnosisNotes("Cần theo dõi lo âu mức vừa")
+                .treatmentSuggestions("Thực hành thở 4-7-8")
+                .priorityLevel("HIGH")
+                .schoolSupportSuggestion("Hỗ trợ gia hạn nộp đồ án")
+                .ctsvVerifiedAt(null)
+                .ctsvNote("Ghi chú nội bộ chưa duyệt")
+                .status("COMPLETED")
+                .createdAt(OffsetDateTime.now(VIETNAM_ZONE).minusHours(1))
+                .completedAt(OffsetDateTime.now(VIETNAM_ZONE).minusMinutes(30))
+                .transferRecord(transfer)
+                .build();
+
+        when(userRepository.findByUsername("sv001")).thenReturn(Optional.of(studentUser));
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+        when(medicalCheckupRepository.findCompletedTimelineByStudentIdWithDetails(10L))
+                .thenReturn(List.of(unverifiedCompleted));
+        when(medicalCheckupRepository.findByIdWithDetails(30L)).thenReturn(Optional.of(unverifiedCompleted));
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(100L)).thenReturn(Optional.of(unverifiedCompleted));
+
+        // 1. Sinh viên xem lịch sử tư vấn -> ẩn toàn bộ nội dung chuyên môn, giữ metadata
+        List<MedicalCheckupDetailResponse> history = medicalCheckupService.getStudentMedicalHistory("sv001", null);
+        assertThat(history).hasSize(1);
+        MedicalCheckupDetailResponse maskedHistory = history.get(0);
+        assertThat(maskedHistory.getId()).isEqualTo(30L);
+        assertThat(maskedHistory.getCheckupCode()).isEqualTo("PK2612270030");
+        assertThat(maskedHistory.getCheckupType()).isEqualTo("PSYCHOLOGICAL");
+        assertThat(maskedHistory.getStatus()).isEqualTo("COMPLETED");
+        assertThat(maskedHistory.getDoctorName()).isEqualTo("ThS. Nguyễn Văn A");
+        assertThat(maskedHistory.getAppointmentId()).isEqualTo(100L);
+        assertThat(maskedHistory.getCtsvVerified()).isFalse();
+        assertThat(maskedHistory.getCtsvVerifiedAt()).isNull();
+        assertThat(maskedHistory.getCtsvNote()).isNull();
+        assertThat(maskedHistory.getSymptoms()).isNull();
+        assertThat(maskedHistory.getDiagnosisNotes()).isNull();
+        assertThat(maskedHistory.getTreatmentSuggestions()).isNull();
+        assertThat(maskedHistory.getPriorityLevel()).isNull();
+        assertThat(maskedHistory.getSchoolSupportSuggestion()).isNull();
+        assertThat(maskedHistory.getTransferRecord()).isNull();
+
+        // 2. Sinh viên xem chi tiết & theo appointment -> cũng bị ẩn
+        MedicalCheckupDetailResponse maskedDetail = medicalCheckupService.getCheckupDetail(30L, "sv001");
+        assertThat(maskedDetail.getCtsvVerified()).isFalse();
+        assertThat(maskedDetail.getSymptoms()).isNull();
+        assertThat(maskedDetail.getDiagnosisNotes()).isNull();
+        assertThat(maskedDetail.getTransferRecord()).isNull();
+
+        MedicalCheckupDetailResponse maskedByAppt = medicalCheckupService.getCheckupByAppointment(100L, "sv001");
+        assertThat(maskedByAppt.getCtsvVerified()).isFalse();
+        assertThat(maskedByAppt.getSymptoms()).isNull();
+        assertThat(maskedByAppt.getSchoolSupportSuggestion()).isNull();
+        assertThat(maskedByAppt.getTransferRecord()).isNull();
+
+        // 3. Sinh viên xuất phiếu chuyển viện chưa được CTSV duyệt -> 403
+        assertThatThrownBy(() -> medicalCheckupService.getTransferReferralPaper(30L, "sv001"))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("CTSV");
+
+        // 4. Chuyên gia tâm lý & Ban quản lý vẫn xem được đầy đủ
+        MedicalCheckupDetailResponse doctorView = medicalCheckupService.getCheckupDetail(30L, "cg001");
+        assertThat(doctorView.getSymptoms()).isEqualTo("Mất ngủ, căng thẳng kéo dài");
+        assertThat(doctorView.getDiagnosisNotes()).isEqualTo("Cần theo dõi lo âu mức vừa");
+        assertThat(doctorView.getSchoolSupportSuggestion()).isEqualTo("Hỗ trợ gia hạn nộp đồ án");
+        assertThat(doctorView.getTransferRecord()).isNotNull();
+
+        MedicalCheckupDetailResponse adminView = medicalCheckupService.getCheckupDetail(30L, "admin");
+        assertThat(adminView.getSymptoms()).isEqualTo("Mất ngủ, căng thẳng kéo dài");
+        assertThat(adminView.getSchoolSupportSuggestion()).isEqualTo("Hỗ trợ gia hạn nộp đồ án");
+        assertThat(adminView.getTransferRecord()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("BE1-2: Kiểm tra ranh giới khóa sửa theo endTime + 15 phút (14:45 cho phép, 14:46 chặn) trên cả 4 thao tác ghi")
+    void shiftEditDeadline_Default15MinutesGraceBoundary() {
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+        when(appointmentRepository.findByIdWithDetails(100L)).thenReturn(Optional.of(confirmedAppointment));
+        when(medicalCheckupRepository.findByAppointmentIdWithDetails(100L)).thenReturn(Optional.empty());
+        when(medicalCheckupRepository.existsByCheckupCode(anyString())).thenReturn(false);
+        when(medicalCheckupRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(draftCheckup));
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transferRecordRepository.existsByMedicalCheckupId(1L)).thenReturn(false);
+
+        OffsetDateTime expectedDeadline = ZonedDateTime.of(shiftDate, LocalTime.of(14, 45), VIETNAM_ZONE).toOffsetDateTime();
+
+        // Tại đúng mốc 14:45 -> vẫn cho phép và editLockedByTime = false
+        medicalCheckupService.setClock(Clock.fixed(expectedDeadline.toInstant(), VIETNAM_ZONE));
+
+        MedicalCheckupDetailResponse createdAtBoundary = medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(100L).symptoms("Lo âu").status("DRAFT").build(),
+                "cg001");
+        assertThat(createdAtBoundary.getEditGraceMinutes()).isEqualTo(15);
+        assertThat(createdAtBoundary.getEditDeadline()).isEqualTo(expectedDeadline);
+        assertThat(createdAtBoundary.getEditLockedByTime()).isFalse();
+
+        UpdateMedicalCheckupRequest updateReq = UpdateMedicalCheckupRequest.builder()
+                .symptoms("Lo âu")
+                .diagnosisNotes("Tóm tắt")
+                .treatmentSuggestions("Hít thở sâu")
+                .priorityLevel("LOW")
+                .status("DRAFT")
+                .build();
+        MedicalCheckupDetailResponse updatedAtBoundary = medicalCheckupService.updateCheckup(1L, updateReq, "cg001");
+        assertThat(updatedAtBoundary.getEditLockedByTime()).isFalse();
+
+        // Sau mốc 1 phút (14:46) -> chặn toàn bộ create / update / complete / createTransferRecord
+        OffsetDateTime afterDeadline = ZonedDateTime.of(shiftDate, LocalTime.of(14, 46), VIETNAM_ZONE).toOffsetDateTime();
+        medicalCheckupService.setClock(Clock.fixed(afterDeadline.toInstant(), VIETNAM_ZONE));
+
+        assertThatThrownBy(() -> medicalCheckupService.createCheckup(
+                CreateMedicalCheckupRequest.builder().appointmentId(100L).symptoms("Lo âu").build(), "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đã quá thời hạn")
+                .hasMessageContaining("14:45");
+
+        assertThatThrownBy(() -> medicalCheckupService.updateCheckup(1L, updateReq, "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đã quá thời hạn")
+                .hasMessageContaining("14:45");
+
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đã quá thời hạn")
+                .hasMessageContaining("14:45");
+
+        CreateTransferRecordRequest transferReq = new CreateTransferRecordRequest(
+                "Bệnh viện Tâm thần TP.HCM", "Cần đánh giá", "Lo âu nặng", null);
+        assertThatThrownBy(() -> medicalCheckupService.createTransferRecord(1L, transferReq, "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đã quá thời hạn")
+                .hasMessageContaining("14:45");
+
+        // Kiểm tra response khi đọc sau giờ khóa -> editLockedByTime = true
+        MedicalCheckupDetailResponse lockedView = medicalCheckupService.getCheckupDetail(1L, "cg001");
+        assertThat(lockedView.getEditGraceMinutes()).isEqualTo(15);
+        assertThat(lockedView.getEditDeadline()).isEqualTo(expectedDeadline);
+        assertThat(lockedView.getEditLockedByTime()).isTrue();
+    }
+
+    @Test
+    @DisplayName("BE1-2: Với graceMinutes = 0, khóa cứng đúng giờ kết thúc ca (14:30 cho phép, 14:31 chặn)")
+    void shiftEditDeadline_ZeroGraceMinutes() {
+        medicalCheckupService.setEditGraceMinutes(0);
+        when(userRepository.findByUsername("cg001")).thenReturn(Optional.of(counselorUser));
+        when(medicalCheckupRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(draftCheckup));
+        when(medicalCheckupRepository.save(any(MedicalCheckup.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OffsetDateTime exactEnd = ZonedDateTime.of(shiftDate, LocalTime.of(14, 30), VIETNAM_ZONE).toOffsetDateTime();
+        medicalCheckupService.setClock(Clock.fixed(exactEnd.toInstant(), VIETNAM_ZONE));
+
+        draftCheckup.setPriorityLevel("MEDIUM");
+        MedicalCheckupDetailResponse doneAtEnd = medicalCheckupService.completeCheckup(1L, "cg001");
+        assertThat(doneAtEnd.getStatus()).isEqualTo("COMPLETED");
+        assertThat(doneAtEnd.getEditGraceMinutes()).isEqualTo(0);
+        assertThat(doneAtEnd.getEditDeadline()).isEqualTo(exactEnd);
+        assertThat(doneAtEnd.getEditLockedByTime()).isFalse();
+
+        // Reset draft & thử lúc 14:31 -> chặn
+        draftCheckup.setStatus("DRAFT");
+        OffsetDateTime oneMinAfterEnd = ZonedDateTime.of(shiftDate, LocalTime.of(14, 31), VIETNAM_ZONE).toOffsetDateTime();
+        medicalCheckupService.setClock(Clock.fixed(oneMinAfterEnd.toInstant(), VIETNAM_ZONE));
+
+        assertThatThrownBy(() -> medicalCheckupService.completeCheckup(1L, "cg001"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đã quá thời hạn")
+                .hasMessageContaining("14:30");
     }
 }

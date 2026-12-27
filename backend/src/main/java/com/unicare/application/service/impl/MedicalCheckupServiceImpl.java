@@ -27,14 +27,18 @@ import com.unicare.domain.repository.MedicalStaffRepository;
 import com.unicare.domain.repository.TransferRecordRepository;
 import com.unicare.domain.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.Comparator;
@@ -57,6 +61,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter CODE_DATE_FORMAT = DateTimeFormatter.ofPattern("yyMMdd");
+    private static final DateTimeFormatter DEADLINE_FORMAT = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Comparator<MedicalCheckup> TIMELINE_COMPARATOR = Comparator
             .comparing(
@@ -73,6 +78,19 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
     private final HealthRecordRepository healthRecordRepository;
     private final HealthInsuranceRepository healthInsuranceRepository;
     private final NotificationDispatchService notificationDispatchService;
+
+    @Value("${app.checkup.edit-grace-minutes:15}")
+    private int editGraceMinutes = 15;
+
+    private Clock clock = Clock.system(VIETNAM_ZONE);
+
+    public void setEditGraceMinutes(int editGraceMinutes) {
+        this.editGraceMinutes = editGraceMinutes;
+    }
+
+    public void setClock(Clock clock) {
+        this.clock = clock != null ? clock : Clock.system(VIETNAM_ZONE);
+    }
 
     public MedicalCheckupServiceImpl(
             MedicalCheckupRepository medicalCheckupRepository,
@@ -167,6 +185,8 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
                             + appointment.getStatus());
         }
 
+        validateShiftEditDeadline(appointment, "lập phiếu tư vấn");
+
         Student student = appointment.getStudent();
         if (student == null) {
             throw new BadRequestException("Lịch hẹn không có thông tin sinh viên hợp lệ");
@@ -214,7 +234,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
         notifyIfCompleted(savedCheckup);
-        return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
+        return buildResponse(savedCheckup, false);
     }
 
     @Override
@@ -234,6 +254,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
         validateAssignedCounselor(checkup, currentUser, "cập nhật phiếu tư vấn tâm lý này");
         validateCheckupEditable(checkup, "chỉnh sửa");
+        validateShiftEditDeadline(checkup.getAppointment(), "cập nhật phiếu tư vấn");
 
         validatePsychologicalCheckupType(request.getCheckupType());
         checkup.setCheckupType(CHECKUP_TYPE_PSYCHOLOGICAL);
@@ -252,7 +273,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
         notifyIfCompleted(savedCheckup);
-        return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
+        return buildResponse(savedCheckup, false);
     }
 
     @Override
@@ -267,12 +288,13 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
         validateAssignedCounselor(checkup, currentUser, "hoàn tất phiếu tư vấn tâm lý này");
         validateCheckupEditable(checkup, "hoàn tất lại hoặc chỉnh sửa");
+        validateShiftEditDeadline(checkup.getAppointment(), "hoàn tất phiếu tư vấn");
 
         applyCompletion(checkup);
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
         notifyIfCompleted(savedCheckup);
-        return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
+        return buildResponse(savedCheckup, false);
     }
 
     private void notifyIfCompleted(MedicalCheckup savedCheckup) {
@@ -313,9 +335,10 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
                 throw new AccessDeniedException(
                         "Sinh viên chỉ được phép xem thông tin phiếu tư vấn tâm lý của chính mình");
             }
+            return buildResponse(checkup, true);
         }
 
-        return MedicalCheckupDetailResponse.fromEntity(checkup);
+        return buildResponse(checkup, false);
     }
 
     @Override
@@ -332,9 +355,10 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
                 throw new AccessDeniedException(
                         "Sinh viên chỉ được phép xem thông tin phiếu tư vấn tâm lý của chính mình");
             }
+            return buildResponse(checkup, true);
         }
 
-        return MedicalCheckupDetailResponse.fromEntity(checkup);
+        return buildResponse(checkup, false);
     }
 
     @Override
@@ -367,12 +391,13 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
             return Collections.emptyList();
         }
 
+        boolean maskForStudent = currentUser.getRole() == Role.SINH_VIEN;
         return checkups.stream()
                 .filter(mc -> mc.isCompleted()
                         && mc.getStudent() != null
                         && targetStudentId.equals(mc.getStudent().getId()))
                 .sorted(TIMELINE_COMPARATOR)
-                .map(MedicalCheckupDetailResponse::fromEntity)
+                .map(mc -> buildResponse(mc, maskForStudent))
                 .toList();
     }
 
@@ -425,6 +450,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
         }
 
         validateCheckupEditable(checkup, "lập phiếu đề xuất khám chuyên sâu");
+        validateShiftEditDeadline(checkup.getAppointment(), "lập phiếu đề xuất khám chuyên sâu");
 
         if (checkup.getSymptoms() == null || checkup.getSymptoms().isBlank()) {
             checkup.setSymptoms(cleanCondition);
@@ -461,7 +487,7 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
 
         MedicalCheckup savedCheckup = medicalCheckupRepository.save(checkup);
         notifyIfCompleted(savedCheckup);
-        return MedicalCheckupDetailResponse.fromEntity(savedCheckup);
+        return buildResponse(savedCheckup, false);
     }
 
     @Override
@@ -477,6 +503,10 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
             if (checkup.getStudent() == null || !checkup.getStudent().getId().equals(currentUser.getId())) {
                 throw new AccessDeniedException(
                         "Sinh viên chỉ được phép xem hoặc xuất phiếu đề xuất khám chuyên sâu của chính mình");
+            }
+            if (!checkup.isCtsvVerified()) {
+                throw new AccessDeniedException(
+                        "Kết quả buổi tư vấn đang chờ Phòng CTSV xác nhận, chưa thể xuất phiếu đề xuất khám chuyên sâu");
             }
         }
 
@@ -583,6 +613,50 @@ public class MedicalCheckupServiceImpl implements MedicalCheckupService {
                     "Phiếu tư vấn tâm lý đã hoàn tất (COMPLETED), hồ sơ đã bị khóa Read-only vĩnh viễn và không thể "
                             + actionText);
         }
+    }
+
+    private OffsetDateTime resolveEditDeadline(Appointment appointment) {
+        if (appointment == null || appointment.getShift() == null) {
+            return null;
+        }
+        LocalDate shiftDate = appointment.getShift().getShiftDate();
+        LocalTime endTime = appointment.getShift().getEndTime();
+        if (shiftDate == null || endTime == null) {
+            return null;
+        }
+        int effectiveGrace = Math.max(0, this.editGraceMinutes);
+        return ZonedDateTime.of(shiftDate, endTime, VIETNAM_ZONE)
+                .plusMinutes(effectiveGrace)
+                .toOffsetDateTime();
+    }
+
+    private void validateShiftEditDeadline(Appointment appointment, String actionText) {
+        OffsetDateTime deadline = resolveEditDeadline(appointment);
+        if (deadline == null) {
+            return;
+        }
+        OffsetDateTime now = OffsetDateTime.now(this.clock).atZoneSameInstant(VIETNAM_ZONE).toOffsetDateTime();
+        if (now.isAfter(deadline)) {
+            throw new BadRequestException(
+                    "Đã quá thời hạn " + actionText + " cho ca tư vấn này (đóng lúc "
+                            + deadline.atZoneSameInstant(VIETNAM_ZONE).format(DEADLINE_FORMAT) + ").");
+        }
+    }
+
+    private MedicalCheckupDetailResponse buildResponse(MedicalCheckup checkup, boolean maskForStudent) {
+        MedicalCheckupDetailResponse response = maskForStudent
+                ? MedicalCheckupDetailResponse.fromEntityForStudent(checkup)
+                : MedicalCheckupDetailResponse.fromEntity(checkup);
+        if (response == null) {
+            return null;
+        }
+        int effectiveGrace = Math.max(0, this.editGraceMinutes);
+        OffsetDateTime deadline = resolveEditDeadline(checkup.getAppointment());
+        OffsetDateTime now = OffsetDateTime.now(this.clock).atZoneSameInstant(VIETNAM_ZONE).toOffsetDateTime();
+        response.setEditGraceMinutes(effectiveGrace);
+        response.setEditDeadline(deadline);
+        response.setEditLockedByTime(deadline != null && now.isAfter(deadline));
+        return response;
     }
 
     private MedicalStaff resolveMedicalStaff(User currentUser) {
