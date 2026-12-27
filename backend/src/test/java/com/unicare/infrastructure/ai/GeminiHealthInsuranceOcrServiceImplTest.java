@@ -242,4 +242,131 @@ class GeminiHealthInsuranceOcrServiceImplTest {
         GeminiHealthInsuranceOcrServiceImpl autowiredInstance = new GeminiHealthInsuranceOcrServiceImpl("key", " ", "");
         assertThat(autowiredInstance).isNotNull();
     }
+
+    @Test
+    @DisplayName("Chấp nhận mã BHYT 12 chữ số CCCD/định danh cá nhân và lọc bỏ chuỗi sai định dạng về null")
+    void extractFromImage_Accepts12DigitsAndFiltersInvalidCardNumber() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "cccd-bhyt.jpg", "image/jpeg", "fake-jpg-bytes".getBytes(StandardCharsets.UTF_8));
+
+        String valid12DigitBody = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "{\\"cardNumber\\": \\"080206000179\\", \\"effectiveDate\\": \\"2026-01-01\\", \\"expirationDate\\": \\"2026-12-31\\", \\"initialHospital\\": \\"Bệnh viện Đa khoa Khu vực Thủ Đức\\", \\"issueAt\\": \\"BHXH TP. Thủ Đức\\"}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn(valid12DigitBody);
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(httpResponse);
+
+        HealthInsuranceExtractionResponse validResult = ocrService.extractFromImage(file);
+
+        assertThat(validResult.getCardNumber()).isEqualTo("080206000179");
+        assertThat(validResult.getEffectiveDate()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(validResult.getExpirationDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(validResult.getInitialHospital()).isEqualTo("Bệnh viện Đa khoa Khu vực Thủ Đức");
+        assertThat(validResult.getIssueAt()).isEqualTo("BHXH TP. Thủ Đức");
+
+        String invalidCardBody = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "{\\"cardNumber\\": \\"INVALID-123\\", \\"effectiveDate\\": \\"2026-01-01\\", \\"expirationDate\\": null, \\"initialHospital\\": \\"BV Thủ Đức\\", \\"issueAt\\": null}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        when(httpResponse.body()).thenReturn(invalidCardBody);
+        HealthInsuranceExtractionResponse invalidCardResult = ocrService.extractFromImage(file);
+
+        assertThat(invalidCardResult.getCardNumber()).isNull();
+        assertThat(invalidCardResult.getEffectiveDate()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(invalidCardResult.getInitialHospital()).isEqualTo("BV Thủ Đức");
+    }
+
+    @Test
+    @DisplayName("Ảnh thẻ điện tử VssID không in expirationDate vẫn trả về đủ 4 trường còn lại")
+    void extractFromImage_VssidWithoutExpirationDate_Success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "vssid-no-exp.png", "image/png", "fake-png".getBytes(StandardCharsets.UTF_8));
+
+        String geminiBody = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "{\\"cardNumber\\": \\"SV4797938123456\\", \\"effectiveDate\\": \\"2026-01-01\\", \\"expirationDate\\": null, \\"initialHospital\\": \\"Bệnh viện Đa khoa Khu vực Thủ Đức\\", \\"issueAt\\": \\"BHXH TP. Hồ Chí Minh\\"}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn(geminiBody);
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(httpResponse);
+
+        HealthInsuranceExtractionResponse result = ocrService.extractFromImage(file);
+
+        assertThat(result.getCardNumber()).isEqualTo("SV4797938123456");
+        assertThat(result.getEffectiveDate()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(result.getExpirationDate()).isNull();
+        assertThat(result.getInitialHospital()).isEqualTo("Bệnh viện Đa khoa Khu vực Thủ Đức");
+        assertThat(result.getIssueAt()).isEqualTo("BHXH TP. Hồ Chí Minh");
+    }
+
+    @Test
+    @DisplayName("Ảnh mờ hoặc không đọc được cả 5 trường sẽ ném BadRequestException")
+    void extractFromImage_AllFieldsNull_ThrowsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "blurry.jpg", "image/jpeg", "fake-jpg-bytes".getBytes(StandardCharsets.UTF_8));
+
+        String geminiBody = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "{\\"cardNumber\\": null, \\"effectiveDate\\": null, \\"expirationDate\\": null, \\"initialHospital\\": null, \\"issueAt\\": null}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn(geminiBody);
+        when(httpClient.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(httpResponse);
+
+        assertThatThrownBy(() -> ocrService.extractFromImage(file))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không đọc được thông tin từ ảnh thẻ BHYT");
+    }
 }

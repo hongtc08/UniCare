@@ -54,11 +54,11 @@ public class GeminiHealthInsuranceOcrServiceImpl implements HealthInsuranceOcrSe
             Hãy đọc hình ảnh thẻ Bảo hiểm Y tế (BHYT) Việt Nam hoặc ảnh chụp thẻ BHYT trên ứng dụng VssID.
             Trích xuất chính xác các thông tin sau và trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm giải thích):
             {
-              "cardNumber": "Mã số thẻ BHYT (10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự gồm 2 chữ cái đầu và 13 chữ số, viết liền không khoảng trắng, hoặc null nếu không đọc được)",
-              "effectiveDate": "Ngày bắt đầu hiệu lực (định dạng YYYY-MM-DD, lưu ý KHÔNG lấy ngày sinh, ngày ký hay thời điểm đủ 5 năm liên tục, hoặc null nếu không có)",
-              "expirationDate": "Ngày hết hạn / Giá trị sử dụng đến ngày (định dạng YYYY-MM-DD, hoặc null nếu thẻ BHYT điện tử không ghi ngày hết hạn)",
-              "initialHospital": "Nơi đăng ký khám chữa bệnh ban đầu (tối đa 150 ký tự, hoặc null nếu không đọc được)",
-              "issueAt": "Nơi cấp/đổi thẻ hoặc cơ quan BHXH cấp (tối đa 150 ký tự, hoặc null nếu không có)"
+              "cardNumber": "CHỈ lấy đúng dòng Mã số thẻ BHYT (10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự gồm 2 chữ cái đầu và 13 chữ số như SV479..., viết liền không khoảng trắng). Trả về null nếu không đọc được",
+              "effectiveDate": "Ngày bắt đầu hiệu lực tại dòng 'Giá trị sử dụng: từ ngày...' (định dạng YYYY-MM-DD; lưu ý KHÔNG lấy ngày sinh, ngày ký hay thời điểm đủ 5 năm liên tục; trả về null nếu không có)",
+              "expirationDate": "Ngày hết hạn tại dòng 'đến ngày...' (định dạng YYYY-MM-DD; trả về null nếu thẻ BHYT điện tử VssID không ghi ngày hết hạn)",
+              "initialHospital": "Nơi ĐK KCB ban đầu (tối đa 150 ký tự, hoặc null nếu không đọc được)",
+              "issueAt": "Nơi cấp, đổi thẻ BHYT hoặc cơ quan BHXH cấp (tối đa 150 ký tự, hoặc null nếu không có)"
             }
             """;
 
@@ -180,12 +180,24 @@ public class GeminiHealthInsuranceOcrServiceImpl implements HealthInsuranceOcrSe
             String cleanedJson = stripCodeFence(rawText);
             JsonNode extracted = jsonMapper.readTree(cleanedJson);
 
+            String cardNumber = normalizeCardNumber(textOrNull(extracted, "cardNumber"));
+            LocalDate effectiveDate = parseOptionalDate(textOrNull(extracted, "effectiveDate"));
+            LocalDate expirationDate = parseOptionalDate(textOrNull(extracted, "expirationDate"));
+            String initialHospital = truncateBounded(textOrNull(extracted, "initialHospital"), 150);
+            String issueAt = truncateBounded(textOrNull(extracted, "issueAt"), 150);
+
+            if (cardNumber == null && effectiveDate == null && expirationDate == null
+                    && initialHospital == null && issueAt == null) {
+                throw new BadRequestException(
+                        "Không đọc được thông tin từ ảnh thẻ BHYT. Vui lòng chụp lại ảnh rõ nét hơn hoặc nhập thủ công");
+            }
+
             return HealthInsuranceExtractionResponse.builder()
-                    .cardNumber(normalizeCardNumber(textOrNull(extracted, "cardNumber")))
-                    .effectiveDate(parseOptionalDate(textOrNull(extracted, "effectiveDate")))
-                    .expirationDate(parseOptionalDate(textOrNull(extracted, "expirationDate")))
-                    .initialHospital(truncateBounded(textOrNull(extracted, "initialHospital"), 150))
-                    .issueAt(truncateBounded(textOrNull(extracted, "issueAt"), 150))
+                    .cardNumber(cardNumber)
+                    .effectiveDate(effectiveDate)
+                    .expirationDate(expirationDate)
+                    .initialHospital(initialHospital)
+                    .issueAt(issueAt)
                     .build();
         } catch (BadRequestException ex) {
             throw ex;
@@ -224,7 +236,10 @@ public class GeminiHealthInsuranceOcrServiceImpl implements HealthInsuranceOcrSe
             return null;
         }
         String compact = rawCardNumber.replaceAll("[\\s-]+", "").toUpperCase(Locale.ROOT);
-        return compact.isEmpty() ? null : compact;
+        if (compact.isEmpty() || !compact.matches(ValidationUtils.BHYT_CARD_NUMBER_REGEX)) {
+            return null;
+        }
+        return compact;
     }
 
     private LocalDate parseOptionalDate(String rawDate) {
