@@ -214,18 +214,39 @@ class HandbookServiceImplTest {
         HandbookRequest createReq = HandbookRequest.builder()
                 .title("  Cẩm nang ngủ ngon  ")
                 .topic("sleep_hygiene")
+                .coverImageUrl("https://legacy-cover.example.com/ignored.jpg")
                 .sections(sections)
                 .build();
 
+        ArgumentCaptor<Handbook> savedCaptor = ArgumentCaptor.forClass(Handbook.class);
         HandbookResponse created = handbookService.createDoctorHandbook(createReq, "bs01");
+        verify(handbookRepository).save(savedCaptor.capture());
+        assertThat(savedCaptor.getValue().getCoverImageUrl()).isNull();
         assertThat(created.getId()).isEqualTo(100L);
         assertThat(created.getStatus()).isEqualTo("PENDING");
         assertThat(created.getAuthorId()).isEqualTo(3L);
         assertThat(created.getAuthorName()).isEqualTo("ThS. Nguyễn Tâm Lý");
         assertThat(created.getPublisherId()).isNull();
         assertThat(created.getPublishedAt()).isNull();
+        // Response vẫn fallback ảnh minh họa đầu tiên từ sections cho FE thumbnail
         assertThat(created.getCoverImageUrl()).isEqualTo("https://res.cloudinary.com/demo/image/upload/v1/breathing.jpg");
         assertThat(created.getBlocks()).hasSize(2);
+
+        // Bài cũ đã lưu coverImageUrl vẫn đọc được trong response để FE fallback an toàn
+        Handbook legacyCoverArticle = Handbook.builder()
+                .id(18L)
+                .title("Bài viết cũ có ảnh bìa")
+                .content("Nội dung thuần văn bản không có ảnh inline.")
+                .coverImageUrl("https://old-cover.example.com/legacy.jpg")
+                .topic("RELAXATION")
+                .status("PUBLISHED")
+                .publishedAt(OffsetDateTime.now())
+                .publisher(managementStaff)
+                .author(doctorUser)
+                .build();
+        when(handbookRepository.findByIdWithPublisher(18L)).thenReturn(Optional.of(legacyCoverArticle));
+        assertThat(handbookService.getPublishedHandbookById(18L).getCoverImageUrl())
+                .isEqualTo("https://old-cover.example.com/legacy.jpg");
 
         // Xem danh sách bài của chính mình
         when(handbookRepository.searchHandbooksByAuthor(3L, "", "EMOTION_BALANCE", "REJECTED"))
@@ -248,10 +269,27 @@ class HandbookServiceImplTest {
         assertThat(resubmitted.getRejectReason()).isNull();
         assertThat(resubmitted.getPublisherId()).isNull();
         assertThat(resubmitted.getPublishedAt()).isNull();
+
+        // Sửa bài đã PUBLISHED (có ảnh bìa cũ) -> tự chuyển về PENDING, xóa coverImageUrl/publisher/publishedAt
+        publishedHandbook.setCoverImageUrl("https://old-cover.example.com/cover.jpg");
+        when(handbookRepository.findByIdWithPublisher(10L)).thenReturn(Optional.of(publishedHandbook));
+        HandbookRequest editPublishedReq = HandbookRequest.builder()
+                .title("Kỹ thuật hít thở 4-7-8 (Cập nhật)")
+                .content("Bổ sung hướng dẫn thực hành chi tiết hơn.")
+                .coverImageUrl("https://should-be-ignored.example.com/new.jpg")
+                .topic("ANXIETY_COPING")
+                .build();
+        HandbookResponse editedPublished = handbookService.updateDoctorHandbook(10L, editPublishedReq, "bs01");
+        assertThat(editedPublished.getStatus()).isEqualTo("PENDING");
+        assertThat(editedPublished.getCoverImageUrl()).isNull();
+        assertThat(publishedHandbook.getCoverImageUrl()).isNull();
+        assertThat(editedPublished.getPublisherId()).isNull();
+        assertThat(editedPublished.getPublishedAt()).isNull();
+        assertThat(editedPublished.getRejectReason()).isNull();
     }
 
     @Test
-    @DisplayName("Doctor - Chặn sai vai trò, chặn sửa/xem bài người khác và chặn sửa bài đã PUBLISHED/HIDDEN")
+    @DisplayName("Doctor - Chặn sai vai trò, chặn sửa/xem bài người khác và chặn sửa bài đang HIDDEN")
     void doctorHandbook_AuthorizationAndStateGuards() {
         HandbookRequest validReq = HandbookRequest.builder()
                 .title("Tiêu đề").content("Nội dung").topic("RELAXATION").build();
@@ -270,14 +308,10 @@ class HandbookServiceImplTest {
                 .isInstanceOf(AccessDeniedException.class);
 
         when(userRepository.findByUsername("bs01")).thenReturn(Optional.of(doctorUser));
-        when(handbookRepository.findByIdWithPublisher(10L)).thenReturn(Optional.of(publishedHandbook));
-        assertThatThrownBy(() -> handbookService.updateDoctorHandbook(10L, validReq, "bs01"))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("PENDING");
-
         when(handbookRepository.findByIdWithPublisher(11L)).thenReturn(Optional.of(hiddenHandbook));
         assertThatThrownBy(() -> handbookService.updateDoctorHandbook(11L, validReq, "bs01"))
-                .isInstanceOf(BadRequestException.class);
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("PUBLISHED");
     }
 
     @Test
@@ -445,6 +479,12 @@ class HandbookServiceImplTest {
         when(handbookRepository.findByIdWithPublisher(12L)).thenReturn(Optional.of(rejectedHandbook));
         unifiedService.updateDoctorHandbook(12L, newReq, "bs01");
         verify(dispatchService, times(1)).notifyHandbookSubmitted(eq(rejectedHandbook), eq(doctorUser), eq(true));
+
+        // 3b. Sửa bài đã PUBLISHED -> chuyển về PENDING và gọi notifyHandbookSubmitted(..., true) báo Phòng CTSV duyệt lại
+        when(handbookRepository.findByIdWithPublisher(10L)).thenReturn(Optional.of(publishedHandbook));
+        HandbookResponse updatedPublished = unifiedService.updateDoctorHandbook(10L, newReq, "bs01");
+        assertThat(updatedPublished.getStatus()).isEqualTo("PENDING");
+        verify(dispatchService, times(1)).notifyHandbookSubmitted(eq(publishedHandbook), eq(doctorUser), eq(true));
 
         // 4. Duyệt và từ chối -> gọi notifyHandbookReviewed qua engine chung
         Handbook pendingApprove = Handbook.builder()
