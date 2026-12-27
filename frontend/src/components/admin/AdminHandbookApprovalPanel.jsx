@@ -19,6 +19,7 @@ import Toast from "../common/Toast";
 import GlassSelect from "../common/GlassSelect";
 import {
   extractPlainExcerpt,
+  getHandbookThumbnail,
   parseMarkdownToBlocks,
 } from "../../utils/handbookImageHelper";
 
@@ -37,6 +38,7 @@ const TOPIC_LABEL_MAP = Object.fromEntries(
 const HANDBOOK_STATUS_TABS = [
   { value: "PENDING", label: "Chờ duyệt" },
   { value: "PUBLISHED", label: "Đã đăng" },
+  { value: "HIDDEN", label: "Đang ẩn" },
   { value: "REJECTED", label: "Đã từ chối" },
   { value: "", label: "Tất cả" },
 ];
@@ -74,6 +76,19 @@ function formatDateTime(value) {
       });
 }
 
+function renderInlineBold(text) {
+  const parts = String(text || "").split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={idx} className="font-semibold text-slate-900">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      <span key={idx}>{part}</span>
+    )
+  );
+}
+
 function renderMarkdownTextBlock(text, blockId) {
   const lines = String(text || "").split(/\r?\n/);
   const elements = [];
@@ -87,7 +102,7 @@ function renderMarkdownTextBlock(text, blockId) {
         className="list-disc pl-5 space-y-1 text-sm text-slate-700 leading-relaxed"
       >
         {listItems.map((li, idx) => (
-          <li key={idx}>{li}</li>
+          <li key={idx}>{renderInlineBold(li)}</li>
         ))}
       </ul>
     );
@@ -100,6 +115,18 @@ function renderMarkdownTextBlock(text, blockId) {
       flushList(idx);
       return;
     }
+    if (line.startsWith("#### ")) {
+      flushList(idx);
+      elements.push(
+        <h5
+          key={`${blockId}-h5-${idx}`}
+          className="text-sm font-bold text-slate-900 pt-2"
+        >
+          {renderInlineBold(line.slice(5))}
+        </h5>
+      );
+      return;
+    }
     if (line.startsWith("### ")) {
       flushList(idx);
       elements.push(
@@ -107,7 +134,7 @@ function renderMarkdownTextBlock(text, blockId) {
           key={`${blockId}-h4-${idx}`}
           className="text-base font-bold text-slate-900 pt-2"
         >
-          {line.slice(4).replaceAll("**", "")}
+          {renderInlineBold(line.slice(4))}
         </h4>
       );
       return;
@@ -119,13 +146,25 @@ function renderMarkdownTextBlock(text, blockId) {
           key={`${blockId}-h3-${idx}`}
           className="text-lg font-bold text-slate-900 pt-2"
         >
-          {line.slice(3).replaceAll("**", "")}
+          {renderInlineBold(line.slice(3))}
         </h3>
       );
       return;
     }
+    if (line.startsWith("# ")) {
+      flushList(idx);
+      elements.push(
+        <h2
+          key={`${blockId}-h2-${idx}`}
+          className="text-xl font-bold text-slate-900 pt-2"
+        >
+          {renderInlineBold(line.slice(2))}
+        </h2>
+      );
+      return;
+    }
     if (line.startsWith("- ") || line.startsWith("* ")) {
-      listItems.push(line.slice(2).replaceAll("**", ""));
+      listItems.push(line.slice(2));
       return;
     }
     flushList(idx);
@@ -134,7 +173,7 @@ function renderMarkdownTextBlock(text, blockId) {
         key={`${blockId}-p-${idx}`}
         className="text-sm text-slate-700 leading-relaxed"
       >
-        {line.replaceAll("**", "")}
+        {renderInlineBold(line)}
       </p>
     );
   });
@@ -417,7 +456,7 @@ export default function AdminHandbookApprovalPanel({ onStatusChanged }) {
               const isPublished = statusKey === "PUBLISHED";
               const isRejected = statusKey === "REJECTED";
               const blocks = parseMarkdownToBlocks(item.content || "");
-              const firstImg = blocks.find((b) => b.type === "image" && b.url);
+              const thumbnail = getHandbookThumbnail(item);
               const authorDisplay =
                 item.authorName || item.publisherName || "Chuyên gia tâm lý";
               const submittedAt =
@@ -429,10 +468,10 @@ export default function AdminHandbookApprovalPanel({ onStatusChanged }) {
                   className="p-5 hover:bg-slate-50/70 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-4"
                 >
                   <div className="flex items-start gap-4 min-w-0 flex-1">
-                    {firstImg && (
+                    {thumbnail && (
                       <img
-                        src={firstImg.url}
-                        alt={firstImg.caption || item.title}
+                        src={thumbnail.url}
+                        alt={thumbnail.caption || item.title}
                         className="w-20 h-20 rounded-xl object-cover border border-slate-200 shrink-0 hidden sm:block"
                       />
                     )}
@@ -458,11 +497,15 @@ export default function AdminHandbookApprovalPanel({ onStatusChanged }) {
                           <UserCheck className="w-3.5 h-3.5 text-indigo-500" />
                           {authorDisplay}
                         </span>
-                        <span>·</span>
-                        <span>
-                          {isPublished ? "Đăng ngày: " : "Ngày gửi: "}
-                          {formatDateTime(submittedAt)}
-                        </span>
+                        {!isPending && submittedAt && (
+                          <>
+                            <span>·</span>
+                            <span>
+                              {isPublished ? "Đăng ngày: " : "Ngày gửi: "}
+                              {formatDateTime(submittedAt)}
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       {isRejected && item.rejectReason && (

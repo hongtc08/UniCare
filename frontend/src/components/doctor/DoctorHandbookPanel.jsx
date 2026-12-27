@@ -1,22 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
   Clock3,
+  Eye,
+  FileText,
+  Image as ImageIcon,
   ImagePlus,
   Loader2,
   PenSquare,
   Plus,
   RefreshCw,
   Send,
+  Trash2,
   XCircle,
 } from "lucide-react";
 import { handbookApi } from "../../api/handbookApi";
 import {
+  createBlock,
   extractPlainExcerpt,
+  getHandbookThumbnail,
+  parseMarkdownToBlocks,
+  serializeBlocksToMarkdown,
   uploadOrCompressHandbookImage,
 } from "../../utils/handbookImageHelper";
 import Modal from "../Modal";
@@ -71,11 +82,84 @@ function getErrorMessage(error, fallback) {
   );
 }
 
+function renderInlineBold(text) {
+  const parts = String(text || "").split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={idx} className="font-semibold text-slate-900">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      <span key={idx}>{part}</span>
+    )
+  );
+}
+
+function renderMarkdownTextBlock(text, blockId) {
+  const lines = String(text || "").split(/\r?\n/);
+  const elements = [];
+  let listItems = [];
+
+  const flushList = (keySuffix) => {
+    if (listItems.length === 0) return;
+    elements.push(
+      <ul
+        key={`${blockId}-ul-${keySuffix}`}
+        className="list-disc pl-5 space-y-1 text-sm text-slate-700 leading-relaxed"
+      >
+        {listItems.map((li, idx) => (
+          <li key={idx}>{renderInlineBold(li)}</li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(idx);
+      return;
+    }
+    const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      flushList(idx);
+      const level = headingMatch[1].length;
+      const headingClass =
+        level === 1
+          ? "text-xl font-bold text-slate-900 pt-2"
+          : level === 2
+          ? "text-lg font-bold text-slate-900 pt-2"
+          : level === 3
+          ? "text-base font-bold text-slate-900 pt-2"
+          : "text-sm font-bold text-slate-900 pt-2";
+      elements.push(
+        <h3 key={`${blockId}-h-${idx}`} className={headingClass}>
+          {renderInlineBold(headingMatch[2])}
+        </h3>
+      );
+      return;
+    }
+    const listMatch = line.match(/^[-*•]\s+(.+)$/);
+    if (listMatch) {
+      listItems.push(listMatch[1]);
+      return;
+    }
+    flushList(idx);
+    elements.push(
+      <p key={`${blockId}-p-${idx}`} className="text-sm text-slate-700 leading-relaxed">
+        {renderInlineBold(line)}
+      </p>
+    );
+  });
+
+  flushList("end");
+  return elements;
+}
+
 const EMPTY_FORM = {
   title: "",
   topic: "STRESS_MANAGEMENT",
-  coverImageUrl: "",
-  content: "",
 };
 
 export default function DoctorHandbookPanel({ onChanged }) {
@@ -88,16 +172,15 @@ export default function DoctorHandbookPanel({ onChanged }) {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [previewArticle, setPreviewArticle] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [blocks, setBlocks] = useState(() => [createBlock("text", { text: "" })]);
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingInline, setUploadingInline] = useState(false);
   const [topicMenuOpen, setTopicMenuOpen] = useState(false);
 
-  const coverInputRef = useRef(null);
   const inlineInputRef = useRef(null);
-  const contentRef = useRef(null);
   const topicMenuRef = useRef(null);
 
   useEffect(() => {
@@ -168,6 +251,7 @@ export default function DoctorHandbookPanel({ onChanged }) {
   function openCreateModal() {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setBlocks([createBlock("text", { text: "" })]);
     setFormError("");
     setTopicMenuOpen(false);
     setModalOpen(true);
@@ -178,44 +262,47 @@ export default function DoctorHandbookPanel({ onChanged }) {
     setForm({
       title: article.title || "",
       topic: article.topic || "STRESS_MANAGEMENT",
-      coverImageUrl: article.coverImageUrl || "",
-      content: article.content || "",
     });
+    setBlocks(parseMarkdownToBlocks(article.content || ""));
     setFormError("");
     setTopicMenuOpen(false);
     setModalOpen(true);
   }
 
   function closeModal() {
-    if (submitting || uploadingCover || uploadingInline) return;
+    if (submitting || uploadingInline) return;
     setModalOpen(false);
     setEditing(null);
     setTopicMenuOpen(false);
     setFormError("");
   }
 
-  async function handleCoverUpload(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setFormError("");
-    setUploadingCover(true);
-    try {
-      const uploaded = await handbookApi.uploadImage(file);
-      const url = uploaded.secureUrl || uploaded.url;
-      setForm((prev) => ({ ...prev, coverImageUrl: url }));
-    } catch (err) {
-      const raw = getErrorMessage(err, "");
-      if (/cloudinary/i.test(raw)) {
-        setFormError(
-          "Backend local chưa cấu hình biến môi trường CLOUDINARY_* trong file .env để tải ảnh bìa. Bạn có thể dán trực tiếp đường dẫn ảnh https://... vào ô bên cạnh (hoặc dùng nút “Chèn ảnh minh họa” trong nội dung — sẽ tự nén lưu cục bộ).",
-        );
-      } else {
-        setFormError(raw || "Tải ảnh bìa thất bại. Vui lòng thử lại hoặc dán đường dẫn ảnh.");
-      }
-    } finally {
-      setUploadingCover(false);
-    }
+  function handleAddTextBlock() {
+    setBlocks((prev) => [...prev, createBlock("text", { text: "" })]);
+  }
+
+  function handleUpdateBlock(id, patch) {
+    setBlocks((prev) =>
+      prev.map((block) => (block.id === id ? { ...block, ...patch } : block))
+    );
+  }
+
+  function handleMoveBlock(index, direction) {
+    setBlocks((prev) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  }
+
+  function handleRemoveBlock(id) {
+    setBlocks((prev) => {
+      const next = prev.filter((block) => block.id !== id);
+      return next.length > 0 ? next : [createBlock("text", { text: "" })];
+    });
   }
 
   async function handleInlineUpload(event) {
@@ -232,20 +319,9 @@ export default function DoctorHandbookPanel({ onChanged }) {
       } catch {
         url = await uploadOrCompressHandbookImage(file);
       }
-      const snippet = `\n\n![Ảnh minh họa](${url})\n\n`;
-      const textarea = contentRef.current;
-      if (textarea && typeof textarea.selectionStart === "number") {
-        const start = textarea.selectionStart;
-        const end = textarea.selectionEnd;
-        setForm((prev) => ({
-          ...prev,
-          content: prev.content.slice(0, start) + snippet + prev.content.slice(end),
-        }));
-      } else {
-        setForm((prev) => ({ ...prev, content: `${prev.content}${snippet}` }));
-      }
+      setBlocks((prev) => [...prev, createBlock("image", { url, caption: "" })]);
     } catch (err) {
-      setFormError(getErrorMessage(err, "Chèn ảnh minh họa thất bại. Vui lòng thử lại."));
+      setFormError(getErrorMessage(err, "Thêm ảnh minh họa thất bại. Vui lòng thử lại."));
     } finally {
       setUploadingInline(false);
     }
@@ -254,8 +330,7 @@ export default function DoctorHandbookPanel({ onChanged }) {
   async function handleSubmit(event) {
     event.preventDefault();
     const title = form.title.trim();
-    const content = form.content.trim();
-    const coverImageUrl = form.coverImageUrl.trim();
+    const content = serializeBlocksToMarkdown(blocks).trim();
 
     if (!title) {
       setFormError("Vui lòng nhập tiêu đề bài viết.");
@@ -276,7 +351,6 @@ export default function DoctorHandbookPanel({ onChanged }) {
       title,
       topic: form.topic,
       content,
-      ...(coverImageUrl ? { coverImageUrl } : {}),
     };
 
     try {
@@ -415,17 +489,17 @@ export default function DoctorHandbookPanel({ onChanged }) {
             const meta = STATUS_META[article.status] || STATUS_META.PENDING;
             const StatusIcon = meta.Icon;
             const excerpt = extractPlainExcerpt(article.content);
-            const canEdit = article.status === "PENDING" || article.status === "REJECTED";
+            const thumbnail = getHandbookThumbnail(article);
             const timestamp = article.publishedAt || article.reviewedAt;
             const formattedDate = timestamp ? dateFormat.format(new Date(timestamp)) : null;
 
             return (
               <li key={article.id} className="unicare-card p-4 sm:p-5">
                 <div className="flex flex-col sm:flex-row gap-4">
-                  {article.coverImageUrl && (
+                  {thumbnail && (
                     <img
-                      src={article.coverImageUrl}
-                      alt=""
+                      src={thumbnail.url}
+                      alt={thumbnail.caption || article.title}
                       loading="lazy"
                       className="w-full sm:w-40 h-32 sm:h-28 object-cover rounded-xl border border-slate-200/70 shrink-0 bg-slate-100"
                     />
@@ -468,22 +542,33 @@ export default function DoctorHandbookPanel({ onChanged }) {
                       </div>
                     )}
 
-                    {canEdit && (
-                      <div className="pt-1 flex justify-end">
-                        <button
-                          type="button"
-                          className="button secondary inline-flex items-center gap-1.5"
-                          onClick={() => openEditModal(article)}
-                        >
-                          <PenSquare size={15} aria-hidden="true" />
-                          <span>
-                            {article.status === "REJECTED"
-                              ? "Chỉnh sửa & gửi duyệt lại"
-                              : "Chỉnh sửa bài viết"}
-                          </span>
-                        </button>
-                      </div>
-                    )}
+                    <div className="pt-1 flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        className="button secondary inline-flex items-center gap-1.5"
+                        onClick={() =>
+                          setPreviewArticle({
+                            ...article,
+                            blocks: parseMarkdownToBlocks(article.content || ""),
+                          })
+                        }
+                      >
+                        <Eye size={15} aria-hidden="true" />
+                        <span>Xem trước</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="button secondary inline-flex items-center gap-1.5"
+                        onClick={() => openEditModal(article)}
+                      >
+                        <PenSquare size={15} aria-hidden="true" />
+                        <span>
+                          {article.status === "REJECTED"
+                            ? "Chỉnh sửa & gửi duyệt lại"
+                            : "Chỉnh sửa bài viết"}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </li>
@@ -495,7 +580,7 @@ export default function DoctorHandbookPanel({ onChanged }) {
       <Modal
         isOpen={modalOpen}
         onClose={closeModal}
-        busy={submitting || uploadingCover || uploadingInline}
+        busy={submitting || uploadingInline}
         title={editing ? "Chỉnh sửa bài viết cẩm nang" : "Soạn bài viết cẩm nang mới"}
         description="Bài viết sau khi gửi sẽ ở trạng thái Chờ Phòng CTSV duyệt trước khi xuất bản tới sinh viên."
         className="w-[min(760px,calc(100vw-24px))]"
@@ -508,6 +593,15 @@ export default function DoctorHandbookPanel({ onChanged }) {
             >
               <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
               <span>{formError}</span>
+            </div>
+          )}
+
+          {editing?.status === "PUBLISHED" && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-sm text-amber-800 flex items-start gap-2">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+              <span>
+                Sau khi lưu chỉnh sửa, bài viết sẽ chuyển về trạng thái Chờ Phòng CTSV duyệt lại.
+              </span>
             </div>
           )}
 
@@ -589,85 +683,136 @@ export default function DoctorHandbookPanel({ onChanged }) {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <span className="text-sm font-semibold text-slate-800">Ảnh bìa (tùy chọn)</span>
-            <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-800">
+                Nội dung bài viết *
+              </span>
+              <span className="text-xs text-slate-500">
+                Ảnh minh họa đầu tiên sẽ tự động dùng làm ảnh đại diện cho bài viết.
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {blocks.map((block, index) => (
+                <div
+                  key={block.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      {block.type === "image" ? (
+                        <>
+                          <ImageIcon size={14} className="text-brand-600" aria-hidden="true" />
+                          <span>Ảnh minh họa</span>
+                        </>
+                      ) : (
+                        <>
+                          <FileText size={14} className="text-brand-600" aria-hidden="true" />
+                          <span>Đoạn văn bản</span>
+                        </>
+                      )}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveBlock(index, -1)}
+                        disabled={index === 0 || submitting}
+                        title="Di chuyển lên"
+                        aria-label="Di chuyển block lên"
+                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                      >
+                        <ArrowUp size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveBlock(index, 1)}
+                        disabled={index === blocks.length - 1 || submitting}
+                        title="Di chuyển xuống"
+                        aria-label="Di chuyển block xuống"
+                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                      >
+                        <ArrowDown size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveBlock(block.id)}
+                        disabled={submitting}
+                        title="Xóa block"
+                        aria-label="Xóa block"
+                        className="w-7 h-7 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {block.type === "image" ? (
+                    <div className="space-y-2.5">
+                      <img
+                        src={block.url}
+                        alt={block.caption || "Xem trước ảnh minh họa"}
+                        className="w-full max-h-64 object-cover rounded-xl border border-slate-200 bg-white"
+                      />
+                      <input
+                        type="text"
+                        maxLength={200}
+                        value={block.caption}
+                        onChange={(event) =>
+                          handleUpdateBlock(block.id, { caption: event.target.value })
+                        }
+                        placeholder="Nhập chú thích cho ảnh minh họa (tùy chọn)…"
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+                      />
+                    </div>
+                  ) : (
+                    <textarea
+                      rows={5}
+                      value={block.text}
+                      onChange={(event) =>
+                        handleUpdateBlock(block.id, { text: event.target.value })
+                      }
+                      placeholder="Nhập nội dung đoạn văn bản (hỗ trợ ## Tiêu đề phụ, **in đậm**, - gạch đầu dòng)…"
+                      className="w-full p-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 leading-relaxed focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 resize-y"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={submitting || uploadingInline}
+                onClick={handleAddTextBlock}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-slate-900 cursor-pointer disabled:opacity-60"
+              >
+                <FileText size={14} aria-hidden="true" />
+                <span>Thêm đoạn văn</span>
+              </button>
+
               <input
-                type="url"
-                maxLength={500}
-                value={form.coverImageUrl}
-                onChange={(event) => setForm((prev) => ({ ...prev, coverImageUrl: event.target.value }))}
-                placeholder="Dán đường dẫn ảnh hoặc tải ảnh lên…"
-                className="flex-1 h-11 px-3.5 rounded-xl border border-slate-300/90 bg-white text-sm text-slate-900 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20"
-              />
-              <input
-                ref={coverInputRef}
+                ref={inlineInputRef}
                 type="file"
                 accept="image/*"
                 hidden
-                onChange={handleCoverUpload}
+                onChange={handleInlineUpload}
               />
               <button
                 type="button"
-                className="button secondary inline-flex items-center justify-center gap-1.5 shrink-0"
-                disabled={uploadingCover}
-                onClick={() => coverInputRef.current?.click()}
+                disabled={submitting || uploadingInline}
+                onClick={() => inlineInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 cursor-pointer disabled:opacity-60"
               >
-                {uploadingCover ? (
-                  <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                {uploadingInline ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <ImagePlus size={15} aria-hidden="true" />
+                  <ImagePlus size={14} aria-hidden="true" />
                 )}
-                <span>{uploadingCover ? "Đang tải…" : "Tải ảnh bìa"}</span>
+                <span>{uploadingInline ? "Đang tải ảnh…" : "Thêm ảnh minh họa"}</span>
               </button>
             </div>
-            {form.coverImageUrl && (
-              <img
-                src={form.coverImageUrl}
-                alt="Xem trước ảnh bìa"
-                className="mt-2 h-36 w-full sm:w-64 object-cover rounded-xl border border-slate-200 bg-slate-100"
-              />
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="doctor-handbook-content" className="text-sm font-semibold text-slate-800">
-                Nội dung bài viết *
-              </label>
-              <div>
-                <input
-                  ref={inlineInputRef}
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={handleInlineUpload}
-                />
-                <button
-                  type="button"
-                  disabled={uploadingInline}
-                  onClick={() => inlineInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 cursor-pointer disabled:opacity-60"
-                >
-                  {uploadingInline ? (
-                    <Loader2 size={13} className="animate-spin" aria-hidden="true" />
-                  ) : (
-                    <ImagePlus size={13} aria-hidden="true" />
-                  )}
-                  <span>{uploadingInline ? "Đang chèn ảnh…" : "Chèn ảnh minh họa"}</span>
-                </button>
-              </div>
-            </div>
-            <textarea
-              id="doctor-handbook-content"
-              ref={contentRef}
-              rows={9}
-              value={form.content}
-              onChange={(event) => setForm((prev) => ({ ...prev, content: event.target.value }))}
-              placeholder="Hỗ trợ Markdown cơ bản: ## Tiêu đề phụ, **in đậm**, - gạch đầu dòng, ![mô tả](url ảnh)…"
-              className="w-full p-3.5 rounded-xl border border-slate-300/90 bg-white text-sm text-slate-900 leading-relaxed focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 resize-y"
-              required
-            />
           </div>
 
           <div className="rounded-xl bg-sky-50/90 border border-sky-200/80 px-3.5 py-2.5 text-xs text-sky-900 flex items-start gap-2">
@@ -689,7 +834,7 @@ export default function DoctorHandbookPanel({ onChanged }) {
             <button
               type="submit"
               className="button primary inline-flex items-center gap-1.5"
-              disabled={submitting || uploadingCover || uploadingInline}
+              disabled={submitting || uploadingInline}
             >
               {submitting ? (
                 <Loader2 size={15} className="animate-spin" aria-hidden="true" />
@@ -706,6 +851,66 @@ export default function DoctorHandbookPanel({ onChanged }) {
             </button>
           </div>
         </form>
+      </Modal>
+      <Modal
+        isOpen={Boolean(previewArticle)}
+        onClose={() => setPreviewArticle(null)}
+        title={previewArticle?.title || "Xem trước bài viết"}
+        description={
+          previewArticle
+            ? `Chủ đề: ${TOPIC_LABEL_MAP[previewArticle.topic] || previewArticle.topic}`
+            : ""
+        }
+        className="w-[min(720px,calc(100vw-24px))]"
+      >
+        {previewArticle && (
+          <div className="space-y-4">
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+              {previewArticle.blocks.map((block) =>
+                block.type === "image" && block.url ? (
+                  <figure key={block.id} className="space-y-1.5">
+                    <img
+                      src={block.url}
+                      alt={block.caption || "Ảnh minh họa"}
+                      className="w-full max-h-80 object-cover rounded-xl border border-slate-200 bg-slate-50"
+                    />
+                    {block.caption && (
+                      <figcaption className="text-xs text-slate-500 text-center italic">
+                        {block.caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                ) : block.text?.trim() ? (
+                  <div key={block.id} className="space-y-2">
+                    {renderMarkdownTextBlock(block.text, block.id)}
+                  </div>
+                ) : null
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-slate-200/80">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setPreviewArticle(null)}
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                className="button primary inline-flex items-center gap-1.5"
+                onClick={() => {
+                  const target = previewArticle;
+                  setPreviewArticle(null);
+                  openEditModal(target);
+                }}
+              >
+                <PenSquare size={15} aria-hidden="true" />
+                <span>Chỉnh sửa bài viết</span>
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

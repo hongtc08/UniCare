@@ -121,3 +121,28 @@ export function extractPlainExcerpt(content) {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/**
+ * Lấy ảnh đại diện (thumbnail) thống nhất cho bài viết Cẩm nang:
+ * Ưu tiên ảnh minh họa đầu tiên trong nội dung Markdown,
+ * fallback về `coverImageUrl` cho các bài viết cũ.
+ */
+export function getHandbookThumbnail(article) {
+  if (!article) return null;
+  const content = String(article.content || "");
+  const match = content.match(/!\[([^\]]*)\]\(([^)]+)\)/);
+  if (match && match[2]?.trim()) {
+    return {
+      url: match[2].trim(),
+      caption: (match[1] || "").trim(),
+    };
+  }
+  const fallback = String(article.coverImageUrl || "").trim();
+  if (fallback) {
+    return {
+      url: fallback,
+      caption: "",
+    };
+  }
+  return null;
+}
