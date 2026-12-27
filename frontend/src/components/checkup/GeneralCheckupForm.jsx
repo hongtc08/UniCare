@@ -90,7 +90,7 @@ export default function GeneralCheckupForm({
             }
             className={`w-full px-3.5 py-2.5 text-sm rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
               isReadOnly
-                ? "bg-slate-100 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
+                ? "bg-slate-50 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
                 : errors.symptoms
                 ? "border-red-400 bg-red-50/30 text-red-900 focus:border-red-500 focus:ring-red-500/20"
                 : "border-slate-300 bg-white text-slate-800 hover:border-slate-400 focus:border-blue-600"
@@ -127,7 +127,7 @@ export default function GeneralCheckupForm({
             }
             className={`w-full px-3.5 py-2.5 text-sm rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
               isReadOnly
-                ? "bg-slate-100 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
+                ? "bg-slate-50 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
                 : errors.diagnosisNotes
                 ? "border-red-400 bg-red-50/30 text-red-900 focus:border-red-500 focus:ring-red-500/20"
                 : "border-slate-300 bg-white text-slate-800 hover:border-slate-400 focus:border-blue-600"
@@ -164,7 +164,7 @@ export default function GeneralCheckupForm({
             }
             className={`w-full px-3.5 py-2.5 text-sm rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
               isReadOnly
-                ? "bg-slate-100 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
+                ? "bg-slate-50 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
                 : errors.treatmentSuggestions
                 ? "border-red-400 bg-red-50/30 text-red-900 focus:border-red-500 focus:ring-red-500/20"
                 : "border-slate-300 bg-white text-slate-800 hover:border-slate-400 focus:border-blue-600"
@@ -249,7 +249,7 @@ export default function GeneralCheckupForm({
             }
             className={`w-full px-3.5 py-2.5 text-sm rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
               isReadOnly
-                ? "bg-slate-100 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
+                ? "bg-slate-50 text-slate-700 border-slate-200 cursor-not-allowed resize-none"
                 : "border-slate-300 bg-white text-slate-800 hover:border-slate-400 focus:border-blue-600"
             }`}
           />

@@ -5,7 +5,11 @@ import { handbookApi } from "../../api/handbookApi";
 import { notificationApi } from "../../api/notificationApi";
 import { useAuth } from "../../hooks/useAuth";
 import { useAppointmentQuery } from "../../hooks/useAppointmentQuery";
-import { extractPlainExcerpt, parseMarkdownToBlocks } from "../../utils/handbookImageHelper";
+import {
+  extractPlainExcerpt,
+  getHandbookThumbnail,
+  parseMarkdownToBlocks,
+} from "../../utils/handbookImageHelper";
 import AdminHandbookApprovalPanel from "../../components/admin/AdminHandbookApprovalPanel";
 import DoctorHandbookPanel from "../../components/doctor/DoctorHandbookPanel";
 import "./HealthKnowledgePage.css";
@@ -61,15 +65,21 @@ function MarkdownTextBlock({ text }) {
       flushList(idx);
       return;
     }
-    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+    const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
     if (headingMatch) {
       flushList(idx);
+      const level = headingMatch[1].length;
+      const headingClass =
+        level === 1
+          ? "text-xl font-bold text-slate-900 mt-4 mb-2 first:mt-0"
+          : level === 2
+          ? "text-lg font-bold text-slate-900 mt-3.5 mb-1.5 first:mt-0"
+          : level === 3
+          ? "text-base font-bold text-slate-900 mt-3 mb-1.5 first:mt-0"
+          : "text-sm font-bold text-slate-900 mt-2.5 mb-1 first:mt-0";
       elements.push(
-        <h3
-          key={`h-${idx}`}
-          className="text-base font-bold text-slate-900 mt-4 mb-2 first:mt-0"
-        >
-          {renderInlineBold(headingMatch[1])}
+        <h3 key={`h-${idx}`} className={headingClass}>
+          {renderInlineBold(headingMatch[2])}
         </h3>
       );
       return;
@@ -127,16 +137,18 @@ function ArticleCard({ article }) {
   const detail = useAppointmentQuery(request);
   const source = detail.data?.title ? detail.data : article;
   const blocks = parseMarkdownToBlocks(source.content || "");
-  const textBlocks = blocks.filter((block) => block.type !== "image");
+  const textBlocks = blocks.filter((block) => block.type !== "image" && block.text?.trim());
+  const inlineImages = blocks.filter((block) => block.type === "image" && block.url);
   const content = extractPlainExcerpt(source.content || source.summary || "");
   const previewText = String(article.content || article.summary || "").split(/\r?\n/).map(extractPlainExcerpt).join("\n").trim();
-  const canExpand = !article.content || previewText.length > 280 || previewText.split("\n").length > 4;
-  const preview = canExpand ? `${previewText.split("\n").slice(0, 4).join("\n").slice(0, 280).trimEnd()}…` : previewText;
-  const previewTail = preview.match(/(\S{1,20})$/u)?.[1] || "";
-  const previewStart = preview.slice(0, preview.length - previewTail.length);
-  const images = new Map();
-  if (source.coverImageUrl) images.set(source.coverImageUrl, { url: source.coverImageUrl, caption: "" });
-  blocks.filter((block) => block.type === "image" && block.url).forEach((block) => images.set(block.url, block));
+  const canExpand =
+    !article.content ||
+    previewText.length > 280 ||
+    previewText.split("\n").length > 4 ||
+    inlineImages.length > 1 ||
+    blocks.length > 2;
+  const thumbnail = getHandbookThumbnail(source);
+  const collapsedMarkdown = textBlocks.map((block) => block.text).join("\n\n");
 
   function toggle() {
     setHasOpened(true);
@@ -147,10 +159,26 @@ function ArticleCard({ article }) {
     }
   }
 
-  const toggleButton = <button ref={expandButton} type="button" className={`handbook-expand-toggle${expanded ? "" : " is-inline"}`}
+  const toggleButton = <button ref={expandButton} type="button" className="handbook-expand-toggle"
     aria-expanded={expanded} aria-controls={contentId} onClick={toggle}>
     {expanded ? "Thu gọn" : "Xem thêm"}
   </button>;
+
+  const renderOrderedBlocks = () => (
+    <div className="handbook-prose space-y-3">
+      {blocks.length > 0 ? (
+        blocks.map((block, index) =>
+          block.type === "image" && block.url ? (
+            <ArticleImage key={block.id || `img-${index}`} url={block.url} caption={block.caption} />
+          ) : block.text?.trim() ? (
+            <MarkdownTextBlock key={block.id || `txt-${index}`} text={block.text} />
+          ) : null
+        )
+      ) : (
+        content && <p>{content}</p>
+      )}
+    </div>
+  );
 
   return <article className="handbook-card" ref={post}>
     <header className="handbook-post-header">
@@ -161,18 +189,38 @@ function ArticleCard({ article }) {
     <div className="handbook-card-copy">
       <h3>{article.title}</h3>
       <div id={contentId} className="handbook-post-text">
-        {expanded ? detail.loading ? <ArticleSkeleton /> : detail.error ? <QueryError error={detail.error} reload={detail.reload} />
-          : <div className="handbook-prose">
-            {textBlocks.length ? textBlocks.map((block, index) => <MarkdownTextBlock key={index} text={block.text} />) : content && <p>{content}</p>}
+        {expanded ? (
+          detail.loading ? (
+            <ArticleSkeleton />
+          ) : detail.error ? (
+            <QueryError error={detail.error} reload={detail.reload} />
+          ) : (
+            renderOrderedBlocks()
+          )
+        ) : canExpand ? (
+          <div className="handbook-prose line-clamp-4 overflow-hidden">
+            {collapsedMarkdown ? (
+              <MarkdownTextBlock text={collapsedMarkdown} />
+            ) : (
+              content && <p>{content}</p>
+            )}
           </div>
-          : canExpand ? <p className="handbook-excerpt">{previewStart}<span className="handbook-preview-tail"><span>{previewTail}</span>{previewTail && " "}{toggleButton}</span></p>
-          : <div className="handbook-prose">{textBlocks.map((block, index) => <MarkdownTextBlock key={index} text={block.text} />)}</div>}
+        ) : (
+          renderOrderedBlocks()
+        )}
       </div>
-      {canExpand && expanded && toggleButton}
+      {canExpand && toggleButton}
     </div>
-    {images.size > 0 && <div className="handbook-post-media" aria-label="Ảnh trong bài viết">
-      {[...images.values()].map((image) => <ArticleImage key={image.url} url={image.url} caption={image.caption} cover />)}
-    </div>}
+    {!expanded && canExpand && thumbnail && (
+      <div className="handbook-post-media" aria-label="Ảnh đại diện bài viết">
+        <ArticleImage url={thumbnail.url} caption={thumbnail.caption} cover />
+      </div>
+    )}
+    {(expanded || !canExpand) && inlineImages.length === 0 && thumbnail && (
+      <div className="handbook-post-media" aria-label="Ảnh trong bài viết">
+        <ArticleImage url={thumbnail.url} caption={thumbnail.caption} cover />
+      </div>
+    )}
   </article>;
 }
 
@@ -195,7 +243,7 @@ export default function HealthKnowledgePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const isAdmin = user?.role === "BAN_QUAN_LY";
   const isDoctor = user?.role === "NHAN_VIEN_Y_TE";
-  const [adminTab, setAdminTab] = useState("feed");
+  const adminTab = isAdmin && searchParams.get("tab") === "approval" ? "approval" : "feed";
   const doctorTab = isDoctor && searchParams.get("tab") === "mine" ? "mine" : "feed";
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingRevision, setPendingRevision] = useState(0);
@@ -295,7 +343,7 @@ export default function HealthKnowledgePage() {
             type="button"
             role="tab"
             aria-selected={adminTab === "feed"}
-            onClick={() => setAdminTab("feed")}
+            onClick={() => setSearchParams({}, { replace: true })}
             className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-sm font-semibold transition-all ${
               adminTab === "feed"
                 ? "bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] text-white shadow-sm"
@@ -309,7 +357,7 @@ export default function HealthKnowledgePage() {
             type="button"
             role="tab"
             aria-selected={adminTab === "approval"}
-            onClick={() => setAdminTab("approval")}
+            onClick={() => setSearchParams({ tab: "approval" }, { replace: true })}
             className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-sm font-semibold transition-all ${
               adminTab === "approval"
                 ? "bg-gradient-to-r from-[#3B66F5] to-[#4F46E5] text-white shadow-sm"

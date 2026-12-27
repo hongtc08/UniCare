@@ -212,7 +212,7 @@ export function getNotificationQuickAction(notification, role) {
     if (category === "HANDBOOK_REVIEW") {
       return {
         label: "Mở trang Cẩm nang",
-        to: "/health-knowledge",
+        to: "/health-knowledge?tab=approval",
         Icon: BookOpen,
       };
     }
@@ -241,7 +241,7 @@ export function getNotificationQuickAction(notification, role) {
     if (category === "HANDBOOK_REVIEW") {
       return {
         label: "Mở trang Cẩm nang",
-        to: "/health-knowledge",
+        to: "/health-knowledge?tab=mine",
         Icon: BookOpen,
       };
     }
