@@ -28,7 +28,7 @@ Phạm vi: ba task của Trần Thị Hồng Thanh trong `PHAN_CONG_FIX_5_HANG_M
 - [x] Gửi ảnh trực tiếp đến `/health-insurances/extract-from-image`; tải ảnh gốc chạy độc lập.
 - [x] Điền đủ 5 trường qua mapping `effectiveDate → validFrom`, `expirationDate → validUntil`, `initialHospital → initialProvider`, `issueAt → issuedAt`.
 - [x] Panel kết quả liệt kê cả 5 trường: đã đọc/tự điền hoặc chưa đọc được, bao gồm nơi cấp.
-- [x] Không tự điền CCCD 12 chữ số, số thẻ sai định dạng, ngày sai hoặc ngày hết hạn trước ngày hiệu lực.
+- [x] Chấp nhận mã 10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự theo hợp đồng backend hiện tại; giữ nguyên số 0 đầu. Chặn số thẻ sai định dạng, ngày sai hoặc ngày hết hạn trước ngày hiệu lực.
 - [x] Ảnh mới không kế thừa giá trị từ thẻ cũ. Thiếu ngày hết hạn trên VssID được giải thích để người dùng bổ sung.
 - [x] Lỗi OCR cho phép thử ảnh khác/nhập tay; lỗi lưu ảnh không làm mất dữ liệu OCR đã đọc.
 
@@ -39,7 +39,7 @@ Phạm vi: ba task của Trần Thị Hồng Thanh trong `PHAN_CONG_FIX_5_HANG_M
 - Ứng dụng chính: `npm run build`.
 - Bộ kiểm tra giao diện riêng: `npm run test:ui:build`, sau đó `npm run test:ui:preview` và mở `/tests/ui/fe1FiveItems.html`.
 - Tham số `route` chọn `/mental-health?tab=journal`, `/lich-su-kham`, `/lich-hen-cua-toi` hoặc `/profile`.
-- Tham số `scenario`: `normal`, `empty`, `loading`, `mood-error`, `results-error`, `ocr-partial`, `ocr-cccd`, `ocr-error`, `upload-error`.
+- Tham số `scenario`: `normal`, `empty`, `loading`, `mood-error`, `results-error`, `ocr-partial`, `ocr-12-digit` (alias `ocr-cccd`), `ocr-error`, `upload-error`.
 - Bộ giao diện dùng adapter dữ liệu giả lập, không ghi vào backend thật và không được import vào bản build ứng dụng chính.
 
 Backend không thuộc thay đổi này. Có hai phần cần BE1/BE2 hoàn tất hoặc xác nhận khi tích hợp:

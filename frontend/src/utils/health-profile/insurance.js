@@ -1,5 +1,5 @@
 const DAY = 86400000;
-const BHYT_CARD_PATTERN = /^(?:\d{10}|[A-Z]{2}\d{13})$/;
+export const BHYT_CARD_PATTERN = /^(?:\d{10}|\d{12}|[A-Z]{2}\d{13})$/;
 
 function calendarDay(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return Number.NaN;
@@ -63,7 +63,7 @@ export function toInsuranceRequest(draft, studentId) {
 export function validateInsuranceDraft(draft) {
   const cardNumber = (draft.cardNumber ?? "").trim().toUpperCase();
   if (!BHYT_CARD_PATTERN.test(cardNumber)) {
-    return "Mã thẻ BHYT không đúng định dạng chuẩn Việt Nam (gồm 10 chữ số hoặc 15 ký tự: 2 chữ cái đầu và 13 chữ số, VD: SV4790123456789; không dùng số CCCD).";
+    return "Mã thẻ BHYT không đúng định dạng. Nhập 10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự gồm 2 chữ cái đầu và 13 chữ số.";
   }
   const effectiveDate = (draft.validFrom ?? draft.effectiveDate ?? "").trim();
   const expirationDate = (draft.validUntil ?? draft.expirationDate ?? "").trim();
