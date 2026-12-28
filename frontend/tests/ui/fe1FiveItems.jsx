@@ -77,7 +77,7 @@ axiosClient.defaults.adapter = async(config) => {
   else if(config.url === "/health-profile/personal-info") data={studentId:9001,fullName:user.fullName,studentCode:"QA9001",dateOfBirth:"2005-01-01",phone:"0901234567",gender:"FEMALE"};
   else if(config.url === "/health-insurances/extract-from-image") {
     if(scenario === "ocr-error") fail("AI chưa đọc được chữ trên ảnh kiểm thử.");
-    data={cardNumber:scenario === "ocr-cccd"?"080206000179":"SV4790123456789",effectiveDate:"2027-01-01",expirationDate:scenario === "ocr-partial"?null:"2027-12-31",initialHospital:"Trạm y tế kiểm thử",issueAt:scenario === "ocr-partial"?null:"BHXH kiểm thử"};
+    data={cardNumber:["ocr-12-digit", "ocr-cccd"].includes(scenario)?"012345678901":"SV4790123456789",effectiveDate:"2027-01-01",expirationDate:scenario === "ocr-partial"?null:"2027-12-31",initialHospital:"Trạm y tế kiểm thử",issueAt:scenario === "ocr-partial"?null:"BHXH kiểm thử"};
   }
   else if(config.url === "/health-insurances/card-image") {
     if(scenario === "upload-error") fail("Không lưu được ảnh kiểm thử.");

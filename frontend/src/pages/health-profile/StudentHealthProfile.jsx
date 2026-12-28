@@ -495,7 +495,7 @@ export default function StudentHealthProfile() {
                 placeholder="VD: SV4790123456789"
                 aria-describedby="bhyt-card-hint"
               />
-              <small id="bhyt-card-hint">10 chữ số hoặc 15 ký tự (2 chữ cái đầu + 13 chữ số). Không nhập số CCCD.</small>
+              <small id="bhyt-card-hint">10 chữ số, 12 chữ số định danh cá nhân/CCCD hoặc 15 ký tự (2 chữ cái đầu + 13 chữ số).</small>
             </label>
             <label className="form-field">
               <span>Nơi cấp, đổi thẻ BHYT</span>

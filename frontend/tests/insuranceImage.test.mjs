@@ -12,8 +12,8 @@ test("OCR normalizes all five fields and maps them to the insurance save contrac
   assert.equal(validateInsuranceDraft(fields), "");
 });
 
-test("OCR rejects CCCD and malformed card numbers without truncating; keeps other readable fields", () => {
-  for (const cardNumber of ["080206000179", "SV4790123456789012", "invalid", 1234567890]) {
+test("OCR rejects unsupported lengths and malformed card numbers without truncating; keeps other readable fields", () => {
+  for (const cardNumber of ["01234567890", "0123456789012", "SV4790123456789012", "invalid", 1234567890]) {
     const result = normalizeInsuranceExtraction({cardNumber,effectiveDate:"2026-01-01"});
     assert.equal(result.cardNumber, "");
     assert.equal(result.validFrom, "2026-01-01");
@@ -36,4 +36,15 @@ test("date normalization rejects invalid calendar dates and accepts supported pr
 test("saved card image survives response normalization and update payload", () => {
   const draft=fromInsuranceResponse({id:1,cardNumber:"1234567890",cardImageUrl:"https://example.org/card.jpg"});
   assert.equal(toInsuranceRequest(draft,5).cardImageUrl,draft.cardImageUrl);
+});
+
+
+test("backend-supported 10, 12 and 15-character codes survive OCR, validation and save without losing leading zeroes", () => {
+  for (const cardNumber of ["0123456789", "012345678901", "SV4790123456789"]) {
+    const draft = normalizeInsuranceExtraction({cardNumber,effectiveDate:"2027-01-01",expirationDate:"2027-12-31",initialHospital:"Trạm y tế kiểm thử",issueAt:"BHXH kiểm thử"});
+    assert.equal(draft.cardNumber, cardNumber);
+    assert.equal(validateInsuranceDraft(draft), "");
+    assert.equal(toInsuranceRequest(draft, 5).cardNumber, cardNumber);
+  }
+  assert.equal(normalizeInsuranceExtraction({cardNumber:" 0123 4567 8901 "}).cardNumber, "012345678901");
 });

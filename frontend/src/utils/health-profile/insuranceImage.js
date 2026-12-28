@@ -1,3 +1,4 @@
+import { BHYT_CARD_PATTERN } from "./insurance.js";
 
 export function normalizeInsuranceImageDate(value) {
   const text = String(value ?? "").trim();
@@ -24,8 +25,8 @@ export function normalizeInsuranceExtraction(data = {}) {
   const validFrom = normalizeInsuranceImageDate(data.effectiveDate);
   const validUntil = normalizeInsuranceImageDate(data.expirationDate);
   return {
-    // A 12-digit CCCD is not a BHYT card number. Never truncate it.
-    cardNumber: /^(?:\d{10}|[A-Z]{2}\d{13})$/.test(number) ? number : "",
+    // Match the backend-supported formats and preserve leading zeroes verbatim.
+    cardNumber: BHYT_CARD_PATTERN.test(number) ? number : "",
     validFrom,
     validUntil: validUntil && (!validFrom || validUntil >= validFrom) ? validUntil : "",
     initialProvider: text(data.initialHospital),
