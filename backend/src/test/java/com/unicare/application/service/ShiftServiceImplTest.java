@@ -375,6 +375,7 @@ class ShiftServiceImplTest {
         assertThatThrownBy(() -> shiftService.createBulkShifts(overlapRoomBulk, "admin01"))
                 .isInstanceOf(DuplicateResourceException.class)
                 .hasMessageContaining("P.102")
+                .hasMessageContaining("đã được chuyên gia khác đặt")
                 .hasMessageContaining("07:30-08:00");
     }
 
@@ -415,7 +416,8 @@ class ShiftServiceImplTest {
         when(shiftRepository.existsOverlappingRoom("P.102", sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
                 .thenReturn(true);
         assertThatThrownBy(() -> shiftService.createShift(createOverlap, "admin01"))
-                .isInstanceOf(DuplicateResourceException.class);
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessageContaining("đã được chuyên gia khác đặt");
 
         sampleShift.setBookedSlots(0);
         when(shiftRepository.findByIdWithDoctor(100L)).thenReturn(Optional.of(sampleShift));
@@ -429,7 +431,8 @@ class ShiftServiceImplTest {
         when(shiftRepository.existsOverlappingRoomExcludingId(100L, "P.102", sampleDate, LocalTime.of(8, 0), LocalTime.of(8, 30)))
                 .thenReturn(true);
         assertThatThrownBy(() -> shiftService.updateShift(100L, createOverlap, "admin01"))
-                .isInstanceOf(DuplicateResourceException.class);
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessageContaining("đã được chuyên gia khác đặt");
 
         // Chặn gán cho SV, tài khoản bị khóa, hoặc thiếu doctorId khi Admin gọi
         User studentUser = new User("sv01", "pwd", "Sinh Viên A", Role.SINH_VIEN, UserStatus.ACTIVE);

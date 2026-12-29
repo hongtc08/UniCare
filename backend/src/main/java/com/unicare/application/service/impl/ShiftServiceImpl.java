@@ -326,7 +326,7 @@ public class ShiftServiceImpl implements ShiftService {
                 );
                 if (roomOverlapping) {
                     throw new DuplicateResourceException(
-                            "Phòng tư vấn '" + cleanRoom + "' đã có ca trùng khung giờ trong ngày " + request.getShiftDate() + "."
+                            "Phòng tư vấn '" + cleanRoom + "' đã được chuyên gia khác đặt trùng khung giờ trong ngày " + request.getShiftDate() + ". Vui lòng chọn phòng khác."
                     );
                 }
             }
@@ -399,7 +399,7 @@ public class ShiftServiceImpl implements ShiftService {
             );
             if (roomOverlapping) {
                 throw new DuplicateResourceException(
-                        "Phòng tư vấn '" + cleanRoom + "' đã có ca trùng khung giờ" + slotDetail + " trong ngày " + shiftDate + "."
+                        "Phòng tư vấn '" + cleanRoom + "' đã được chuyên gia khác đặt trùng khung giờ" + slotDetail + " trong ngày " + shiftDate + ". Vui lòng chọn phòng khác."
                 );
             }
         }
